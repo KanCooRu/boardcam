@@ -132,13 +132,20 @@ const warriorMotion=(()=>{
   const self=skillId>=0&&skillMeta(skillId).target==='self';
   const g=measure(),host=$('classFx');if(!host)return;
   const job=s.classId,arrow=job==='archer'&&skillId<0,feet=combatEffects.ground(skillId);
-  const size=skillId<0?clamp(g.heroSize*(arrow?.19:job==='shadow'?.22:.28),19,43):combatEffects.extent(skillId,g.width,secondary);
+  let size=skillId<0?clamp(g.heroSize*(arrow?.19:job==='shadow'?.22:.28),19,43):combatEffects.extent(skillId,g.width,secondary);
+  if(skillId>=0&&!self&&!secondary&&isDuoBattle()){
+   const encounter=ensureEncounter();
+   if(skillMeta(skillId).target==='all'&&encounter?.foes.filter(f=>f.hp>0).length>1){
+    size*=visualTarget===encounter.target ? .75 : .57;
+   }else size*=feet ? .82 : .93;
+  }
   const follow=self?$('heroActor'):g.target;
-  const {x,y}=self?combatEffects.casterPoint(follow):feet?rangedCombat.hitPoint(follow,true):g;
-  combatEffects.emit(host,{id:skillId,job,echo,ordinal,secondary,x,y,size,follow,feet,self,group:combatSerial,anchor:follow,
+  const {x,y}=feet?rangedCombat.hitPoint(follow,true):self?combatEffects.casterPoint(follow):g;
+  const faultCaster=impactDepth.kind(skillId)==='fault'?$('heroActor'):null;
+  combatEffects.emit(host,{id:skillId,job,echo,ordinal,secondary,x,y,size,follow,feet,self,faultCaster,rearHost:$('fieldGroundFx'),group:combatSerial,anchor:follow,
    duration:secondary?PIERCE_RIPPLE_FILM[2]:combatEffects.duration(skillId,job,echo,factor),heading:(skillId===18?rangedCombat.piercingHeading(combatSerial,ordinal):null)??Math.atan2(y-g.sourceY,x-g.sourceX)});
   // Contact spark (presentation layer): makes each hit read as a hit, without shaking the screen.
-  if(!self&&!secondary&&typeof battlePresentation!=='undefined')battlePresentation.hitSpark($('fx'),x+'px',y+'px',{effect,skill:skillId>=0,big:big||finishing,echo});
+  if(skillId<0&&!secondary&&typeof battlePresentation!=='undefined')battlePresentation.hitSpark($('fx'),x+'px',y+'px',{effect,skill:skillId>=0,big:big||finishing,echo});
   stats.effectUses++;
  }
  function number(d,crit){
@@ -150,7 +157,7 @@ const warriorMotion=(()=>{
   const area=isDuoBattle(),margin=Math.min(g.width*.13,12+node.textContent.length*(crit?4.6:3.9));
   if(area)node.className+=' lane-number';
   node.style.left=clamp(g.x+lane*g.heroSize*(area?.025:.16),margin,g.width-margin)+'px';node.style.top=(g.y-g.heroSize*.30-Math.abs(lane)*6-numberStack*(area?14:crit?32:22))+'px';
-  const duration=crit?870:680;
+  const duration=crit?800:760;
   stats.numberUses++;
   if(!motionAllowed()||!node.animate){
    node.style.transform='translate(-50%,-5px)';
@@ -158,9 +165,7 @@ const warriorMotion=(()=>{
   }
   node.style.transform='';
   const drift=lane*(area?4:crit?13:8);
-  const pop=crit?1.45:1.12;
-  if(crit)play(slot,node,[{color:'#fff'},{color:'#fff'}],{duration:80});
-  play(slot,node,[{offset:0,transform:'translate(-50%,5px) scale(.72)',opacity:0},{offset:.14,transform:`translate(-50%,-5px) scale(${pop})`,opacity:1},{offset:.58,transform:`translate(calc(-50% + ${drift*.6}px),-26px) scale(1)`,opacity:1},{offset:1,transform:`translate(calc(-50% + ${drift}px),-48px) scale(.94)`,opacity:0}],{duration,fill:'both',easing:'ease-out'},true);
+  play(slot,node,battlePresentation.damageFloat(drift),{duration,fill:'both',easing:'ease-out'},true);
   return true;
  }
  function hitReaction(big,echo,factor){

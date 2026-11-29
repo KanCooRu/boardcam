@@ -307,7 +307,7 @@ const worldBoss = (() => {
  }
  function drawFight() {
   panel='fight';dialog.innerHTML=`<div class="wb-field"><header class="wb-battle-head"><small>용암 성채 · <b data-level></b></small><h2>${name}</h2><div class="wb-clock" role="timer">남은 전투 <b data-clock></b></div><div class="wb-track wb-hp"><i></i></div><div class="wb-live-stats"><small data-hp></small><small>누적 피해 <b data-total></b></small></div></header>
-   <div class="wb-stage">${fighterActors()}<canvas class="wb-trails" aria-hidden="true"></canvas><div class="wb-fx" aria-hidden="true"></div></div><span class="wb-warning" hidden>파수룡의 화염 브레스</span><div class="wb-hotbar"><button class="wb-auto" aria-label="자동 스킬" aria-pressed="true" onclick="worldBoss.toggle()">자동<br>ON</button>${skillButtons()}</div></div>
+   <div class="wb-stage"><div class="impact-rear" aria-hidden="true"><canvas class="wb-ground-trails"></canvas></div>${fighterActors()}<canvas class="wb-trails" aria-hidden="true"></canvas><div class="wb-fx" aria-hidden="true"></div></div><span class="wb-warning" hidden>파수룡의 화염 브레스</span><div class="wb-hotbar"><button class="wb-auto" aria-label="자동 스킬" aria-pressed="true" onclick="worldBoss.toggle()">자동<br>ON</button>${skillButtons()}</div></div>
    <section class="wb-table"><div class="wb-section"><h3>내 전투 기록</h3><small>이번 도전</small></div><div data-ranks></div></section>
    <footer class="wb-fight-foot"><button class="wb-exit" onclick="worldBoss.confirmExit()">철수</button><small>철수하면 횟수는 유지되고 보상은 받지 못합니다.</small></footer>`;
   motion=createWorldBossMotion(dialog.querySelector('.wb-stage'),impact);
@@ -317,9 +317,10 @@ const worldBoss = (() => {
   if(motionAllowed()){
    const fx=dialog.querySelector('.wb-fx'),drift=(hit.at+Math.floor(hit.hit))%19-9;
    // The same damage number as the stage (battle-presentation.js); the old text is the fallback.
-   if(typeof battlePresentation!=='undefined')battlePresentation.damageNumber(fx,hit.hit,hit.crit,{drift:drift*1.4,className:'wb-damage'});
-   if(typeof battlePresentation!=='undefined')battlePresentation.hitSpark?.(fx,`calc(var(--wb-target-x) + ${drift*2}px)`,`calc(100% - var(--wb-target-bottom) - .2 * var(--wb-boss-size))`,{skill:hit.skill>=0,crit:!!hit.crit,effect:hit.skill>=0&&typeof SKILL_RULES!=='undefined'?SKILL_RULES[hit.skill]?.effect||'':''});
-   else{
+   if(typeof battlePresentation!=='undefined'){
+    battlePresentation.damageNumber(fx,hit.hit,hit.crit,{drift:drift*1.4,className:'wb-damage'});
+    if(hit.skill<0)battlePresentation.hitSpark?.(fx,`calc(var(--wb-target-x) + ${drift*2}px)`,'calc(100% - var(--wb-target-bottom) - .2 * var(--wb-boss-size))',{crit:!!hit.crit});
+   }else{
     const text=document.createElement('b');
     text.className='wb-damage'+(hit.crit?' wb-critical':'');
     text.textContent=(hit.crit?'치명타 ':'')+num(hit.hit);
@@ -327,7 +328,7 @@ const worldBoss = (() => {
     fx.appendChild(text);setTimeout(()=>text.remove(),740);
    }
    const strong=hit.crit||hit.skill>=0,finishing=finishingHits.has(hit);
-   raidContactGlint(dialog.querySelector('.wb-stage'),'var(--wb-target-x)','calc(100% - var(--wb-target-bottom))',strong);
+   if(hit.skill<0)raidContactGlint(dialog.querySelector('.wb-stage'),'var(--wb-target-x)','calc(100% - var(--wb-target-bottom))',strong);
    if(finishing||strong)motion?.hitStop(finishing?190:95);
   }
   if(!hit.periodic){
@@ -356,10 +357,11 @@ const worldBoss = (() => {
   const host=dialog.querySelector('.wb-fx'),actor=dialog.querySelector(target==='hero'?'.wb-player':'.wb-dragon');
   if(!host||!actor)return;
   const box=actor.getBoundingClientRect(),field=host.getBoundingClientRect(),self=target==='hero',job=s.classId;
-  const feet=!self&&combatEffects.ground(id);
-  const x=box.left-field.left+box.width*(self?.50:feet?.42:.28),y=box.top-field.top+box.height*(self?.48:feet?.92:.67);
+  const feet=combatEffects.ground(id);
+  const x=box.left-field.left+box.width*(self?.50:feet?.48:.28),y=box.top-field.top+box.height*(feet?(self?.90:.965):self?.48:.67);
   const size=id<0?(job==='archer'?25:field.width*.14):combatEffects.extent(id,field.width);
-  combatEffects.emit(host,{id,job,ordinal,echo:ordinal>0,group,anchor:target,x,y,size,heading:id===18?motion?.piercingHeading?.():0,delay,duration:combatEffects.duration(id,job,ordinal>0)});
+  const faultCaster=impactDepth.kind(id)==='fault'?dialog.querySelector('.wb-player'):null;
+  combatEffects.emit(host,{id,job,self,feet,faultCaster,rearHost:dialog.querySelector('.wb-stage .impact-rear'),ordinal,echo:ordinal>0,group,anchor:target,x,y,size,heading:id===18?motion?.piercingHeading?.():0,delay,duration:combatEffects.duration(id,job,ordinal>0)});
  }
  function showCast(r) {
   if(skillMeta(r.lastCast).target==='self'){

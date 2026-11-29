@@ -1296,6 +1296,8 @@ function loadWorldBossFlame(){
 function createWorldBossMotion(stage,onImpact) {
  const hero=stage.querySelector('.wb-player'), boss=stage.querySelector('.wb-dragon');
  const cel=stage.querySelector('.wb-rig'), layer=stage.querySelector('.wb-trails');
+ const floorLayer=stage.querySelector('.wb-ground-trails');
+ const groundCtx=floorLayer?.getContext?.('2d');
  const ctx=layer.getContext('2d'), brush=cel.getContext('2d');
  if(!ctx?.createRadialGradient||!brush?.drawImage)return null;
  const dragon=boss.querySelector('img'),petNode=stage.querySelector('.wb-pet');
@@ -1324,6 +1326,7 @@ function createWorldBossMotion(stage,onImpact) {
   const ratio=Math.min(2,window.devicePixelRatio||1);
   layer.width=Math.round(width*ratio);layer.height=Math.round(height*ratio);ctx.imageSmoothingQuality='high';
   ctx.setTransform(ratio,0,0,ratio,0,0);unit=width/390;
+  if(groundCtx){floorLayer.width=layer.width;floorLayer.height=layer.height;groundCtx.setTransform(ratio,0,0,ratio,0,0)}
   const box=n=>({x:n.offsetLeft,y:n.offsetTop,w:n.offsetWidth,h:n.offsetHeight});
   h=box(hero);b=box(boss);companionBox=petNode?box(petNode):null;
  }
@@ -1482,7 +1485,7 @@ function createWorldBossMotion(stage,onImpact) {
     y:h.y+dy+h.h*.90+x*Math.sin(heroRotation)+y*Math.cos(heroRotation)};
   };
   if(t<release){if(job==='archer')m.nock=bowPoint();return}
-  const z=combatEffects.ground(m.skillId)?{x:b.x+b.w*.42,y:b.y+b.h*.92}:target();
+  const z=combatEffects.ground(m.skillId)?{x:b.x+b.w*.48,y:b.y+b.h*.965}:target();
   if(job==='archer'||m.skillId>=0){
    m.origins??=[];
    for(let i=0;i<m.hits;i++){
@@ -1493,7 +1496,7 @@ function createWorldBossMotion(stage,onImpact) {
     if(m.skillId===18)piercingHeading=Math.atan2(z.y-m.origins[i].y,z.x-m.origins[i].x);
     const progress=clamp((age-release)/(270-release)),after=clamp((age-270)/linger),opacity=1-after;
     if(job==='archer')rangedCombat.drawArrow(ctx,m.origins[i],z,progress+(tail?.69*after:0),m.ranged,width,opacity,m.skillId,i);
-    else rangedCombat.spellFlight(ctx,m.origins[i],z,progress,m.ranged,width,opacity,m.skillId,i);
+    else if(progress<1||!combatEffects.ground(m.skillId))rangedCombat.spellFlight(impactDepth.launchOnGround(m.skillId)?(groundCtx||ctx):ctx,m.origins[i],z,progress,m.ranged,width,opacity,m.skillId,i);
    }
    return;
   }
@@ -1513,7 +1516,7 @@ function createWorldBossMotion(stage,onImpact) {
  function frame(now){
   raf=0;if(disposed||document.hidden||!motionAllowed())return;
   if(!width||!height){wake();return}
-  ctx.clearRect(0,0,width,height);actorMotion(posesClock.now(now));projectile(move,now);
+  ctx.clearRect(0,0,width,height);groundCtx?.clearRect(0,0,width,height);actorMotion(posesClock.now(now));projectile(move,now);
   const pet=companionMotion.active();
   if(companionBox&&pet>=0&&companionMotion.sheet(pet).naturalWidth){
    petNode.style.visibility='hidden';
@@ -1550,7 +1553,7 @@ function createWorldBossMotion(stage,onImpact) {
  function reset(){
   enemyUnity.cancelFrame(raf);raf=0;pending=[];move=null;dx=dy=0;posesClock.reset();breathAt=breathPoseAt=Infinity;lastFire=lastFirePose=struckAt=-Infinity;strikeWeight=0;
   if(petNode)petNode.style.visibility='';
-  hero.style.transform='';dragon.style.transform='';dragon.style.visibility='';body.hidden=true;lastBody=-1;ctx.clearRect(0,0,width,height);paintPose(null,false);
+  hero.style.transform='';dragon.style.transform='';dragon.style.visibility='';body.hidden=true;lastBody=-1;ctx.clearRect(0,0,width,height);groundCtx?.clearRect(0,0,width,height);paintPose(null,false);
  }
  function visibility(){
   if(document.hidden||!motionAllowed()){reset();return}
@@ -1877,7 +1880,7 @@ const worldBoss = (() => {
  }
  function drawFight() {
   panel='fight';dialog.innerHTML=`<div class="wb-field"><header class="wb-battle-head"><small>용암 성채 · <b data-level></b></small><h2>${name}</h2><div class="wb-clock" role="timer">남은 전투 <b data-clock></b></div><div class="wb-track wb-hp"><i></i></div><div class="wb-live-stats"><small data-hp></small><small>누적 피해 <b data-total></b></small></div></header>
-   <div class="wb-stage">${fighterActors()}<canvas class="wb-trails" aria-hidden="true"></canvas><div class="wb-fx" aria-hidden="true"></div></div><span class="wb-warning" hidden>파수룡의 화염 브레스</span><div class="wb-hotbar"><button class="wb-auto" aria-label="자동 스킬" aria-pressed="true" onclick="worldBoss.toggle()">자동<br>ON</button>${skillButtons()}</div></div>
+   <div class="wb-stage"><div class="impact-rear" aria-hidden="true"><canvas class="wb-ground-trails"></canvas></div>${fighterActors()}<canvas class="wb-trails" aria-hidden="true"></canvas><div class="wb-fx" aria-hidden="true"></div></div><span class="wb-warning" hidden>파수룡의 화염 브레스</span><div class="wb-hotbar"><button class="wb-auto" aria-label="자동 스킬" aria-pressed="true" onclick="worldBoss.toggle()">자동<br>ON</button>${skillButtons()}</div></div>
    <section class="wb-table"><div class="wb-section"><h3>내 전투 기록</h3><small>이번 도전</small></div><div data-ranks></div></section>
    <footer class="wb-fight-foot"><button class="wb-exit" onclick="worldBoss.confirmExit()">철수</button><small>철수하면 횟수는 유지되고 보상은 받지 못합니다.</small></footer>`;
   motion=createWorldBossMotion(dialog.querySelector('.wb-stage'),impact);
@@ -1887,9 +1890,10 @@ const worldBoss = (() => {
   if(motionAllowed()){
    const fx=dialog.querySelector('.wb-fx'),drift=(hit.at+Math.floor(hit.hit))%19-9;
    // The same damage number as the stage (battle-presentation.js); the old text is the fallback.
-   if(typeof battlePresentation!=='undefined')battlePresentation.damageNumber(fx,hit.hit,hit.crit,{drift:drift*1.4,className:'wb-damage'});
-   if(typeof battlePresentation!=='undefined')battlePresentation.hitSpark?.(fx,`calc(var(--wb-target-x) + ${drift*2}px)`,`calc(100% - var(--wb-target-bottom) - .2 * var(--wb-boss-size))`,{skill:hit.skill>=0,crit:!!hit.crit,effect:hit.skill>=0&&typeof SKILL_RULES!=='undefined'?SKILL_RULES[hit.skill]?.effect||'':''});
-   else{
+   if(typeof battlePresentation!=='undefined'){
+    battlePresentation.damageNumber(fx,hit.hit,hit.crit,{drift:drift*1.4,className:'wb-damage'});
+    if(hit.skill<0)battlePresentation.hitSpark?.(fx,`calc(var(--wb-target-x) + ${drift*2}px)`,'calc(100% - var(--wb-target-bottom) - .2 * var(--wb-boss-size))',{crit:!!hit.crit});
+   }else{
     const text=document.createElement('b');
     text.className='wb-damage'+(hit.crit?' wb-critical':'');
     text.textContent=(hit.crit?'치명타 ':'')+num(hit.hit);
@@ -1897,7 +1901,7 @@ const worldBoss = (() => {
     fx.appendChild(text);setTimeout(()=>text.remove(),740);
    }
    const strong=hit.crit||hit.skill>=0,finishing=finishingHits.has(hit);
-   raidContactGlint(dialog.querySelector('.wb-stage'),'var(--wb-target-x)','calc(100% - var(--wb-target-bottom))',strong);
+   if(hit.skill<0)raidContactGlint(dialog.querySelector('.wb-stage'),'var(--wb-target-x)','calc(100% - var(--wb-target-bottom))',strong);
    if(finishing||strong)motion?.hitStop(finishing?190:95);
   }
   if(!hit.periodic){
@@ -1926,10 +1930,11 @@ const worldBoss = (() => {
   const host=dialog.querySelector('.wb-fx'),actor=dialog.querySelector(target==='hero'?'.wb-player':'.wb-dragon');
   if(!host||!actor)return;
   const box=actor.getBoundingClientRect(),field=host.getBoundingClientRect(),self=target==='hero',job=s.classId;
-  const feet=!self&&combatEffects.ground(id);
-  const x=box.left-field.left+box.width*(self?.50:feet?.42:.28),y=box.top-field.top+box.height*(self?.48:feet?.92:.67);
+  const feet=combatEffects.ground(id);
+  const x=box.left-field.left+box.width*(self?.50:feet?.48:.28),y=box.top-field.top+box.height*(feet?(self?.90:.965):self?.48:.67);
   const size=id<0?(job==='archer'?25:field.width*.14):combatEffects.extent(id,field.width);
-  combatEffects.emit(host,{id,job,ordinal,echo:ordinal>0,group,anchor:target,x,y,size,heading:id===18?motion?.piercingHeading?.():0,delay,duration:combatEffects.duration(id,job,ordinal>0)});
+  const faultCaster=impactDepth.kind(id)==='fault'?dialog.querySelector('.wb-player'):null;
+  combatEffects.emit(host,{id,job,self,feet,faultCaster,rearHost:dialog.querySelector('.wb-stage .impact-rear'),ordinal,echo:ordinal>0,group,anchor:target,x,y,size,heading:id===18?motion?.piercingHeading?.():0,delay,duration:combatEffects.duration(id,job,ordinal>0)});
  }
  function showCast(r) {
   if(skillMeta(r.lastCast).target==='self'){
@@ -3632,6 +3637,7 @@ const mineScene=(()=>{
  function impact(point,auto,run){
   if(!field?.isConnected||s.mineRun!==run||!focused()||document.hidden)return;
   shownHits=run.hits;updateMineDOM();enemySound.play('stone','impact');
+  if(typeof battlePresentation!=='undefined')battlePresentation.mineContact(auto);
   if(!ctx||!motionAllowed())return;
   const n=auto?9:15;particles=particles.slice(-(55-n));
   for(let i=0;i<n;i++){
@@ -3651,6 +3657,7 @@ const mineScene=(()=>{
   const tool=field.querySelector('.mine-pick');animation?.cancel();clearTimeout(strikeTimer);
   const duration=auto?450:285,hit=auto?.40:.25;
   animation=tool.animate([{transform:'rotate(-25deg)'},{offset:hit,transform:'rotate(0deg)'},{offset:hit+.10,transform:'rotate(1.6deg)'},{transform:'rotate(-25deg)'}],{duration,easing:'linear'});
+  if(typeof battlePresentation!=='undefined')battlePresentation.minerSwing(auto);
   strikeTimer=setTimeout(()=>{strikeTimer=null;impact(point,auto,r)},duration*hit);
  }
  function refresh(){
@@ -3895,10 +3902,15 @@ const partyRaid=(()=>{
   const host=dialog.querySelector('.party-field');if(!host)return false;
   const job=hit.m.job,id=hit.id<0&&hit.skill?classSkillIds(job)[0]:hit.id;
   const feet=combatEffects.ground(id),at=hit.selfCast?position(r,hit.m):feet?bossFoot:bossPoint;
-  const x=host.clientWidth*at[0],y=host.clientHeight*(at[1]-(hit.selfCast?.09:0));
+  const x=host.clientWidth*at[0],y=host.clientHeight*(at[1]-(hit.selfCast&&!feet?.09:0));
   const size=id<0?(job==='archer'?24:host.clientWidth*.13):combatEffects.extent(id,host.clientWidth)*(hit.m.self?1:.78);
   const heading=id===18&&hit.origin?Math.atan2(y-host.clientHeight*hit.origin.y,x-host.clientWidth*hit.origin.x):0;
-  combatEffects.emit(host,{id,job,x,y,size,heading,anchor:hit.m,group:hit.start,player:!!hit.m.self,ordinal:hit.ordinal,echo:!!hit.ordinal,hard:true,duration:combatEffects.duration(id,job,!!hit.ordinal)});
+  const faultCaster=impactDepth.kind(id)==='fault'?()=>{
+   // Both the attacker and the local player's drawn fighter can advance on the boss.
+   const player=r.members.find(m=>m.self)||hit.m;
+   return {x:Math.max(position(r,hit.m)[0],position(r,player)[0])*host.clientWidth,radius:.045*host.clientWidth+3};
+  }:null;
+  combatEffects.emit(host,{id,job,outfit:hit.m.outfit,self:hit.selfCast,feet,faultCaster,rearHost:host.querySelector('.impact-rear'),x,y,size,heading,anchor:hit.m,group:hit.start,player:!!hit.m.self,ordinal:hit.ordinal,echo:!!hit.ordinal,hard:true,duration:combatEffects.duration(id,job,!!hit.ordinal)});
   return true;
  }
  function resolveHits(r){
@@ -3920,7 +3932,7 @@ const partyRaid=(()=>{
     r.struckAt=poseNow;
     if(hit.m.self&&r===run&&!r.catchingUp&&!document.hidden&&motionAllowed()){
      const strong=hit.critical||hit.skill;
-     raidContactGlint(dialog.querySelector('.party-field'),bossPoint[0]*100+'%',bossPoint[1]*100+'%',strong);
+     if(!hit.skill)raidContactGlint(dialog.querySelector('.party-field'),bossPoint[0]*100+'%',bossPoint[1]*100+'%',strong);
      if(typeof battlePresentation!=='undefined')battlePresentation.damageNumber(dialog.querySelector('.party-field'),amount,!!hit.critical,
       {left:bossPoint[0]*100+'%',top:(bossPoint[1]-.08)*100+'%',drift:(r.index*7+hit.ordinal*5)%19-9,className:'raid-number'});
      if(strong)r.poseClock.hold(60,r.time);
@@ -4024,6 +4036,24 @@ const partyRaid=(()=>{
    ctx.save();ctx.font='600 '+Math.max(10,w*.028)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=m.self?'#ffe39c':'#f0e9e1';
    ctx.shadowColor='#100d16';ctx.shadowBlur=3;const name=m.name.length>7?m.name.slice(0,6)+'…':m.name;ctx.fillText(name,xx,yy+2,w*.23);ctx.restore();
   }
+  function flights(floorPass){
+   for(const hit of r.pending){
+    if(!hit.ranged)continue;
+    const floor=hit.m.job!=='archer'&&impactDepth.launchOnGround(hit.id);
+    if(floor!==floorPass)continue;
+    const archer=hit.m.job==='archer',release=hit.start+rangedCombat.releaseTime(hit.m.job,hit.id)+hit.ordinal*70;
+    if(r.time<release)continue;
+    const t=cap((r.time-release)/(hit.at-release)),a=position(r,hit.m);
+    hit.origin??=hit.m.weaponMuzzle||{x:a[0]+.035,y:a[1]-.12};
+    const from={x:hit.origin.x*w,y:hit.origin.y*h},feet=combatEffects.ground(hit.id);
+    const to={x:(feet?bossFoot:bossPoint)[0]*w,y:(feet?bossFoot:bossPoint)[1]*h};
+    if(archer){rangedCombat.drawArrow(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal);continue}
+    if(rangedCombat.spellFlight(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal))continue;
+    const x=(a[0]+(bossPoint[0]-a[0])*t)*w,y=((a[1]-.12)*(1-t)+bossPoint[1]*t-Math.sin(t*Math.PI)*.06)*h;
+    ctx.save();ctx.translate(x,y);ctx.rotate(-1.68);sprite(ctx,imageFor('souls','./assets/boss-fx/souls.webp'),-w*.026,-w*.038,w*.052,w*.076);ctx.restore();
+   }
+  }
+  if(animate)flights(true);
   const ordered=r.members.slice().sort((a,b)=>position(r,a)[1]-position(r,b)[1]);
   for(const m of ordered.filter(m=>position(r,m)[1]<.81))actor(m);boss();for(const m of ordered.filter(m=>position(r,m)[1]>=.81))actor(m);
   const pet=companionMotion.active(),player=r.members.find(m=>m.self);
@@ -4043,19 +4073,7 @@ const partyRaid=(()=>{
     for(const [x,y] of r.marks)combatEffects.cell(ctx,'ice',.08+.42*p,x*w,h*y-w*.28*(1-p*p)-w*.10,w*.20,w*.23,Math.PI,.85);
    }else combatEffects.cell(ctx,'mist',.06+.47*p,.75*w,.57*h,w*.33,w*.33,-p*.5,.85);
   }
-  for(const hit of r.pending){
-   if(!hit.ranged)continue;
-   const archer=hit.m.job==='archer',release=hit.start+rangedCombat.releaseTime(hit.m.job,hit.id)+hit.ordinal*70;
-   if(r.time<release)continue;
-   const t=cap((r.time-release)/(hit.at-release)),a=position(r,hit.m);
-   hit.origin??=hit.m.weaponMuzzle||{x:a[0]+.035,y:a[1]-.12};
-   const from={x:hit.origin.x*w,y:hit.origin.y*h},feet=combatEffects.ground(hit.id);
-   const to={x:(feet?bossFoot:bossPoint)[0]*w,y:(feet?bossFoot:bossPoint)[1]*h};
-   if(archer){rangedCombat.drawArrow(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal);continue}
-   if(rangedCombat.spellFlight(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal))continue;
-   const x=(a[0]+(bossPoint[0]-a[0])*t)*w,y=((a[1]-.12)*(1-t)+bossPoint[1]*t-Math.sin(t*Math.PI)*.06)*h;
-   ctx.save();ctx.translate(x,y);ctx.rotate(-1.68);sprite(ctx,imageFor('souls','./assets/boss-fx/souls.webp'),-w*.026,-w*.038,w*.052,w*.076);ctx.restore();
-  }
+  flights(false);
   for(const f of r.fx){
    const t=cap((r.time-f.at)/f.life),special=['sweep','ice','eclipse','break'].includes(f.kind);
    if(f.kind==='through-arrow'){
@@ -4116,7 +4134,7 @@ const partyRaid=(()=>{
    return '<div role="listitem" class="raid-slot" aria-label="'+name+'"><div class="raid-icon">'+(sk?skillArt(sk.id):'—')+'<b data-raid-cd'+i+'></b></div><span>'+name+'</span></div>';
   }).join('');
   return '<div class="party-panel"><header class="party-top"><span><small>월식의 천문대</small><b>'+bossName+' <em>∞</em></b></span><strong data-raid-clock>60초</strong><button class="raid-leave" onclick="partyRaid.exit()">포기</button></header>'+
-  '<div class="party-field"><canvas aria-label="월식의 파수꾼 전투"></canvas><div class="raid-damage">누적 피해 <b data-raid-damage>0</b></div></div><div data-raid-cast class="party-cast" role="status"></div>'+
+  '<div class="party-field"><div class="impact-rear" aria-hidden="true"></div><canvas class="raid-fighters" aria-label="월식의 파수꾼 전투"></canvas><div class="raid-damage">누적 피해 <b data-raid-damage>0</b></div></div><div data-raid-cast class="party-cast" role="status"></div>'+
   '<div class="raid-actions"><div class="raid-skill-rack" role="list" aria-label="자동 스킬">'+slots+'</div><button class="muted-button" data-raid-guard onclick="partyRaid.command(&quot;guard&quot;)">진형 회피</button></div>'+memberList()+'</div>';
  }
  function resumeAdventure(r){
@@ -4150,7 +4168,7 @@ const partyRaid=(()=>{
  function launch(){
   const r=run;if(!r||r.phase!=='recruit'||!r.ready)return false;
   clearTimeout(recruitTimer);r.phase='battle';r.started=Date.now();r.deadline=r.started+duration;
-  dialog.classList.add('raid-in-combat');dialog.innerHTML=fightMarkup();canvas=dialog.querySelector('canvas');lastHud=frameTime=0;
+  dialog.classList.add('raid-in-combat');dialog.innerHTML=fightMarkup();canvas=dialog.querySelector('.raid-fighters');lastHud=frameTime=0;
   raf=enemyUnity.requestFrame(tick);draw();hud();return true;
  }
  async function search(){
@@ -4746,9 +4764,9 @@ const BOSS_INTRO_ART=true;
 const UI_KIT_ART=true;
 const UI_EXTRA_ART=true;
 // fix13: painted miner (card M1: assets/star-mine/miner-body.webp + miner-arm.webp). Until then the drawn miner below is used.
-const MINER_ART=false;
+const MINER_ART=true;
 // fix13c: painted boss gauge (card G1: assets/battle-ui/gauge-*.webp, time-*.webp). Until then the drawn gauge is used.
-const BOSS_GAUGE_ART=false;
+const BOSS_GAUGE_ART=true;
 
 const battlePresentation=(()=>{
  const ART='./assets/battle-ui/',FX='./assets/combat-fx/';
@@ -4941,20 +4959,24 @@ const battlePresentation=(()=>{
  }
  function castBanner(k){
   const field=battle();if(!field||!motion()||typeof SK==='undefined'||!SK[k])return;
-  const effect=typeof SKILL_RULES!=='undefined'?SKILL_RULES[k]?.effect:'';
-  const color=ELEMENT_COLORS[effect]||'#ffd98a';
+  const color=SKILL_IMPACTS[k]?.[7]||'#ffd98a';
   let el=document.getElementById('bpCast');
   if(!el){el=document.createElement('div');el.id='bpCast';el.className='bp-cast';el.setAttribute('aria-hidden','true');field.appendChild(el)}
   el.style.setProperty('--bp-cast',color);
   el.innerHTML=`<b>${safeText(SK[k][0])}</b>`;
   el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
-  field.style.setProperty('--bp-cast',color);
-  field.classList.remove('bp-casting');void field.offsetWidth;field.classList.add('bp-casting');
  }
 
  /* ---------- One damage number for every battle (stage, world boss, raid) ---------- */
- // Same text, size, colours and motion as the stage's warriorMotion.number: '−' + compact amount,
- // pop then rise 48px; a critical is larger gold italic with the star and the crit burst behind it.
+ // The mine pickup's small pop, short hold and rising fade, shared by all three battle views.
+ function damageFloat(drift){
+  return [
+   {offset:0,transform:'translate(-50%,2px) scale(.60)',opacity:.1},
+   {offset:.18,transform:'translate(-50%,-8px) scale(1.15)',opacity:1},
+   {offset:.52,transform:`translate(calc(-50% + ${drift*.45}px),-28px) scale(1)`,opacity:1},
+   {offset:1,transform:`translate(calc(-50% + ${drift}px),-65px) scale(.96)`,opacity:0}
+  ];
+ }
  function damageNumber(host,amount,crit,{left,top,drift=0,className=''}={}){
   if(!host||!motion())return null;
   const node=document.createElement('b');
@@ -4962,14 +4984,9 @@ const battlePresentation=(()=>{
   node.textContent='−'+compact(Math.max(0,Math.round(amount)));
   if(left!=null)node.style.left=left;if(top!=null)node.style.top=top;
   host.appendChild(node);
-  const duration=crit?870:680,pop=crit?1.45:1.12,end=()=>node.remove();
+  const duration=crit?800:760,end=()=>node.remove();
   if(!node.animate){setTimeout(end,duration);return node}
-  if(crit)node.animate([{color:'#fff'},{color:'#fff'}],{duration:80});
-  const motionAnim=node.animate([
-   {offset:0,transform:'translate(-50%,5px) scale(.72)',opacity:0},
-   {offset:.14,transform:`translate(-50%,-5px) scale(${pop})`,opacity:1},
-   {offset:.58,transform:`translate(calc(-50% + ${drift*.6}px),-26px) scale(1)`,opacity:1},
-   {offset:1,transform:`translate(calc(-50% + ${drift}px),-48px) scale(1)`,opacity:0}],{duration,easing:'ease-out',fill:'forwards'});
+  const motionAnim=node.animate(damageFloat(drift),{duration,easing:'ease-out',fill:'forwards'});
   motionAnim.onfinish=end;
   if(crit)buzz(12);
   return node;
@@ -4977,18 +4994,74 @@ const battlePresentation=(()=>{
 
  /* ---------- Star mine: ore node, combo, floating ore, timer bar, result ---------- */
  const ORE_HITS=12;
- let combo=0,comboAt=0,nodeHits=0;
+ const ORE_FILM_FRAMES=12;
+ let combo=0,comboAt=0,nodeHits=0,mineStart=null,oreAtlas=null;
+
+ // Each row is one cut: settled damage, a traveling contact wave, and the finishing blow.
+ function bindOreFilm(ore,initialStage){
+  const canvas=ore.querySelector('canvas'),ctx=canvas?.getContext('2d');
+  if(!ctx)return;
+  if(!oreAtlas){oreAtlas=new Image();oreAtlas.src='./assets/star-mine/ore-fracture-12.webp'}
+  const impactMs=264,breakMs=432;
+  let from=initialStage,target=initialStage,changedAt=0,breakAt=null,raf=0;
+  let impacts=[];
+  function damageAt(now){return from+(target-from)*Math.min(1,Math.max(0,(now-changedAt)/impactMs))}
+  function draw(track,frame,alpha=1){
+   if(alpha<=0)return;
+   ctx.globalAlpha=alpha;
+   ctx.drawImage(oreAtlas,track*256,frame*256,256,256,0,0,256,256);
+  }
+  function paint(){
+   const now=performance.now();
+   raf=0;
+   if(!canvas.isConnected||!oreAtlas.naturalWidth)return;
+   const moving=motion();
+   if(!moving){impacts=[];breakAt=null;from=target}
+   const damage=damageAt(now),low=Math.floor(damage);
+   const split=breakAt===null?1:Math.min(1,(now-breakAt)/breakMs);
+   const opacity=Math.max(0,Math.min(1,(split-.55)/.45));
+   ctx.clearRect(0,0,256,256);
+   // Interpolate registered cuts so rapid taps start from the currently visible crack.
+   draw(0,low,opacity);
+   if(low<target)draw(0,low+1,(damage-low)*opacity);
+   if(split<1)draw(2,Math.min(ORE_FILM_FRAMES-1,Math.floor(split*ORE_FILM_FRAMES)));
+   else breakAt=null;
+   impacts=impacts.filter(at=>now-at<impactMs);
+   for(const at of impacts){
+    const cut=Math.min(ORE_FILM_FRAMES-1,Math.floor((now-at)/impactMs*ORE_FILM_FRAMES));
+    draw(1,cut,.83);
+   }
+   ctx.globalAlpha=1;
+   ore.classList.add('film-ready');
+   if(moving&&(damage!==target||breakAt!==null||impacts.length))raf=requestAnimationFrame(paint);
+  }
+  function repaint(){if(!raf)raf=requestAnimationFrame(paint)}
+  ore.playContact=stage=>{
+   const now=performance.now();
+   from=stage?damageAt(now):0;target=stage;changedAt=now;
+   if(stage){impacts.push(now)}else{breakAt=now;impacts=[]}
+   if(!oreAtlas.naturalWidth){
+    ore.querySelector('img').src='./assets/star-mine/ore-node-'+Math.floor(stage*4/ORE_HITS)+'.webp';
+   }
+   repaint();
+  };
+  if(oreAtlas.complete)repaint();else oreAtlas.addEventListener('load',repaint,{once:true});
+ }
  function mineLayer(){
   const field=document.getElementById('mineField');if(!field)return null;
+  if(s?.mineRun&&mineStart!==s.mineRun.start){
+   mineStart=s.mineRun.start;nodeHits=s.mineRun.hits||0;combo=0;comboAt=0;
+  }
   let layer=field.querySelector('.bp-mine');
   if(!layer){
    layer=document.createElement('div');layer.className='bp-mine'+(MINE_ART?' painted':'');layer.setAttribute('aria-hidden','true');
-   const ore=MINE_ART?`<img class="bp-ore-art" src="./assets/star-mine/ore-node-0.webp" alt="" draggable="false">`:`<img class="bp-ore-art" src="./assets/minigames/ore-large.webp" alt="" draggable="false">`;
+   const ore=MINE_ART?`<img class="bp-ore-art" src="./assets/star-mine/ore-node-${Math.floor((nodeHits%ORE_HITS)*4/ORE_HITS)}.webp" alt="" draggable="false"><canvas class="bp-ore-film" width="256" height="256"></canvas>`:`<img class="bp-ore-art" src="./assets/minigames/ore-large.webp" alt="" draggable="false">`;
    const miner=MINER_ART?`<div class="bp-miner painted"><img class="mn-body" src="./assets/star-mine/miner-body.webp" alt="" draggable="false"><img class="mn-arm" src="./assets/star-mine/miner-arm.webp" alt="" draggable="false"></div>`:`<div class="bp-miner">${MINER_SVG}</div>`;
    layer.innerHTML=`<i class="bp-lantern"></i>${miner}<div class="bp-ore">${ore}<svg class="bp-cracks" viewBox="0 0 100 100"><path class="c1" d="M50 50 38 34M50 50 64 38"/><path class="c2" d="M50 50 41 66M50 50 70 58M38 34 30 30"/><path class="c3" d="M50 50 52 24M50 50 26 54M64 38 75 30M41 66 36 78"/></svg></div><b class="bp-combo"></b>`;
    // With the A15 art the floating pickaxe becomes a gloved hand gripping it (same anchor points).
    if(MINE_ART){const pick=field.querySelector('.mine-pick');if(pick)pick.src='./assets/star-mine/pick-hand.webp'}
    field.appendChild(layer);
+   if(MINE_ART)bindOreFilm(layer.querySelector('.bp-ore'),nodeHits%ORE_HITS);
    const view=document.getElementById('mineView');
    if(view&&!view.querySelector('.bp-mine-time')){const bar=document.createElement('div');bar.className='bp-mine-time';bar.innerHTML='<i></i>';view.querySelector('header')?.after(bar)}
   }
@@ -5023,7 +5096,9 @@ const battlePresentation=(()=>{
   nodeHits++;
   const stage=Math.min(3,Math.floor((nodeHits%ORE_HITS)/(ORE_HITS/4)));
   const ore=layer.querySelector('.bp-ore');ore.dataset.crack=String(stage);
-  if(MINE_ART){const img=ore.querySelector('.bp-ore-art');const want='./assets/star-mine/ore-node-'+stage+'.webp';if(!img.src.endsWith(want.slice(1)))img.src=want}
+  if(ore.playContact)ore.playContact(nodeHits%ORE_HITS);
+  else if(MINE_ART)ore.querySelector('.bp-ore-art').src='./assets/star-mine/ore-node-'+stage+'.webp';
+  ore.classList.remove('burst');
   ore.classList.remove('hit');void ore.offsetWidth;ore.classList.add('hit');
   const field=document.getElementById('mineField');
   field?.classList.remove('bp-mine-shake');void field?.offsetWidth;field?.classList.add('bp-mine-shake');
@@ -5078,12 +5153,12 @@ const battlePresentation=(()=>{
   }
   if(typeof paintAdventureImpact==='function'){
    const before=paintAdventureImpact;
-   paintAdventureImpact=function(target,effect,k,surface,crit,big,echo,...rest){const out=before.call(this,target,effect,k,surface,crit,big,echo,...rest);if(!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out};
+   paintAdventureImpact=function(target,effect,k,surface,crit,big,echo,...rest){const out=before.call(this,target,effect,k,surface,crit,big,echo,...rest);if(k<0&&!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out};
   }
   if(typeof adventureFx!=='undefined'&&adventureFx.impact){
    const before=adventureFx.impact;
-   // Player hits used to show only a glow; give every non-echo hit its sparks and dust as well.
-   adventureFx.impact=function(o={}){return before.call(this,o.flashOnly&&!o.echo?{...o,flashOnly:false}:o)};
+   // Basic strikes use surface debris. Skill films already carry their own material.
+   adventureFx.impact=function(o={}){return before.call(this,o.flashOnly&&!o.echo&&(o.skillId??-1)<0?{...o,flashOnly:false}:o)};
   }
   if(typeof damageText==='function'){
    const before=damageText;
@@ -5094,14 +5169,6 @@ const battlePresentation=(()=>{
    performClassAttack=function(k,...rest){const ok=before.call(this,k,...rest);if(ok&&Number.isInteger(k)&&k>=0&&!dungeonRun?.choosing)castBanner(k);return ok};
   }
   if(typeof mineScene!=='undefined'&&mineScene.strike){
-   const strike=mineScene.strike;
-   mineScene.strike=function(auto=false){
-    const pick=document.querySelector('#mineField .mine-pick'),was=pick?.getAnimations?.()[0];
-    const before=s?.mineRun?.hits;strike.call(this,auto);
-    const now=pick?.getAnimations?.()[0];if(now&&now!==was)minerSwing(auto);
-    if(!s?.mineRun||!mineScene.focused())return;
-    mineLayer();setTimeout(()=>{if(s?.mineRun&&mineScene.focused())mineContact(auto)},motion()?(auto?180:72):0);
-   };
    const refresh=mineScene.refresh;
    mineScene.refresh=function(...args){const out=refresh.apply(this,args);try{mineLayer();paintMineTime()}catch(e){}return out};
   }
@@ -5139,7 +5206,7 @@ const battlePresentation=(()=>{
   }
  }
  install();
- return {paintRoute,paintHud,castBanner,mineResult,routeMarkup,damageNumber,hitSpark};
+ return {paintRoute,paintHud,castBanner,mineResult,minerSwing,mineContact,routeMarkup,damageFloat,damageNumber,hitSpark};
 })();
 
 ;

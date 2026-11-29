@@ -2400,7 +2400,7 @@ body.dungeon-combat #battle .bp-boss-hud{top:calc(max(15px,env(safe-area-inset-t
 .bp-boss-hud .bp-emblem:not(:has(img)){background:radial-gradient(circle at 50% 35%,#8a2a2f,#2a0e18 72%);box-shadow:inset 0 0 0 2px #d9a95c}
 /* HP bar: crimson fill with a faint sheen, inside a thin antique-gold rim with spear-tip end caps. */
 .bp-boss-hud .bp-barbox{position:relative;margin-left:14px}
-.bp-boss-hud .bp-bar{position:relative;height:19px;border-radius:3px;overflow:hidden;background:linear-gradient(#1c0609,#320c11);box-shadow:inset 0 2px 4px #000c}
+.bp-boss-hud .bp-bar{position:relative;height:17.1px;border-radius:3px;overflow:hidden;background:linear-gradient(#1c0609,#320c11);box-shadow:inset 0 2px 4px #000c}
 .bp-boss-hud .bp-bar>i{position:absolute;left:0;top:0;bottom:0;display:block}
 .bp-boss-hud .bp-trail{background:linear-gradient(#ffe6d6,#e9b7a4);opacity:.85;transition:width .55s cubic-bezier(.4,0,.2,1) .28s}
 .bp-boss-hud .bp-fill{transition:width .15s linear;
@@ -2408,7 +2408,7 @@ body.dungeon-combat #battle .bp-boss-hud{top:calc(max(15px,env(safe-area-inset-t
  box-shadow:inset 0 1px 0 #ffc2b066,inset 0 -1px 0 #0005,2px 0 4px #ff5a4a66}
 .bp-boss-hud .bp-pct{position:absolute;inset:0;z-index:2;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff8ee;letter-spacing:.04em;line-height:1;font-variant-numeric:tabular-nums;
  text-shadow:1px 0 0 #2a0406,-1px 0 0 #2a0406,0 1px 0 #2a0406,0 -1px 0 #2a0406,0 0 5px #000b}
-.bp-boss-hud .bp-frame{position:absolute;inset:-3px;border-radius:5px;pointer-events:none;
+.bp-boss-hud .bp-frame{position:absolute;inset:-2.7px -3px;border-radius:5px;pointer-events:none;
  box-shadow:0 0 0 1px #1a0f06,inset 0 0 0 1px #1a0f06,0 0 0 2px #e2bd73,0 0 0 3px #7a5420,0 3px 6px 2px #0009}
 .bp-boss-hud .bp-frame::before,.bp-boss-hud .bp-frame::after{content:'';position:absolute;top:50%;width:9px;height:9px;margin-top:-4.5px;rotate:45deg;box-sizing:border-box;
  background:linear-gradient(135deg,#fff0c2,#d9a24f 55%,#7a5420);box-shadow:0 0 0 1px #1a0f06}
@@ -2421,7 +2421,7 @@ body.dungeon-combat #battle .bp-boss-hud{top:calc(max(15px,env(safe-area-inset-t
 .bp-boss-hud .bp-clockicon{position:absolute;right:-17px;top:50%;width:20px;height:20px;margin-top:-10px;filter:drop-shadow(0 1px 2px #000c)}
 .bp-boss-hud .bp-clockicon :is(svg,img){display:block;width:100%;height:100%}
 /* Painted gauge (card G1). Frames are 9-slice pictures drawn over the bars; the windows stay transparent. */
-.bp-boss-hud.gauge-art .bp-frame{inset:-7px -21px;border:solid transparent;border-width:7px 21px;border-radius:0;box-shadow:none;border-image:url('./assets/battle-ui/gauge-frame.webp') 12 36/7px 21px stretch}
+.bp-boss-hud.gauge-art .bp-frame{inset:-6.3px -21px;border:solid transparent;border-width:6.3px 21px;border-radius:0;box-shadow:none;border-image:url('./assets/battle-ui/gauge-frame.webp') 12 36/6.3px 21px stretch}
 .bp-boss-hud.gauge-art .bp-frame::before,.bp-boss-hud.gauge-art .bp-frame::after{content:none}
 .bp-boss-hud.gauge-art .bp-fill{background:url('./assets/battle-ui/gauge-fill.webp') repeat-x 0 0/auto 100%;box-shadow:2px 0 4px #ff5a4a66}
 .bp-boss-hud.gauge-art .bp-tframe{inset:-6px -9px;border:solid transparent;border-width:6px 9px;border-radius:0;box-shadow:none;border-image:url('./assets/battle-ui/time-frame.webp') 8 12/6px 9px stretch}
@@ -2460,8 +2460,6 @@ body.dungeon-combat #battle .bp-boss-hud{top:calc(max(15px,env(safe-area-inset-t
  text-shadow:0 0 10px var(--bp-cast),0 2px 2px #000;background:linear-gradient(90deg,transparent,#0b0712cc 18%,#0b0712cc 82%,transparent);border-top:1px solid var(--bp-cast);border-bottom:1px solid var(--bp-cast)}
 #battle .bp-cast.show{animation:bp-cast .82s var(--bp-ease) forwards}
 @keyframes bp-cast{0%{opacity:0;transform:translate(-50%,6px) scaleX(.6)}18%{opacity:1;transform:translate(-50%,0) scaleX(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}
-#battle.bp-casting::after{content:'';position:absolute;inset:0;z-index:16;pointer-events:none;background:radial-gradient(circle at 60% 55%,transparent 30%,color-mix(in srgb,var(--bp-cast) 22%,#000 40%) 100%);animation:bp-dim .82s ease-out forwards}
-@keyframes bp-dim{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
 
 /* ---------- Boss entrance ---------- */
 #battle .bp-boss-intro{position:absolute;inset:0;z-index:19;pointer-events:none;display:grid;place-items:center;opacity:0}
@@ -2505,10 +2503,18 @@ body .wb-dragon{right:var(--wb-boss-right)}
 #mineField .bp-cracks path{opacity:0;transition:opacity .15s}
 #mineField .bp-ore[data-crack="1"] .c1,#mineField .bp-ore[data-crack="2"] :is(.c1,.c2),#mineField .bp-ore[data-crack="3"] path{opacity:1}
 #mineField .bp-mine.painted .bp-cracks{display:none}
+#mineField .bp-ore-film{display:none;position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 5px 4px #0008)}
+#mineField .film-ready .bp-ore-art{visibility:hidden}
+#mineField .film-ready .bp-ore-film{display:block}
 #mineField .bp-ore.hit{animation:bp-ore-hit .16s ease-out}
 @keyframes bp-ore-hit{40%{transform:translate(-50%,-50%) scale(.93) rotate(-3deg);filter:brightness(1.5)}}
 #mineField .bp-ore.burst{animation:bp-ore-burst .45s var(--bp-ease)}
 @keyframes bp-ore-burst{0%{transform:translate(-50%,-50%) scale(1.25);filter:brightness(2.2)}40%{transform:translate(-50%,-50%) scale(.2);opacity:0}41%{transform:translate(-50%,-50%) scale(.2)}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+#mineField .bp-ore.film-ready.hit{animation:bp-rock-contact .18s ease-out}
+@keyframes bp-rock-contact{24%{transform:translate(calc(-50% + 1px),calc(-50% + 1px)) rotate(1deg);filter:brightness(1.08)}}
+#mineField .bp-ore.film-ready.burst{animation:none}
+body:is(.low-motion,.power-saving) #mineField .bp-ore.film-ready.hit{animation:none}
+@media(prefers-reduced-motion:reduce){#mineField .bp-ore.film-ready.hit{animation:none}}
 #mineField.bp-mine-shake{animation:bp-mine-shake .14s ease-out}
 @keyframes bp-mine-shake{40%{translate:-3px 2px}80%{translate:2px -1px}}
 #mineField .bp-gain{position:absolute;left:var(--ore-x,60%);top:var(--ore-y,50%);font-size:16px;font-weight:900;color:#f1ddff;text-shadow:0 0 8px #b07aff,0 2px 2px #000;
@@ -2612,6 +2618,25 @@ body:is(.low-motion,.power-saving) .bp-spark{display:none}
 #mineField .bp-ore{left:var(--ore-cx,var(--ore-x));top:var(--ore-cy,var(--ore-y));width:var(--ore-size,150px)}
 body:is(.low-motion,.power-saving) #mineField .bp-miner *{animation:none!important}
 
+/* The mine pickup typography stays readable against both light and dark enemy art. */
+#fx .hit.combat-number:not(.critical),.wb-fx .wb-damage.bp-num:not(.critical),.party-field .raid-number.bp-num:not(.critical),.bp-num:not(.critical){
+ color:#ff7373;font-style:normal;font-weight:900;letter-spacing:-.025em;font-size:clamp(17px,5cqw,23px);
+ -webkit-text-stroke:0;text-shadow:0 2px 2px #2a0912,0 0 2px #330b12,0 0 8px #ff3b468c}
+#fx .bp-crit-burst,.bp-num.critical::after{width:38px;height:38px;margin:-19px 0 0 -19px}
+.skill-sigil.skill-impact-icon{background-image:url('./assets/skill-impacts/icons.webp?paint=2')!important;background-size:800% 800%!important;background-repeat:no-repeat}
+
+/* Rear contact surfaces sit above the scenery and beneath the transparent actor pixels. */
+.impact-rear{position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;z-index:0}
+#fieldGroundFx{z-index:1}
+.impact-rear>.impact-rear-cel{position:absolute;display:block;pointer-events:none}
+.impact-rear>.impact-rear-cel[hidden]{display:none}
+.party-field>.raid-fighters{position:relative;z-index:1}
+#fieldGroundFx>.ground-windups,.impact-rear>.wb-ground-trails{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* fix13f: the region boss's biome glow (drop-shadow 0 0 9px at full strength) caught every soft edge pixel of
+   the painting and read as a greenish box around the boss. Keep only a faint rim and the ground shadow. */
+#battle .actor.world-creature.region-boss{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--biome-accent,#9ac672) 45%,transparent)) drop-shadow(0 9px 5px #08122199)}
+
 /* ui-kit.css */
 /* UI polish (v166 fix10). Code-drawn by default; with UI_KIT_ART (cards A17-A19) and UI_EXTRA_ART (A20-A22) in battle-presentation.js
    the same controls take the painted frames from assets/ui-kit/. Disabled controls keep their own look. */
@@ -2704,7 +2729,7 @@ body.ui-kit-art.ui-renewal #bottomNav button.active::before{left:8%;right:8%;top
 body.ui-extra-art.ui-renewal .wallet>button{border:1px solid transparent;border-image:url('./assets/ui-kit/wallet-frame.webp') 24 fill/16px stretch;background:none;box-shadow:none}
 /* fix13d: the plus badge picture is not used; the plus stays a plain gold mark. */
 body.ui-extra-art.ui-renewal :is(.offer-card.daily-gift,.mail-list-row:not(.mail-received):has(.mail-row-rewards .art))::before{background:url('./assets/ui-kit/ribbon-red.webp') center/100% 100% no-repeat;box-shadow:none;border-radius:0}
-body.ui-extra-art.ui-renewal :is(.package-section:nth-of-type(1) .package-card,.diamond-product.grand.grand.grand)::before{background:url('./assets/ui-kit/ribbon-gold.webp') center/100% 100% no-repeat;box-shadow:none;border-radius:0}
+/* fix13f: the second painted gold ribbon came out dark plum, so '한정' could not be read; the drawn gold ribbon stays until it is redrawn. */
 body.ui-extra-art.ui-renewal :is(.offer-card.daily-gift,.package-section:nth-of-type(1) .package-card,.diamond-product.grand)::after{display:none}
 body.ui-extra-art.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked] .feature-lock-badge{background:url('./assets/ui-kit/lock-badge.webp') center/contain no-repeat;box-shadow:none}
 body.ui-extra-art.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked] .feature-lock-badge :is(.lock-art,ui-mark){display:none}

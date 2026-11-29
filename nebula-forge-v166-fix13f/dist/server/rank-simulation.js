@@ -6611,7 +6611,7 @@ paintAdventureImpact = function paintAdventureImpact(node,effect,skillId,surface
  if(incoming&&source&&isDuoBattle()){
   const body=actorMotion.body(source),key=source.dataset.tacticArt||source.dataset.art;
   const attacks={
-   hound:'slash',boar:'earth',hare:'wind',cap:'poison',spider:'cross',sapling:'earth',
+   hound:'slash',boar:'tusk',hare:'wind',cap:'poison',spider:'cross',sapling:'earth',
    scorpion:'poison',toad:'poison',serpent:'wind',fighter:'slash',imp:'fire',
    bat:'snare',giant:'earth',gargoyle:'earth',wraith:'mist',griffin:'wind',
    orb:'lance',knight:'slash',nautilus:'mist',centipede:'cross'
@@ -7050,12 +7050,9 @@ autoEquipSkills=function(){
  notice(PRESET_NAMES[kind]+' 추천 스킬 장착 완료');
  return true;
 };
-const oldSkillArt=skillArt;
 skillArt=function renderSkill(k){
- if(k<20)return oldSkillArt(k);
- if(!CLASS_SKILLS[k])return art('skills');
- const atlas=k<40?'technique-art':'discovery-art';
- return `<span class="skill-sigil ${atlas}" aria-hidden="true" style="background-position:${(k%4)*100/3}% ${skillOwnerIndex(k)*25}%"></span>`;
+ if(!SKILL_IMPACTS[k])return art('skills');
+ return `<span class="skill-sigil skill-impact-icon" aria-hidden="true" style="background-position:`+(k%8*100/7)+'% '+(Math.floor(k/8)*100/7)+'%"></span>';
 };
 
 
@@ -8559,7 +8556,7 @@ const worldBoss = (() => {
  }
  function drawFight() {
   panel='fight';dialog.innerHTML=`<div class="wb-field"><header class="wb-battle-head"><small>용암 성채 · <b data-level></b></small><h2>${name}</h2><div class="wb-clock" role="timer">남은 전투 <b data-clock></b></div><div class="wb-track wb-hp"><i></i></div><div class="wb-live-stats"><small data-hp></small><small>누적 피해 <b data-total></b></small></div></header>
-   <div class="wb-stage">${fighterActors()}<canvas class="wb-trails" aria-hidden="true"></canvas><div class="wb-fx" aria-hidden="true"></div></div><span class="wb-warning" hidden>파수룡의 화염 브레스</span><div class="wb-hotbar"><button class="wb-auto" aria-label="자동 스킬" aria-pressed="true" onclick="worldBoss.toggle()">자동<br>ON</button>${skillButtons()}</div></div>
+   <div class="wb-stage"><div class="impact-rear" aria-hidden="true"><canvas class="wb-ground-trails"></canvas></div>${fighterActors()}<canvas class="wb-trails" aria-hidden="true"></canvas><div class="wb-fx" aria-hidden="true"></div></div><span class="wb-warning" hidden>파수룡의 화염 브레스</span><div class="wb-hotbar"><button class="wb-auto" aria-label="자동 스킬" aria-pressed="true" onclick="worldBoss.toggle()">자동<br>ON</button>${skillButtons()}</div></div>
    <section class="wb-table"><div class="wb-section"><h3>내 전투 기록</h3><small>이번 도전</small></div><div data-ranks></div></section>
    <footer class="wb-fight-foot"><button class="wb-exit" onclick="worldBoss.confirmExit()">철수</button><small>철수하면 횟수는 유지되고 보상은 받지 못합니다.</small></footer>`;
   motion=createWorldBossMotion(dialog.querySelector('.wb-stage'),impact);
@@ -8569,9 +8566,10 @@ const worldBoss = (() => {
   if(motionAllowed()){
    const fx=dialog.querySelector('.wb-fx'),drift=(hit.at+Math.floor(hit.hit))%19-9;
    // The same damage number as the stage (battle-presentation.js); the old text is the fallback.
-   if(typeof battlePresentation!=='undefined')battlePresentation.damageNumber(fx,hit.hit,hit.crit,{drift:drift*1.4,className:'wb-damage'});
-   if(typeof battlePresentation!=='undefined')battlePresentation.hitSpark?.(fx,`calc(var(--wb-target-x) + ${drift*2}px)`,`calc(100% - var(--wb-target-bottom) - .2 * var(--wb-boss-size))`,{skill:hit.skill>=0,crit:!!hit.crit,effect:hit.skill>=0&&typeof SKILL_RULES!=='undefined'?SKILL_RULES[hit.skill]?.effect||'':''});
-   else{
+   if(typeof battlePresentation!=='undefined'){
+    battlePresentation.damageNumber(fx,hit.hit,hit.crit,{drift:drift*1.4,className:'wb-damage'});
+    if(hit.skill<0)battlePresentation.hitSpark?.(fx,`calc(var(--wb-target-x) + ${drift*2}px)`,'calc(100% - var(--wb-target-bottom) - .2 * var(--wb-boss-size))',{crit:!!hit.crit});
+   }else{
     const text=document.createElement('b');
     text.className='wb-damage'+(hit.crit?' wb-critical':'');
     text.textContent=(hit.crit?'치명타 ':'')+num(hit.hit);
@@ -8579,7 +8577,7 @@ const worldBoss = (() => {
     fx.appendChild(text);setTimeout(()=>text.remove(),740);
    }
    const strong=hit.crit||hit.skill>=0,finishing=finishingHits.has(hit);
-   raidContactGlint(dialog.querySelector('.wb-stage'),'var(--wb-target-x)','calc(100% - var(--wb-target-bottom))',strong);
+   if(hit.skill<0)raidContactGlint(dialog.querySelector('.wb-stage'),'var(--wb-target-x)','calc(100% - var(--wb-target-bottom))',strong);
    if(finishing||strong)motion?.hitStop(finishing?190:95);
   }
   if(!hit.periodic){
@@ -8608,10 +8606,11 @@ const worldBoss = (() => {
   const host=dialog.querySelector('.wb-fx'),actor=dialog.querySelector(target==='hero'?'.wb-player':'.wb-dragon');
   if(!host||!actor)return;
   const box=actor.getBoundingClientRect(),field=host.getBoundingClientRect(),self=target==='hero',job=s.classId;
-  const feet=!self&&combatEffects.ground(id);
-  const x=box.left-field.left+box.width*(self?.50:feet?.42:.28),y=box.top-field.top+box.height*(self?.48:feet?.92:.67);
+  const feet=combatEffects.ground(id);
+  const x=box.left-field.left+box.width*(self?.50:feet?.48:.28),y=box.top-field.top+box.height*(feet?(self?.90:.965):self?.48:.67);
   const size=id<0?(job==='archer'?25:field.width*.14):combatEffects.extent(id,field.width);
-  combatEffects.emit(host,{id,job,ordinal,echo:ordinal>0,group,anchor:target,x,y,size,heading:id===18?motion?.piercingHeading?.():0,delay,duration:combatEffects.duration(id,job,ordinal>0)});
+  const faultCaster=impactDepth.kind(id)==='fault'?dialog.querySelector('.wb-player'):null;
+  combatEffects.emit(host,{id,job,self,feet,faultCaster,rearHost:dialog.querySelector('.wb-stage .impact-rear'),ordinal,echo:ordinal>0,group,anchor:target,x,y,size,heading:id===18?motion?.piercingHeading?.():0,delay,duration:combatEffects.duration(id,job,ordinal>0)});
  }
  function showCast(r) {
   if(skillMeta(r.lastCast).target==='self'){
@@ -9800,6 +9799,7 @@ const mineScene=(()=>{
  function impact(point,auto,run){
   if(!field?.isConnected||s.mineRun!==run||!focused()||document.hidden)return;
   shownHits=run.hits;updateMineDOM();enemySound.play('stone','impact');
+  if(typeof battlePresentation!=='undefined')battlePresentation.mineContact(auto);
   if(!ctx||!motionAllowed())return;
   const n=auto?9:15;particles=particles.slice(-(55-n));
   for(let i=0;i<n;i++){
@@ -9819,6 +9819,7 @@ const mineScene=(()=>{
   const tool=field.querySelector('.mine-pick');animation?.cancel();clearTimeout(strikeTimer);
   const duration=auto?450:285,hit=auto?.40:.25;
   animation=tool.animate([{transform:'rotate(-25deg)'},{offset:hit,transform:'rotate(0deg)'},{offset:hit+.10,transform:'rotate(1.6deg)'},{transform:'rotate(-25deg)'}],{duration,easing:'linear'});
+  if(typeof battlePresentation!=='undefined')battlePresentation.minerSwing(auto);
   strikeTimer=setTimeout(()=>{strikeTimer=null;impact(point,auto,r)},duration*hit);
  }
  function refresh(){
@@ -10072,10 +10073,15 @@ const partyRaid=(()=>{
   const host=dialog.querySelector('.party-field');if(!host)return false;
   const job=hit.m.job,id=hit.id<0&&hit.skill?classSkillIds(job)[0]:hit.id;
   const feet=combatEffects.ground(id),at=hit.selfCast?position(r,hit.m):feet?bossFoot:bossPoint;
-  const x=host.clientWidth*at[0],y=host.clientHeight*(at[1]-(hit.selfCast?.09:0));
+  const x=host.clientWidth*at[0],y=host.clientHeight*(at[1]-(hit.selfCast&&!feet?.09:0));
   const size=id<0?(job==='archer'?24:host.clientWidth*.13):combatEffects.extent(id,host.clientWidth)*(hit.m.self?1:.78);
   const heading=id===18&&hit.origin?Math.atan2(y-host.clientHeight*hit.origin.y,x-host.clientWidth*hit.origin.x):0;
-  combatEffects.emit(host,{id,job,x,y,size,heading,anchor:hit.m,group:hit.start,player:!!hit.m.self,ordinal:hit.ordinal,echo:!!hit.ordinal,hard:true,duration:combatEffects.duration(id,job,!!hit.ordinal)});
+  const faultCaster=impactDepth.kind(id)==='fault'?()=>{
+   // Both the attacker and the local player's drawn fighter can advance on the boss.
+   const player=r.members.find(m=>m.self)||hit.m;
+   return {x:Math.max(position(r,hit.m)[0],position(r,player)[0])*host.clientWidth,radius:.045*host.clientWidth+3};
+  }:null;
+  combatEffects.emit(host,{id,job,outfit:hit.m.outfit,self:hit.selfCast,feet,faultCaster,rearHost:host.querySelector('.impact-rear'),x,y,size,heading,anchor:hit.m,group:hit.start,player:!!hit.m.self,ordinal:hit.ordinal,echo:!!hit.ordinal,hard:true,duration:combatEffects.duration(id,job,!!hit.ordinal)});
   return true;
  }
  function resolveHits(r){
@@ -10097,7 +10103,7 @@ const partyRaid=(()=>{
     r.struckAt=poseNow;
     if(hit.m.self&&r===run&&!r.catchingUp&&!document.hidden&&motionAllowed()){
      const strong=hit.critical||hit.skill;
-     raidContactGlint(dialog.querySelector('.party-field'),bossPoint[0]*100+'%',bossPoint[1]*100+'%',strong);
+     if(!hit.skill)raidContactGlint(dialog.querySelector('.party-field'),bossPoint[0]*100+'%',bossPoint[1]*100+'%',strong);
      if(typeof battlePresentation!=='undefined')battlePresentation.damageNumber(dialog.querySelector('.party-field'),amount,!!hit.critical,
       {left:bossPoint[0]*100+'%',top:(bossPoint[1]-.08)*100+'%',drift:(r.index*7+hit.ordinal*5)%19-9,className:'raid-number'});
      if(strong)r.poseClock.hold(60,r.time);
@@ -10201,6 +10207,24 @@ const partyRaid=(()=>{
    ctx.save();ctx.font='600 '+Math.max(10,w*.028)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=m.self?'#ffe39c':'#f0e9e1';
    ctx.shadowColor='#100d16';ctx.shadowBlur=3;const name=m.name.length>7?m.name.slice(0,6)+'…':m.name;ctx.fillText(name,xx,yy+2,w*.23);ctx.restore();
   }
+  function flights(floorPass){
+   for(const hit of r.pending){
+    if(!hit.ranged)continue;
+    const floor=hit.m.job!=='archer'&&impactDepth.launchOnGround(hit.id);
+    if(floor!==floorPass)continue;
+    const archer=hit.m.job==='archer',release=hit.start+rangedCombat.releaseTime(hit.m.job,hit.id)+hit.ordinal*70;
+    if(r.time<release)continue;
+    const t=cap((r.time-release)/(hit.at-release)),a=position(r,hit.m);
+    hit.origin??=hit.m.weaponMuzzle||{x:a[0]+.035,y:a[1]-.12};
+    const from={x:hit.origin.x*w,y:hit.origin.y*h},feet=combatEffects.ground(hit.id);
+    const to={x:(feet?bossFoot:bossPoint)[0]*w,y:(feet?bossFoot:bossPoint)[1]*h};
+    if(archer){rangedCombat.drawArrow(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal);continue}
+    if(rangedCombat.spellFlight(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal))continue;
+    const x=(a[0]+(bossPoint[0]-a[0])*t)*w,y=((a[1]-.12)*(1-t)+bossPoint[1]*t-Math.sin(t*Math.PI)*.06)*h;
+    ctx.save();ctx.translate(x,y);ctx.rotate(-1.68);sprite(ctx,imageFor('souls','./assets/boss-fx/souls.webp'),-w*.026,-w*.038,w*.052,w*.076);ctx.restore();
+   }
+  }
+  if(animate)flights(true);
   const ordered=r.members.slice().sort((a,b)=>position(r,a)[1]-position(r,b)[1]);
   for(const m of ordered.filter(m=>position(r,m)[1]<.81))actor(m);boss();for(const m of ordered.filter(m=>position(r,m)[1]>=.81))actor(m);
   const pet=companionMotion.active(),player=r.members.find(m=>m.self);
@@ -10220,19 +10244,7 @@ const partyRaid=(()=>{
     for(const [x,y] of r.marks)combatEffects.cell(ctx,'ice',.08+.42*p,x*w,h*y-w*.28*(1-p*p)-w*.10,w*.20,w*.23,Math.PI,.85);
    }else combatEffects.cell(ctx,'mist',.06+.47*p,.75*w,.57*h,w*.33,w*.33,-p*.5,.85);
   }
-  for(const hit of r.pending){
-   if(!hit.ranged)continue;
-   const archer=hit.m.job==='archer',release=hit.start+rangedCombat.releaseTime(hit.m.job,hit.id)+hit.ordinal*70;
-   if(r.time<release)continue;
-   const t=cap((r.time-release)/(hit.at-release)),a=position(r,hit.m);
-   hit.origin??=hit.m.weaponMuzzle||{x:a[0]+.035,y:a[1]-.12};
-   const from={x:hit.origin.x*w,y:hit.origin.y*h},feet=combatEffects.ground(hit.id);
-   const to={x:(feet?bossFoot:bossPoint)[0]*w,y:(feet?bossFoot:bossPoint)[1]*h};
-   if(archer){rangedCombat.drawArrow(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal);continue}
-   if(rangedCombat.spellFlight(ctx,from,to,t,hit.ranged,w,1,hit.id,hit.ordinal))continue;
-   const x=(a[0]+(bossPoint[0]-a[0])*t)*w,y=((a[1]-.12)*(1-t)+bossPoint[1]*t-Math.sin(t*Math.PI)*.06)*h;
-   ctx.save();ctx.translate(x,y);ctx.rotate(-1.68);sprite(ctx,imageFor('souls','./assets/boss-fx/souls.webp'),-w*.026,-w*.038,w*.052,w*.076);ctx.restore();
-  }
+  flights(false);
   for(const f of r.fx){
    const t=cap((r.time-f.at)/f.life),special=['sweep','ice','eclipse','break'].includes(f.kind);
    if(f.kind==='through-arrow'){
@@ -10293,7 +10305,7 @@ const partyRaid=(()=>{
    return '<div role="listitem" class="raid-slot" aria-label="'+name+'"><div class="raid-icon">'+(sk?skillArt(sk.id):'—')+'<b data-raid-cd'+i+'></b></div><span>'+name+'</span></div>';
   }).join('');
   return '<div class="party-panel"><header class="party-top"><span><small>월식의 천문대</small><b>'+bossName+' <em>∞</em></b></span><strong data-raid-clock>60초</strong><button class="raid-leave" onclick="partyRaid.exit()">포기</button></header>'+
-  '<div class="party-field"><canvas aria-label="월식의 파수꾼 전투"></canvas><div class="raid-damage">누적 피해 <b data-raid-damage>0</b></div></div><div data-raid-cast class="party-cast" role="status"></div>'+
+  '<div class="party-field"><div class="impact-rear" aria-hidden="true"></div><canvas class="raid-fighters" aria-label="월식의 파수꾼 전투"></canvas><div class="raid-damage">누적 피해 <b data-raid-damage>0</b></div></div><div data-raid-cast class="party-cast" role="status"></div>'+
   '<div class="raid-actions"><div class="raid-skill-rack" role="list" aria-label="자동 스킬">'+slots+'</div><button class="muted-button" data-raid-guard onclick="partyRaid.command(&quot;guard&quot;)">진형 회피</button></div>'+memberList()+'</div>';
  }
  function resumeAdventure(r){
@@ -10327,7 +10339,7 @@ const partyRaid=(()=>{
  function launch(){
   const r=run;if(!r||r.phase!=='recruit'||!r.ready)return false;
   clearTimeout(recruitTimer);r.phase='battle';r.started=Date.now();r.deadline=r.started+duration;
-  dialog.classList.add('raid-in-combat');dialog.innerHTML=fightMarkup();canvas=dialog.querySelector('canvas');lastHud=frameTime=0;
+  dialog.classList.add('raid-in-combat');dialog.innerHTML=fightMarkup();canvas=dialog.querySelector('.raid-fighters');lastHud=frameTime=0;
   raf=enemyUnity.requestFrame(tick);draw();hud();return true;
  }
  async function search(){
@@ -10376,7 +10388,7 @@ const partyRaid=(()=>{
 EXTRA_POPUPS.partyRaidHelp=['월식 레이드 안내',()=>'<p>내 레벨 ±10인 기사 기록 중 최대 4명을 무작위 모집합니다. 오프라인 기사도 참여합니다.</p><p>60초간 장착 스킬 4개가 자동 발동합니다. 도끼·빙창은 회피하고, 월식 개문은 공격 스킬로 끊어 4초간 피해를 높이세요.</p>'];
 
 ;
-// game script 94
+// game script 96
 termButton = function termButton(term,label=''){
  return `<button type="button" class="term-help" aria-label="${term} 설명" onclick="openMenu('termHelp','${term}')">${label}<i aria-hidden="true"><ui-mark data-shape=bang aria-hidden=true></ui-mark></i></button>`;
 };
@@ -10702,7 +10714,7 @@ document.addEventListener('pointerdown',event=>{lastDiamondPointer={x:event.clie
 
 
 ;
-// game script 95
+// game script 97
 trialPeakFloors = function trialPeakFloors(state=s){return Math.max(0,Math.floor(Number(state?.trialPeak)||0))};
 trialFloorPaid = function trialFloorPaid(floor,state=s){return !!state.economyClaims?.paid?.['trialFloor/'+floor]};
 trialMod = function trialMod(key){
@@ -10808,7 +10820,7 @@ const TRIAL_WEEKLY_PRIZES=[
 
 
 ;
-// game script 96
+// game script 98
 dailyTrialWallet = function dailyTrialWallet(state,{source,id},now){
  const today=trialDayInfo(now);
  const match=typeof id==='string'&&/^(\d{4}-\d{2}-\d{2})\/([1-3])(?:\/(0|[1-9]\d*))?$/.exec(id);
@@ -10987,7 +10999,7 @@ document.addEventListener?.('visibilitychange',()=>{
 
 
 ;
-// game script 97
+// game script 99
 trialCombatPaused = function trialCombatPaused(run=dungeonRun){
  return run?.mode==='trial'&&(run.choosing===true||run.exitPending===true||!!run.floorTransition||!!run.endReason);
 };
@@ -11130,7 +11142,7 @@ const TRIAL_FLOOR_TRANSITION_SECONDS=1.2;
 
 
 ;
-// game script 98
+// game script 100
 trialRankButton = function trialRankButton(){
  return '<button type="button" class="muted-button trial-rank-link" data-feature="trial" onclick="openMenu(\'trialRanking\',\'current\')">주간 순위</button>';
 };
@@ -11278,7 +11290,7 @@ EXTRA_POPUPS.trialRanking=['오늘의 탑 주간 순위',trialRankingUI.board];
 EXTRA_POPUPS.trialWeekReward=['지난주 순위 보상',trialRankingUI.reward];
 
 ;
-// game script 99
+// game script 101
 constellationCore = function constellationCore(f){return CONSTELLATION_ART?'<img src="./assets/constellation/node-'+f+'.webp" width="40" height="40" alt="">':'<ui-mark data-shape=spark aria-hidden=true></ui-mark>'};
 constellationPadlock = function constellationPadlock(){return lockMark()};
 constellationLevel = function constellationLevel(state=s){return Math.floor(bounded(Math.max(Number(state?.constellation)||0,Number(state?.anvilAwakening)||0),0,CONSTELLATION.max))};
@@ -11463,7 +11475,7 @@ const characterScreenBeforeConstellation=characterScreen;
 characterScreen=function(){return screenTab==='constellation'?constellationScreen():characterScreenBeforeConstellation()};
 
 ;
-// game script 100
+// game script 102
 minigameArt = function minigameArt(on,name,cls,width,height){return on?'<img class="'+cls+'" src="./assets/minigames/'+name+'.webp" width="'+width+'" height="'+height+'" alt="">':''};
 minigameOpen = function minigameOpen(key,state=s){return state.maxStage>MINIGAME_GATES[key]};
 minigameLockText = function minigameLockText(key){return stageText(MINIGAME_GATES[key])+'을 클리어하면 열립니다.'};

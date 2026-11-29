@@ -18,9 +18,9 @@ const BOSS_INTRO_ART=true;
 const UI_KIT_ART=true;
 const UI_EXTRA_ART=true;
 // fix13: painted miner (card M1: assets/star-mine/miner-body.webp + miner-arm.webp). Until then the drawn miner below is used.
-const MINER_ART=false;
+const MINER_ART=true;
 // fix13c: painted boss gauge (card G1: assets/battle-ui/gauge-*.webp, time-*.webp). Until then the drawn gauge is used.
-const BOSS_GAUGE_ART=false;
+const BOSS_GAUGE_ART=true;
 
 const battlePresentation=(()=>{
  const ART='./assets/battle-ui/',FX='./assets/combat-fx/';
@@ -213,20 +213,24 @@ const battlePresentation=(()=>{
  }
  function castBanner(k){
   const field=battle();if(!field||!motion()||typeof SK==='undefined'||!SK[k])return;
-  const effect=typeof SKILL_RULES!=='undefined'?SKILL_RULES[k]?.effect:'';
-  const color=ELEMENT_COLORS[effect]||'#ffd98a';
+  const color=SKILL_IMPACTS[k]?.[7]||'#ffd98a';
   let el=document.getElementById('bpCast');
   if(!el){el=document.createElement('div');el.id='bpCast';el.className='bp-cast';el.setAttribute('aria-hidden','true');field.appendChild(el)}
   el.style.setProperty('--bp-cast',color);
   el.innerHTML=`<b>${safeText(SK[k][0])}</b>`;
   el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
-  field.style.setProperty('--bp-cast',color);
-  field.classList.remove('bp-casting');void field.offsetWidth;field.classList.add('bp-casting');
  }
 
  /* ---------- One damage number for every battle (stage, world boss, raid) ---------- */
- // Same text, size, colours and motion as the stage's warriorMotion.number: '−' + compact amount,
- // pop then rise 48px; a critical is larger gold italic with the star and the crit burst behind it.
+ // The mine pickup's small pop, short hold and rising fade, shared by all three battle views.
+ function damageFloat(drift){
+  return [
+   {offset:0,transform:'translate(-50%,2px) scale(.60)',opacity:.1},
+   {offset:.18,transform:'translate(-50%,-8px) scale(1.15)',opacity:1},
+   {offset:.52,transform:`translate(calc(-50% + ${drift*.45}px),-28px) scale(1)`,opacity:1},
+   {offset:1,transform:`translate(calc(-50% + ${drift}px),-65px) scale(.96)`,opacity:0}
+  ];
+ }
  function damageNumber(host,amount,crit,{left,top,drift=0,className=''}={}){
   if(!host||!motion())return null;
   const node=document.createElement('b');
@@ -234,14 +238,9 @@ const battlePresentation=(()=>{
   node.textContent='−'+compact(Math.max(0,Math.round(amount)));
   if(left!=null)node.style.left=left;if(top!=null)node.style.top=top;
   host.appendChild(node);
-  const duration=crit?870:680,pop=crit?1.45:1.12,end=()=>node.remove();
+  const duration=crit?800:760,end=()=>node.remove();
   if(!node.animate){setTimeout(end,duration);return node}
-  if(crit)node.animate([{color:'#fff'},{color:'#fff'}],{duration:80});
-  const motionAnim=node.animate([
-   {offset:0,transform:'translate(-50%,5px) scale(.72)',opacity:0},
-   {offset:.14,transform:`translate(-50%,-5px) scale(${pop})`,opacity:1},
-   {offset:.58,transform:`translate(calc(-50% + ${drift*.6}px),-26px) scale(1)`,opacity:1},
-   {offset:1,transform:`translate(calc(-50% + ${drift}px),-48px) scale(1)`,opacity:0}],{duration,easing:'ease-out',fill:'forwards'});
+  const motionAnim=node.animate(damageFloat(drift),{duration,easing:'ease-out',fill:'forwards'});
   motionAnim.onfinish=end;
   if(crit)buzz(12);
   return node;
@@ -249,18 +248,74 @@ const battlePresentation=(()=>{
 
  /* ---------- Star mine: ore node, combo, floating ore, timer bar, result ---------- */
  const ORE_HITS=12;
- let combo=0,comboAt=0,nodeHits=0;
+ const ORE_FILM_FRAMES=12;
+ let combo=0,comboAt=0,nodeHits=0,mineStart=null,oreAtlas=null;
+
+ // Each row is one cut: settled damage, a traveling contact wave, and the finishing blow.
+ function bindOreFilm(ore,initialStage){
+  const canvas=ore.querySelector('canvas'),ctx=canvas?.getContext('2d');
+  if(!ctx)return;
+  if(!oreAtlas){oreAtlas=new Image();oreAtlas.src='./assets/star-mine/ore-fracture-12.webp'}
+  const impactMs=264,breakMs=432;
+  let from=initialStage,target=initialStage,changedAt=0,breakAt=null,raf=0;
+  let impacts=[];
+  function damageAt(now){return from+(target-from)*Math.min(1,Math.max(0,(now-changedAt)/impactMs))}
+  function draw(track,frame,alpha=1){
+   if(alpha<=0)return;
+   ctx.globalAlpha=alpha;
+   ctx.drawImage(oreAtlas,track*256,frame*256,256,256,0,0,256,256);
+  }
+  function paint(){
+   const now=performance.now();
+   raf=0;
+   if(!canvas.isConnected||!oreAtlas.naturalWidth)return;
+   const moving=motion();
+   if(!moving){impacts=[];breakAt=null;from=target}
+   const damage=damageAt(now),low=Math.floor(damage);
+   const split=breakAt===null?1:Math.min(1,(now-breakAt)/breakMs);
+   const opacity=Math.max(0,Math.min(1,(split-.55)/.45));
+   ctx.clearRect(0,0,256,256);
+   // Interpolate registered cuts so rapid taps start from the currently visible crack.
+   draw(0,low,opacity);
+   if(low<target)draw(0,low+1,(damage-low)*opacity);
+   if(split<1)draw(2,Math.min(ORE_FILM_FRAMES-1,Math.floor(split*ORE_FILM_FRAMES)));
+   else breakAt=null;
+   impacts=impacts.filter(at=>now-at<impactMs);
+   for(const at of impacts){
+    const cut=Math.min(ORE_FILM_FRAMES-1,Math.floor((now-at)/impactMs*ORE_FILM_FRAMES));
+    draw(1,cut,.83);
+   }
+   ctx.globalAlpha=1;
+   ore.classList.add('film-ready');
+   if(moving&&(damage!==target||breakAt!==null||impacts.length))raf=requestAnimationFrame(paint);
+  }
+  function repaint(){if(!raf)raf=requestAnimationFrame(paint)}
+  ore.playContact=stage=>{
+   const now=performance.now();
+   from=stage?damageAt(now):0;target=stage;changedAt=now;
+   if(stage){impacts.push(now)}else{breakAt=now;impacts=[]}
+   if(!oreAtlas.naturalWidth){
+    ore.querySelector('img').src='./assets/star-mine/ore-node-'+Math.floor(stage*4/ORE_HITS)+'.webp';
+   }
+   repaint();
+  };
+  if(oreAtlas.complete)repaint();else oreAtlas.addEventListener('load',repaint,{once:true});
+ }
  function mineLayer(){
   const field=document.getElementById('mineField');if(!field)return null;
+  if(s?.mineRun&&mineStart!==s.mineRun.start){
+   mineStart=s.mineRun.start;nodeHits=s.mineRun.hits||0;combo=0;comboAt=0;
+  }
   let layer=field.querySelector('.bp-mine');
   if(!layer){
    layer=document.createElement('div');layer.className='bp-mine'+(MINE_ART?' painted':'');layer.setAttribute('aria-hidden','true');
-   const ore=MINE_ART?`<img class="bp-ore-art" src="./assets/star-mine/ore-node-0.webp" alt="" draggable="false">`:`<img class="bp-ore-art" src="./assets/minigames/ore-large.webp" alt="" draggable="false">`;
+   const ore=MINE_ART?`<img class="bp-ore-art" src="./assets/star-mine/ore-node-${Math.floor((nodeHits%ORE_HITS)*4/ORE_HITS)}.webp" alt="" draggable="false"><canvas class="bp-ore-film" width="256" height="256"></canvas>`:`<img class="bp-ore-art" src="./assets/minigames/ore-large.webp" alt="" draggable="false">`;
    const miner=MINER_ART?`<div class="bp-miner painted"><img class="mn-body" src="./assets/star-mine/miner-body.webp" alt="" draggable="false"><img class="mn-arm" src="./assets/star-mine/miner-arm.webp" alt="" draggable="false"></div>`:`<div class="bp-miner">${MINER_SVG}</div>`;
    layer.innerHTML=`<i class="bp-lantern"></i>${miner}<div class="bp-ore">${ore}<svg class="bp-cracks" viewBox="0 0 100 100"><path class="c1" d="M50 50 38 34M50 50 64 38"/><path class="c2" d="M50 50 41 66M50 50 70 58M38 34 30 30"/><path class="c3" d="M50 50 52 24M50 50 26 54M64 38 75 30M41 66 36 78"/></svg></div><b class="bp-combo"></b>`;
    // With the A15 art the floating pickaxe becomes a gloved hand gripping it (same anchor points).
    if(MINE_ART){const pick=field.querySelector('.mine-pick');if(pick)pick.src='./assets/star-mine/pick-hand.webp'}
    field.appendChild(layer);
+   if(MINE_ART)bindOreFilm(layer.querySelector('.bp-ore'),nodeHits%ORE_HITS);
    const view=document.getElementById('mineView');
    if(view&&!view.querySelector('.bp-mine-time')){const bar=document.createElement('div');bar.className='bp-mine-time';bar.innerHTML='<i></i>';view.querySelector('header')?.after(bar)}
   }
@@ -295,7 +350,9 @@ const battlePresentation=(()=>{
   nodeHits++;
   const stage=Math.min(3,Math.floor((nodeHits%ORE_HITS)/(ORE_HITS/4)));
   const ore=layer.querySelector('.bp-ore');ore.dataset.crack=String(stage);
-  if(MINE_ART){const img=ore.querySelector('.bp-ore-art');const want='./assets/star-mine/ore-node-'+stage+'.webp';if(!img.src.endsWith(want.slice(1)))img.src=want}
+  if(ore.playContact)ore.playContact(nodeHits%ORE_HITS);
+  else if(MINE_ART)ore.querySelector('.bp-ore-art').src='./assets/star-mine/ore-node-'+stage+'.webp';
+  ore.classList.remove('burst');
   ore.classList.remove('hit');void ore.offsetWidth;ore.classList.add('hit');
   const field=document.getElementById('mineField');
   field?.classList.remove('bp-mine-shake');void field?.offsetWidth;field?.classList.add('bp-mine-shake');
@@ -350,12 +407,12 @@ const battlePresentation=(()=>{
   }
   if(typeof paintAdventureImpact==='function'){
    const before=paintAdventureImpact;
-   paintAdventureImpact=function(target,effect,k,surface,crit,big,echo,...rest){const out=before.call(this,target,effect,k,surface,crit,big,echo,...rest);if(!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out};
+   paintAdventureImpact=function(target,effect,k,surface,crit,big,echo,...rest){const out=before.call(this,target,effect,k,surface,crit,big,echo,...rest);if(k<0&&!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out};
   }
   if(typeof adventureFx!=='undefined'&&adventureFx.impact){
    const before=adventureFx.impact;
-   // Player hits used to show only a glow; give every non-echo hit its sparks and dust as well.
-   adventureFx.impact=function(o={}){return before.call(this,o.flashOnly&&!o.echo?{...o,flashOnly:false}:o)};
+   // Basic strikes use surface debris. Skill films already carry their own material.
+   adventureFx.impact=function(o={}){return before.call(this,o.flashOnly&&!o.echo&&(o.skillId??-1)<0?{...o,flashOnly:false}:o)};
   }
   if(typeof damageText==='function'){
    const before=damageText;
@@ -366,14 +423,6 @@ const battlePresentation=(()=>{
    performClassAttack=function(k,...rest){const ok=before.call(this,k,...rest);if(ok&&Number.isInteger(k)&&k>=0&&!dungeonRun?.choosing)castBanner(k);return ok};
   }
   if(typeof mineScene!=='undefined'&&mineScene.strike){
-   const strike=mineScene.strike;
-   mineScene.strike=function(auto=false){
-    const pick=document.querySelector('#mineField .mine-pick'),was=pick?.getAnimations?.()[0];
-    const before=s?.mineRun?.hits;strike.call(this,auto);
-    const now=pick?.getAnimations?.()[0];if(now&&now!==was)minerSwing(auto);
-    if(!s?.mineRun||!mineScene.focused())return;
-    mineLayer();setTimeout(()=>{if(s?.mineRun&&mineScene.focused())mineContact(auto)},motion()?(auto?180:72):0);
-   };
    const refresh=mineScene.refresh;
    mineScene.refresh=function(...args){const out=refresh.apply(this,args);try{mineLayer();paintMineTime()}catch(e){}return out};
   }
@@ -411,5 +460,5 @@ const battlePresentation=(()=>{
   }
  }
  install();
- return {paintRoute,paintHud,castBanner,mineResult,routeMarkup,damageNumber,hitSpark};
+ return {paintRoute,paintHud,castBanner,mineResult,minerSwing,mineContact,routeMarkup,damageFloat,damageNumber,hitSpark};
 })();
