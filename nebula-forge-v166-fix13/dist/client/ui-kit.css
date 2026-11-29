@@ -97,3 +97,9 @@ body.ui-extra-art.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-
 
 /* fix12: an OFF switch kept a bright gold thumb and read as ON at a glance. */
 body.ui-renewal .switch-face.is-off .switch-thumb{filter:grayscale(.9) brightness(.72);opacity:.9}
+
+/* fix13e: a reward button answers the tap at once while the server confirms (no grey "dead" wait). */
+body.ui-renewal button.is-claiming:disabled{opacity:1!important;filter:none!important;position:relative;overflow:hidden;cursor:progress}
+body.ui-renewal button.is-claiming:disabled::after{content:'';position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(100deg,transparent 30%,#ffffff55 50%,transparent 70%);background-size:220% 100%;animation:claim-sheen .7s linear infinite}
+@keyframes claim-sheen{from{background-position:120% 0}to{background-position:-120% 0}}

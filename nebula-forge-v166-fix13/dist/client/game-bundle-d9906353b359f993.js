@@ -5056,11 +5056,15 @@ const battlePresentation=(()=>{
  }
 
  /* fix13d: the shortcut row fades at the screen edges only where there is more to scroll. */
+ // Measured once per frame at most, never in the middle of a repaint (reading the row's width there forces a full layout).
+ let fadeFrame=0;
  function shortcutFade(){
-  const row=document.getElementById('battleShortcuts');if(!row)return;
+  const row=document.getElementById('battleShortcuts');if(!row||fadeFrame)return;
   if(!row.bpFade){row.bpFade=true;row.addEventListener('scroll',shortcutFade,{passive:true});addEventListener('resize',shortcutFade,{passive:true})}
-  const max=row.scrollWidth-row.clientWidth;
-  row.classList.toggle('fade-l',row.scrollLeft>2);row.classList.toggle('fade-r',max-row.scrollLeft>2);
+  fadeFrame=requestAnimationFrame(()=>{fadeFrame=0;
+   const max=row.scrollWidth-row.clientWidth;
+   row.classList.toggle('fade-l',row.scrollLeft>2);row.classList.toggle('fade-r',max-row.scrollLeft>2);
+  });
  }
 
  /* ---------- Wiring ---------- */
