@@ -13,12 +13,12 @@
 | 1 | **G1 보스 체력 게이지** | `battle-ui/gauge-frame.webp`, `gauge-fill.webp`, `time-frame.webp`, `time-fill.webp`, `time-icon.webp` | 5 | `BOSS_GAUGE_ART` | ★★★ 가장 먼저 |
 | 2 | **M1 꼬마 광부** | `star-mine/miner-body.webp`, `miner-arm.webp` | 2 | `MINER_ART` | ★★★ |
 | 3 | R2 치명타 폭발 (다시) | `combat-fx/crit-burst.webp` | 1 | 이미 켜짐 | ★★ |
-| 4 | R3 버튼 (다시) | `ui-kit/btn-gold.webp`, `ui-kit/btn-purple.webp` | 2 | 이미 켜짐 | ★★ |
+| ~~4~~ | ~~R3 버튼~~ | **취소** — 버튼은 이제 코드로 그립니다(8장 참고). 버튼 그림을 만들지 마세요. | 0 | — | — |
 | 5 | R4 자물쇠 배지 (다시) | `ui-kit/lock-badge.webp` | 1 | 이미 켜짐 | ★ |
 | 6 | R5 리본 (다시) | `ui-kit/ribbon-red.webp`, `ui-kit/ribbon-gold.webp` | 2 | 이미 켜짐 | ★ |
 
-- **모두 13장.** 다시 그리는 R2~R5는 **같은 이름으로 덮어쓰기**만 하면 됩니다.
-- **하지 않는 것**: R1 곡괭이 손(`pick-hand.webp`)은 취소. 예전 보스 창 그림 `boss-frame.webp`, `boss-medal.webp`는 더 이상 쓰지 않으니 손대지 않습니다(지우지도 않기).
+- **모두 11장.** 다시 그리는 R2·R4·R5는 **같은 이름으로 덮어쓰기**만 하면 됩니다.
+- **하지 않는 것**: R1 곡괭이 손(`pick-hand.webp`), **R3 버튼(`btn-gold`·`btn-purple`)**, **`+` 단추(`plus-badge.webp`)** 는 취소(코드로 처리). 예전 보스 창 그림 `boss-frame.webp`, `boss-medal.webp`는 더 이상 쓰지 않으니 손대지 않습니다(지우지도 않기).
 - 기준 그림(안내도)은 `art/gpt-guides/` 폴더에 있습니다. **각 카드에 적힌 안내도를 반드시 먼저 열어 보고**, 이미지 생성 때 참고 그림으로 함께 넣으세요.
 
 ---
@@ -279,24 +279,8 @@ node tools/preview.mjs --port 4173     # 브라우저로 http://127.0.0.1:4173/
   `critical hit impact burst VFX sprite for a fantasy mobile RPG, white-gold hot core, a broken golden shockwave ring made of 6 to 8 fragments, six thick short wedge-shaped light spikes of uneven length, small golden sparks flying outward, colors only white gold to gold to warm amber, no red, no pink, no blue, no lens flare streaks, punchy and solid like a hammer strike, centered, soft transparent falloff, transparent background, no text`
 - 검은 배경 위에 그려졌다면 0-2의 '투명 배경이 안 나올 때'처럼 지우되, **어두운 부분이 남으면 화면에서 지저분한 테두리가 됩니다.** 가장자리 반투명이 남지 않게 지우세요.
 
-### 5-2. R3 `ui-kit/btn-gold.webp`, `ui-kit/btn-purple.webp` — 버튼 두 장 (다시)
-- **무엇이 문제였나**: 납작한 플라스틱 판 같습니다. 두께가 안 느껴지고 모서리 장식이 거의 안 보입니다. 보라는 파스텔(분유색)입니다.
-- **크기**: 각 192 × 72, 투명 배경, **모서리 24px 9조각 규칙 그대로**(안내도 `art/gpt-guides/A17_button_안내.png`).
-- **두께를 만드는 다섯 겹**(위에서 아래로, 금색 기준):
-  1. **바깥 테**: 2px 짙은 금(#8A5A22) 선. 버튼 윤곽.
-  2. **안쪽 금속 테**: 그 안에 2px 밝은 금(#F6D48A) 선. 위쪽은 더 밝고(#FFF0C4) 아래쪽은 어둡게(#B07A35) → 가장자리가 둥글게 솟아 보입니다.
-  3. **판**: 위 45%는 밝은 크림 금(#FCE7B0) → 아래로 진한 호박 금(#D39A4C). 위와 아래 색 차이를 **지금보다 확실히** 크게.
-  4. **위 반사**: 판 맨 위 4~6px에 흰빛 띠(투명도 50%). **왼쪽 끝부터 오른쪽 끝까지 같은 굵기·같은 밝기로** 이어지게 합니다(게임이 가운데를 늘려 쓰므로, 띠가 가운데에서만 밝으면 늘어날 때 얼룩이 됩니다).
-  5. **아래 그림자**: 판 맨 아래 3px에 진한 갈색(#7A4A1C) 그림자 줄.
-  - **모서리 장식**: 네 모서리 24px 안에만, 작은 금속 꺾쇠(ㄱ자) 또는 작은 리벳(지름 4px) 하나. 지금보다 **진하게**(#7A4A1C 선) 그려서 보이게.
-  - **가운데는 그라데이션만.** 무늬·글씨 없음.
-- **보라 버튼**: 모양·겹은 금색과 **똑같이**, 색만 바꿉니다.
-  - 바깥 테 #3A2350, 안쪽 테 #C9A6E6(위)~#6C4A8C(아래), 판 #9A6CC0(위) → #4A2D66(아래), 아래 그림자 #2A1838.
-  - **파스텔 금지**: 판 위쪽도 #9A6CC0보다 밝게 하지 않습니다. 진한 자수정 보석 느낌.
-- **프롬프트(금)**:
-  `9-slice mobile RPG button, thick beveled gold metal plate with visible depth, dark gold outer rim, bright inner metal rim lighter on top and darker at the bottom, cream gold top fading strongly to deep amber bottom, white glossy highlight strip along the whole top edge, dark brown shadow line along the bottom edge, tiny dark metal corner brackets or rivets only inside the 24px corners, plain gradient center for text, semi-realistic hand-painted fantasy UI, not flat, not plastic, transparent background, no text`
-- **프롬프트(보라)**: 위 문장의 `gold metal plate`를 `deep amethyst purple enamel plate with silver-violet metal rims`로, `cream gold top fading strongly to deep amber bottom`을 `medium amethyst top fading strongly to deep violet bottom, not pastel`로 바꿉니다.
-- 만든 뒤 `src.resize((192, 72))`로 정확히 맞추고 `python3 tools/check-gpt-art.py A17~A19`를 통과시킵니다(카드 이름은 `A17~A19` 그대로 입력).
+### 5-2. R3 버튼 — **취소** (수정본 13d)
+- 버튼 그림은 모서리 꺾쇠·테두리 선이 늘어나면서 지저분해지고, 화려한 입체 버튼은 요즘 화면과 맞지 않았습니다. 버튼은 **코드로 단순하게** 그립니다. 기준은 8장.
 
 ### 5-3. R4 `ui-kit/lock-badge.webp` — 자물쇠 배지 (다시)
 - **무엇이 문제였나**: 아이콘 모음집 같은 만화체 자물쇠(두꺼운 노란 판·단순한 열쇠 구멍)라 다른 그림과 화풍이 다릅니다.
@@ -326,7 +310,7 @@ node tools/preview.mjs --port 4173     # 브라우저로 http://127.0.0.1:4173/
 ---
 
 ## 6. 넘길 때 (GPT → 사용자 → Claude)
-1. 바꾼 그림 **13장**의 파일 이름 목록.
+1. 바꾼 그림 **11장**의 파일 이름 목록.
 2. `python3 tools/check-gpt-art.py` 전체 결과(마지막 줄 포함)를 텍스트 파일로: `fix13-그림-검사결과.txt`.
 3. 미리보기 화면 캡처 4장(412px 폭): ① 스테이지 60 보스 게이지 ② 광산 채굴 중(곡괭이를 내려친 순간) ③ 상점 교환 탭(버튼·리본) ④ 홈 화면(잠금 배지).
 4. 게임 폴더 전체를 zip으로 (unity 폴더 빼고) → 사용자가 GitHub `test1`에 올림.
@@ -342,6 +326,43 @@ node tools/preview.mjs --port 4173     # 브라우저로 http://127.0.0.1:4173/
 | A15 | `pick-hand.webp` | **안 씀** (꼬마 광부 M1로 바뀜) |
 | A16 | `boss-warning.webp` | 사용 중 |
 | A17~A19 | `panel-frame`, `divider`, `nav-glow` | 사용 중 (잘 됨) |
-| A17 | `btn-gold`, `btn-purple` | 사용 중 → **R3로 다시** |
-| A20~A22 | `wallet-frame`, `plus-badge` | 사용 중 (잘 됨) |
+| A17 | `btn-gold`, `btn-purple` | **안 씀** (버튼은 코드로) |
+| A20 | `wallet-frame` | 사용 중 (재화 칸 높이 32px로 줄임) |
+| A20 | `plus-badge` | **안 씀** (`+`는 금색 기호만) |
 | A21~A22 | `ribbon-red`, `ribbon-gold`, `lock-badge` | 사용 중 → **R4·R5로 다시** |
+
+---
+
+## 8. 버튼·`+` 단추 디자인 기준 (코드로 구현 — 그림 없음)
+
+> 버튼은 **그림으로 만들지 않습니다.** 코드로 그려야 어떤 크기에서도 선명하고, 늘어나며 생기는 선·얼룩이 없습니다. 이 장은 **앞으로 모든 그림이 버튼 옆에 놓여도 어울리도록** 기준을 적은 것이고, 시안(참고 그림)이 필요할 때 쓸 프롬프트도 함께 둡니다.
+
+### 8-1. 방향: "조용하고 평평한 버튼" (던전 `입장` 버튼이 기준)
+요즘(2025~2026) 모바일 게임 UI는 **버튼을 장식하지 않고, 화면의 그림(캐릭터·보스·배경)이 주인공**이 되게 합니다. 화려한 입체 버튼(금속 테·볼록한 광택·꺾쇠 장식)은 몇 년 전 유행이고, 지금은 **평평한 면 + 아주 옅은 그라데이션 + 가는 선 하나**가 기본입니다.
+
+| 단계 | 쓰는 곳 | 모양 (412px 폰 기준) |
+|---|---|---|
+| **주 버튼 (금)** | 받기·입장·강화·확인 등 가장 중요한 행동 | 높이 40~44px, 모서리 10px. 면: 옅은 금(`#EAD7AE`) → 모래 금(`#C8A46B`) **비스듬한 아주 약한 그라데이션**. 가장자리 1px 밝은 금(`#F2DCAB`, 40%). 위쪽 안쪽 1px 흰빛(27%). 글씨 진한 갈색 `#2E2219`, 굵게 |
+| **보조 버튼 (보라)** | 가격·다이아 결제·교환 | 같은 모양. 면: `#7F66B3` → `#5A4590`. 가장자리 1px 연보라(30%). 글씨 흰색 |
+| **약한 버튼 (어두움)** | 나중에·취소·안내·배수(×1/×10) | 같은 모양. 면: 흰색 5% 투명. 가장자리 1px 흰색 15%. 글씨 연회색 |
+| **비활성** | 조건이 안 될 때 | 회색으로 흐리게(지금 방식 그대로) |
+| **누를 때** | 모두 | 3% 작아지고 6% 어두워짐(0.08초) |
+
+**하지 않는 것**: 볼록한 입체(엠보싱), 금속 테 두 겹, 꺾쇠·리벳, 위아래 굵은 반사광, 그림자 두껍게, 글씨에 테두리.
+
+### 8-2. 재화 칸과 `+`
+- 재화 칸 높이 **32px**(아이콘 36px는 칸 밖으로 걸쳐 그대로), 모서리는 완전히 둥글게.
+- `+`는 **금색 `+` 기호만**(`#F3C96A`, 15px, 아주 얕은 그림자). 동그라미·배지·판 없음.
+
+### 8-3. (선택) 시안 그림을 만들 때 쓰는 프롬프트
+버튼을 게임에 넣는 용도가 아니라, **사용자에게 보여 줄 참고 시안**이 필요할 때만 씁니다. 결과는 `art/concepts/` 폴더에 넣고 게임 파일에는 넣지 않습니다.
+```
+modern 2026 mobile fantasy RPG UI button set on a dark plum background (#1D1528), flat and calm style,
+three button tiers stacked vertically: primary pale gold to sand gold soft diagonal gradient with dark brown label text,
+secondary muted amethyst purple soft gradient with white label text, tertiary transparent dark with thin light hairline border,
+all 10px rounded corners, single 1px subtle edge line, faint inner top light, no bevel, no emboss, no metal frame,
+no corner brackets, no ornaments, no glossy plastic highlight, clean modern Korean sans-serif labels "받기", "다이아 150", "나중에",
+plus a currency pill: dark capsule with a large gold coin icon overlapping its left edge, the number "1.0M", and a plain small gold plus sign on the right with no circle,
+minimal, elegant, high readability, UI design sheet, front view
+```
+- 시안을 만들 때도 1장의 공통 화풍 중 **색 팔레트만** 따르고, 장식은 넣지 않습니다.

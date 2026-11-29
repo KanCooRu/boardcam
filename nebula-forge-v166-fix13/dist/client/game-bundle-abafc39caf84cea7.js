@@ -5055,6 +5055,14 @@ const battlePresentation=(()=>{
   (document.getElementById('screenContent')||document.body).appendChild(card);hydrateArt(card);
  }
 
+ /* fix13d: the shortcut row fades at the screen edges only where there is more to scroll. */
+ function shortcutFade(){
+  const row=document.getElementById('battleShortcuts');if(!row)return;
+  if(!row.bpFade){row.bpFade=true;row.addEventListener('scroll',shortcutFade,{passive:true});addEventListener('resize',shortcutFade,{passive:true})}
+  const max=row.scrollWidth-row.clientWidth;
+  row.classList.toggle('fade-l',row.scrollLeft>2);row.classList.toggle('fade-r',max-row.scrollLeft>2);
+ }
+
  /* ---------- Wiring ---------- */
  function install(){
   document.body?.classList?.toggle('bp-fx-art',COMBAT_FX_ART);
@@ -5062,7 +5070,7 @@ const battlePresentation=(()=>{
   document.body?.classList?.toggle('ui-extra-art',UI_EXTRA_ART);
   if(typeof paintBattle==='function'){
    const before=paintBattle;
-   paintBattle=function(...args){const out=before.apply(this,args);try{paintRoute();paintHud();bossIntro()}catch(e){}return out};
+   paintBattle=function(...args){const out=before.apply(this,args);try{paintRoute();paintHud();bossIntro();shortcutFade()}catch(e){}return out};
   }
   if(typeof paintAdventureImpact==='function'){
    const before=paintAdventureImpact;
