@@ -12786,6 +12786,15 @@ navigate=function(...args){if(miniStageOpen()){stopBoardBattle();miniView='hub';
  if(command.action==='socialFighter'){
   return {fighter:onlineFighter(),world:worldBoss.captureForTrial(command.skills||[])};
  }
+ if(command.action==='socialProfile'){
+  // The public knight card reads the verified sheet with the same formulas as the player's own stats screen.
+  const v=detailedStats(),w=currentWeapon(),pet=s.activePet>=0?COMPANIONS[s.activePet]:null;
+  return {stats:{hp:v.hp,attack:v.attack,defense:v.defense,mitigation:armorMitigation(v.defense),speed:v.speed,
+    penetration:armorPenetration(),crit:v.crit,critDamage:criticalDamageBonus(),skill:skillDamageFactor()-1},
+   skills:s.slots.map((k,i)=>k>=0&&slotOpen(i)&&CLASS_SKILLS[k]?{name:CLASS_SKILLS[k][0],level:s.skills[k]||1}:null).filter(Boolean),
+   weapon:w?{name:weaponLabel(),plus:Number(w.plus)||0}:null,
+   pet:pet?{name:pet[0],level:Number(s.pets?.[s.activePet])||1}:null};
+ }
  s.effects=false;s.sound=false;s.powerSaving=true;s.speed=1;
  dungeonRun=null;heroCurrentHp=health();s.enemyHp=maxHp();
  let elapsed=0,won=false;

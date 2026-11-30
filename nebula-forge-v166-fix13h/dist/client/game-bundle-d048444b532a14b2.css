@@ -2383,6 +2383,14 @@ body #game:has(#mineView.mining):not(:has(#testRibbon:not([hidden]))) #featureSc
 .rank-player .rp-stats b{font-size:16px;font-weight:900;color:#fff}
 .rank-player .rp-stats em{font-style:normal;font-size:11px;font-weight:800;color:#ffd98a}
 .rank-player .rp-note{margin:0;text-align:center;font-size:11px;color:#9d90ad}
+.rank-player .rp-group{border-radius:12px;background:#ffffff08;border:1px solid #ffffff14;padding:8px 11px 6px}
+.rank-player .rp-group h4{margin:0 0 4px;font-size:12px;font-weight:900;letter-spacing:.04em;color:#e9c37b}
+.rank-player .rp-group ul{margin:0;padding:0;list-style:none;display:grid}
+.rank-player .rp-group li{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 10px;padding:5px 0;border-top:1px solid #ffffff0f}
+.rank-player .rp-group li:first-child{border-top:0}
+.rank-player .rp-group li span{font-size:13px;color:#d8cce4}
+.rank-player .rp-group li b{font-size:14px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.rank-player .rp-group li small{grid-column:1/-1;font-size:11px;color:#a597b6}
 
 /* battle-presentation.css */
 /* Battle presentation layer (v166 fix8). Pictures listed in battle-presentation.js are optional:

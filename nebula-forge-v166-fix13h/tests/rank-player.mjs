@@ -1,5 +1,5 @@
 // The ranking knight card shows only public records, finds names regardless of case and width,
-// and never exposes account ids.
+// shows the verified sheet's abilities, and never exposes account ids.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -14,8 +14,9 @@ async function api(actor,path,status=200,data){
  const value=await response.json();assert.equal(response.status,status,path+' '+JSON.stringify(value));return value;
 }
 for(const [id,name] of [['a','별빛검사'],['b','Moon Ra'],['c','구름']])await api(id,'nickname',200,{action:'claim',name});
-const put=(o,job,power,stage)=>sql.prepare('INSERT INTO ranked_progress(owner,job,power,current_power,stage,tower,revision,sheet,last_action_at) VALUES(?,?,?,?,?,0,0,?,0)').run(o,job,power,power-100,stage,'{}');
-put('a','warrior',92000,61);put('b','mage',70500,53);
+const put=(o,job,power,stage,sheet='{}')=>sql.prepare('INSERT INTO ranked_progress(owner,job,power,current_power,stage,tower,revision,sheet,last_action_at) VALUES(?,?,?,?,?,0,0,?,0)').run(o,job,power,power-100,stage,sheet);
+const fixture=JSON.parse(readFileSync(new URL('./evidence/player-stage53.json',import.meta.url),'utf8'));
+put('a','warrior',92000,61);put('b','mage',70500,53,JSON.stringify({state:fixture}));
 sql.prepare('INSERT INTO raid_profiles(owner,level,job,outfit,weapon,portrait) VALUES(?,?,?,?,?,?)').run('a',72,'warrior','3',2,4);
 sql.prepare("INSERT INTO world_boss_bests(owner,damage,achieved) VALUES('a',4820000,0)").run();
 const a=(await api('c','rankings/player?name='+encodeURIComponent('별빛검사'))).player;
@@ -23,6 +24,11 @@ assert.equal(a.name,'별빛검사');assert.equal(a.job,'warrior');assert.equal(a
 assert.equal(a.stage,61);assert.equal(a.worldBoss,4820000);assert.deepEqual(a.ranks,{power:1,stage:1});assert.equal(a.mine,false);
 assert.equal(JSON.stringify(a).includes('"a"'),false,'no account id in the card');
 const b=(await api('b','rankings/player?name='+encodeURIComponent('moon  ra'))).player;
+assert.equal(a.stats,null,'an unreadable sheet shows no abilities');assert.deepEqual(a.skills,[]);
+assert.ok(b.stats.hp>0&&b.stats.attack>0&&b.stats.defense>0&&b.stats.speed>=1,'abilities from the verified sheet');
+assert.ok(b.stats.crit>0&&b.stats.crit<1&&b.stats.mitigation>0&&b.stats.mitigation<=.4);
+assert.equal(b.skills.length,4);assert.ok(b.skills.every(k=>typeof k.name==='string'&&k.level>=1));
+assert.equal(b.weapon.name,'마력 지팡이');
 assert.equal(b.name,'Moon Ra');assert.equal(b.mine,true);assert.deepEqual(b.ranks,{power:2,stage:2});assert.equal(b.level,null);
 const c=(await api('a','rankings/player?name='+encodeURIComponent('구름'))).player;
 assert.deepEqual(c.ranks,{power:null,stage:null});assert.equal(c.power,0);

@@ -1,4 +1,5 @@
 import {rankRecords} from './rank-records.js';
+import {rankedAction} from './rank-simulation.js';
 import {community, prohibitedChat} from './community.js';
 import {playerSaveRoute} from './save-store.js';
 import {trialTodayRoute} from './trial-runs.js';
@@ -40,13 +41,15 @@ const raidJobs=new Set(['warrior','shadow','paladin','mage','archer']);
 const raidOutfits=new Set(['0','1','2','3','4','5','event','season2']);
 // A ranked knight's public card: only what the rankings, raids and guild lists already show to everyone.
 // No account id, wallet or save leaves the server.
+// Verified sheets change only with a new revision, so a card is computed once per revision.
+const profileCache=new Map();
 async function rankPlayer(request,db){
  const owner=request.headers.get('oai-authenticated-user-id');
  if(!owner)return reply(401,{error:'로그인 후 이용해 주세요.'});
  if(request.method!=='GET')return reply(405,{error:'지원하지 않는 요청입니다.'});
  const name=String(new URL(request.url).searchParams.get('name')||'').normalize('NFKC').trim().replace(/\s+/gu,' ');
  if(!/^[\p{L}\p{N} _-]{1,12}$/u.test(name))return reply(400,{error:'기사 이름을 확인해 주세요.'});
- const row=await db.prepare(`SELECT n.owner AS who,n.name,p.job,p.power,p.current_power,p.stage,p.tower,
+ const row=await db.prepare(`SELECT n.owner AS who,n.name,p.job,p.power,p.current_power,p.stage,p.tower,p.revision,p.sheet,
    r.level,r.job AS raid_job,r.outfit,r.weapon,r.portrait,g.name AS guild,w.damage AS boss
    FROM nicknames n LEFT JOIN ranked_progress p ON p.owner=n.owner LEFT JOIN raid_profiles r ON r.owner=n.owner
    LEFT JOIN chat_members m ON m.owner=n.owner LEFT JOIN chat_guilds g ON g.guild_key=m.guild_key
@@ -54,11 +57,21 @@ async function rankPlayer(request,db){
  if(!row)return reply(404,{error:'기사를 찾을 수 없습니다.'});
  const above=async(column,value)=>value>0?1+Number((await db.prepare(`SELECT COUNT(*) AS c FROM ranked_progress WHERE ${column}>?`).bind(value).first())?.c||0):null;
  const power=Number(row.power)||0,stage=Number(row.stage)||0;
+ let detail=null;
+ if(row.sheet){
+  const key=row.who+':'+row.revision;
+  detail=profileCache.get(key);
+  if(!detail){
+   try{detail=rankedAction(JSON.parse(row.sheet),{action:'socialProfile'})}catch{detail=null}
+   if(detail){if(profileCache.size>5000)profileCache.clear();profileCache.set(key,detail)}
+  }
+ }
  return reply(200,{player:{
   name:row.name,mine:row.who===owner,job:row.job||row.raid_job||null,level:row.level??null,
   outfit:row.outfit??null,weapon:row.weapon??null,portrait:row.portrait??null,
   power,currentPower:Number(row.current_power)||0,stage,tower:Number(row.tower)||0,guild:row.guild||null,worldBoss:Number(row.boss)||0,
-  ranks:{power:await above('power',power),stage:await above('stage',stage)}
+  ranks:{power:await above('power',power),stage:await above('stage',stage)},
+  stats:detail?.stats||null,skills:detail?.skills||[],weapon:detail?.weapon||null,pet:detail?.pet||null
  }});
 }
 async function raidProfile(request,env,recruit){
