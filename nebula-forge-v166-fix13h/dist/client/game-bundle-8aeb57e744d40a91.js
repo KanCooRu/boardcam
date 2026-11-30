@@ -4596,15 +4596,47 @@ const rankBoard=(()=>{
    const row=rows[i],slot=['center','left','right'][i];
    if(!row||row.place==null)return '<div class="rank-seat seat-'+slot+' vacant" aria-hidden="true"><div class="rank-plinth"></div></div>';
    const medal=row.place===1?'gold':row.place===2?'silver':'bronze';
-   return '<div class="rank-seat seat-'+slot+' medal-'+medal+'"><div class="rank-figure">'+figure(key,row,true)+'</div>'+
+   return '<div class="rank-seat seat-'+slot+' medal-'+medal+'"'+playerAttrs(key,row)+'><div class="rank-figure">'+figure(key,row,true)+'</div>'+
     '<div class="rank-plinth"><span class="rank-medal">'+row.place+'위</span><strong>'+safeText(row.name)+'</strong><b>'+displayScore(key,row.score)+'</b></div></div>';
   }).join('');
   return '<section class="rank-hall" aria-label="상위 순위"><header><h3>'+title+'</h3>'+(subtitle?'<small>'+subtitle+'</small>':'')+'</header><div class="rank-podium">'+slots+'</div></section>';
  }
  function entryRow(key,row,mine=false){
-  return '<div class="rank-line'+(mine?' rank-personal':'')+'"'+(mine?'':' role="listitem"')+'><b class="rank-position">'+(row.place==null?'—':row.place+'위')+'</b>'+
+  return '<div class="rank-line'+(mine?' rank-personal':'')+'"'+(mine?'':' role="listitem"')+playerAttrs(key,row)+'><b class="rank-position">'+(row.place==null?'—':row.place+'위')+'</b>'+
    '<span class="rank-icon">'+figure(key,row,false)+'</span><span class="rank-identity">'+(mine?'<small>'+(key==='guild'?'내 길드':'내 순위')+'</small>':'')+
    '<strong>'+safeText(row.name)+'</strong></span><b class="rank-value">'+displayScore(key,row.score)+'</b></div>';
+ }
+ // fix13h: tap a knight on any personal board to open its public card (rankings, raids and guild data only).
+ function playerAttrs(key,row){
+  if(key==='guild'||!row?.name)return '';
+  return ' data-player="'+safeText(row.name)+'" tabindex="0" onclick="rankBoard.showPlayer(this.dataset.player)" onkeydown="if(event.key===\'Enter\')rankBoard.showPlayer(this.dataset.player)"';
+ }
+ let card={name:'',data:null,failed:false};
+ async function showPlayer(name){
+  if(!name||!usable())return;
+  card={name,data:null,failed:false};openMenu('rankPlayer');
+  try{const data=await request('/player?name='+encodeURIComponent(name));if(card.name===name)card.data=data.player}
+  catch{if(card.name===name)card.failed=true}
+  if(view==='rankPlayer'&&card.name===name)render();
+ }
+ function playerCard(){
+  if(card.failed)return '<p class="rank-message" role="status">기사 정보를 불러오지 못했습니다. <button type="button" onclick="rankBoard.showPlayer(\''+safeText(card.name).replace(/'/g,'')+'\')">다시 시도</button></p>';
+  const p=card.data;if(!p)return '<p class="rank-message" role="status">'+safeText(card.name)+' 기사의 기록을 불러오는 중…</p>';
+  const job=CLASSES.find(c=>c.id===p.job);
+  const row={job:p.job,outfit:p.outfit??'0',portrait:p.portrait??-1,name:p.name};
+  const hero=job?figure('power',row,true):'<span class="rank-seal" aria-hidden="true"><ui-mark data-shape=spark aria-hidden=true></ui-mark></span>';
+  const place=n=>n?'<em>'+num(n)+'위</em>':'';
+  const stat=(label,value,rank='')=>'<div><small>'+label+'</small><b>'+value+'</b>'+rank+'</div>';
+  return '<article class="rank-player'+(p.mine?' mine':'')+'">'+
+   '<div class="rp-hero" style="--rp-color:'+(job?.color||'#e9c37b')+'">'+hero+'</div>'+
+   '<header><h3>'+safeText(p.name)+(p.mine?' <span class="rp-me">나</span>':'')+'</h3>'+
+   '<p>'+(job?'<span class="rp-job" style="color:'+job.color+'">'+job.name+'</span>':'')+(p.level?' · Lv.'+num(p.level):'')+(p.guild?' · <span class="rp-guild">'+safeText(p.guild)+'</span>':'')+'</p></header>'+
+   '<div class="rp-stats">'+
+    stat('최고 전투력',p.power?ratingText(p.power):'—',place(p.ranks?.power))+
+    stat('현재 전투력',p.currentPower?ratingText(p.currentPower):'—')+
+    stat('클리어 스테이지',p.stage?stageText(p.stage):'—',place(p.ranks?.stage))+
+    stat('월드보스 최고 피해',p.worldBoss?num(p.worldBoss):'—')+
+   '</div><p class="rp-note">모두가 볼 수 있는 공개 기록입니다.</p></article>';
  }
  function gallery(key,title,subtitle,rows,status,controls='',personalRow=null){
   const ranked=Array.isArray(rows),records=ranked?rows:[],mine=personalRow||records.find(row=>row.mine);
@@ -4648,10 +4680,13 @@ const rankBoard=(()=>{
  }
  function retry(){const item=cache.get(selected());if(item)item.until=0;render()}
  function invalidate(){cache.clear()}
- return {panel,worldTrials,trialGallery,choose,retry,schedule,invalidate};
+ return {panel,worldTrials,trialGallery,choose,retry,schedule,invalidate,showPlayer,playerCard};
 })();
 
 EXTRA_POPUPS.ranking=['랭킹',rankingPopup];
+EXTRA_POPUPS.rankPlayer=['기사 정보',()=>rankBoard.playerCard()];
+// The card is a note over the ranking: X goes back to the board instead of closing both.
+if(typeof NOTE_POPUPS!=='undefined')NOTE_POPUPS.add('rankPlayer');
 // The worker reconstructs the account from its own starter kit, costs and combat engine.
 // A browser sends only the player's choice or a receipt the worker has already issued.
 const certifiedCombat=(()=>{

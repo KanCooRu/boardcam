@@ -2362,6 +2362,28 @@ body #game:has(#mineView.mining):not(:has(#testRibbon:not([hidden]))) #featureSc
 @media(max-width:359px){.rank-line{gap:5px;padding-inline:6px}.rank-identity strong,.rank-value{font-size:14px}.rank-podium{inset-inline:2%}.rank-list,.rank-dock{padding-inline:6px}}
 @media(max-height:550px){.rank-hall{height:184px}.rank-podium{top:32px}.rank-hall header{padding:4px 6px}.rank-hall header small{display:inline;margin-left:6px}.rank-hall h3{display:inline-flex;font-size:16px}.rank-tabs button{min-height:35px}}
 
+/* fix13h: tapping a knight opens its public card */
+.rank-seat[data-player],.rank-line[data-player]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rank-line[data-player]:active,.rank-seat[data-player]:active .rank-plinth{filter:brightness(1.15)}
+.rank-line[data-player]:focus-visible,.rank-seat[data-player]:focus-visible{outline:2px solid #ffe3a3;outline-offset:2px}
+.rank-player{display:grid;gap:10px;padding:2px 2px 6px;color:#f3e6ce}
+.rank-player .rp-hero{--deck:14px;position:relative;height:210px;container-type:size;border-radius:12px;overflow:hidden;display:grid;place-items:end center;
+ background:radial-gradient(ellipse at 50% 85%,color-mix(in srgb,var(--rp-color) 35%,transparent),transparent 60%),linear-gradient(#2a1f36,#140e1c);box-shadow:inset 0 0 0 1px #e9c37b33}
+.rank-player .rp-hero .rank-champion{position:absolute;bottom:4%;left:50%}
+.rank-player .rp-hero .rank-portrait{width:120px;height:120px;border-radius:50%;margin-bottom:40px;box-shadow:0 0 0 2px #e9c37b88}
+.rank-player header{text-align:center}
+.rank-player h3{margin:0;font-size:20px;font-weight:900;color:#fff4e2}
+.rank-player .rp-me{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;background:#e9c37b;color:#2e2219;vertical-align:3px}
+.rank-player header p{margin:2px 0 0;font-size:13px;color:#cbbfd8}
+.rank-player .rp-job{font-weight:800}
+.rank-player .rp-guild{color:#ffe2a6}
+.rank-player .rp-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rank-player .rp-stats>div{padding:9px 10px;border-radius:10px;background:#ffffff0a;border:1px solid #ffffff1a;display:grid;gap:1px}
+.rank-player .rp-stats small{font-size:11px;color:#bfb0cf}
+.rank-player .rp-stats b{font-size:16px;font-weight:900;color:#fff}
+.rank-player .rp-stats em{font-style:normal;font-size:11px;font-weight:800;color:#ffd98a}
+.rank-player .rp-note{margin:0;text-align:center;font-size:11px;color:#9d90ad}
+
 /* battle-presentation.css */
 /* Battle presentation layer (v166 fix8). Pictures listed in battle-presentation.js are optional:
    every rule here draws a finished look without them; `.painted` rules swap in the art. */
