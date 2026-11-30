@@ -24,11 +24,10 @@ assert.equal(a.name,'별빛검사');assert.equal(a.job,'warrior');assert.equal(a
 assert.equal(a.stage,61);assert.equal(a.worldBoss,4820000);assert.deepEqual(a.ranks,{power:1,stage:1});assert.equal(a.mine,false);
 assert.equal(JSON.stringify(a).includes('"a"'),false,'no account id in the card');
 const b=(await api('b','rankings/player?name='+encodeURIComponent('moon  ra'))).player;
-assert.equal(a.stats,null,'an unreadable sheet shows no abilities');assert.deepEqual(a.skills,[]);
+assert.equal(a.stats,null,'an unreadable sheet shows no abilities');
 assert.ok(b.stats.hp>0&&b.stats.attack>0&&b.stats.defense>0&&b.stats.speed>=1,'abilities from the verified sheet');
 assert.ok(b.stats.crit>0&&b.stats.crit<1&&b.stats.mitigation>0&&b.stats.mitigation<=.4);
-assert.equal(b.skills.length,4);assert.ok(b.skills.every(k=>typeof k.name==='string'&&k.level>=1));
-assert.equal(b.weapon.name,'마력 지팡이');
+assert.equal('skills' in b||'pet' in b||typeof b.weapon==='object'&&b.weapon!==null,false,'the card shows abilities only');
 assert.equal(b.name,'Moon Ra');assert.equal(b.mine,true);assert.deepEqual(b.ranks,{power:2,stage:2});assert.equal(b.level,null);
 const c=(await api('a','rankings/player?name='+encodeURIComponent('구름'))).player;
 assert.deepEqual(c.ranks,{power:null,stage:null});assert.equal(c.power,0);

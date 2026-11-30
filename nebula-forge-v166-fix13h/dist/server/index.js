@@ -71,7 +71,7 @@ async function rankPlayer(request,db){
   outfit:row.outfit??null,weapon:row.weapon??null,portrait:row.portrait??null,
   power,currentPower:Number(row.current_power)||0,stage,tower:Number(row.tower)||0,guild:row.guild||null,worldBoss:Number(row.boss)||0,
   ranks:{power:await above('power',power),stage:await above('stage',stage)},
-  stats:detail?.stats||null,skills:detail?.skills||[],weapon:detail?.weapon||null,pet:detail?.pet||null
+  stats:detail?.stats||null
  }});
 }
 async function raidProfile(request,env,recruit){

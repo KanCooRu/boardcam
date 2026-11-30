@@ -102,15 +102,10 @@ const rankBoard=(()=>{
   const pct=n=>(100*(Number(n)||0)).toFixed(1)+'%';
   const line=(label,value,hint='')=>'<li><span>'+label+'</span><b>'+value+'</b>'+(hint?'<small>'+hint+'</small>':'')+'</li>';
   const group=(title,rows)=>'<section class="rp-group"><h4>'+title+'</h4><ul>'+rows.join('')+'</ul></section>';
-  const gear=[line(p.weapon?safeText(p.weapon.name):'무기',p.weapon?(p.weapon.plus?'+'+num(p.weapon.plus):'기본'):'—'),
-   line('동행 동료',p.pet?safeText(p.pet.name)+' Lv.'+num(p.pet.level):'미장착')];
-  const skills=(p.skills||[]).map(k=>'<li><span>'+safeText(k.name)+'</span><b>Lv.'+num(k.level)+'</b></li>').join('');
   return group('기본 능력',[line('최대 체력',num(v.hp)),line('공격력',num(v.attack)),
     line('방어력',num(v.defense),'받는 피해 '+pct(v.mitigation)+' 감소'),line('공격속도',Number(v.speed).toFixed(2)+'×')])+
    group('전투 효과',[line('치명타 확률',pct(v.crit)),line('치명타 피해',criticalDamageText(100*v.critDamage)),
-    line('방어 관통력',pct(v.penetration)),line('스킬 피해 보너스','+'+pct(v.skill))])+
-   group('장착',gear)+
-   (skills?'<section class="rp-group"><h4>장착 스킬</h4><ul>'+skills+'</ul></section>':'');
+    line('방어 관통력',pct(v.penetration)),line('스킬 피해 보너스','+'+pct(v.skill))]);
  }
  function playerCard(){
   if(card.failed)return '<p class="rank-message" role="status">기사 정보를 불러오지 못했습니다. <button type="button" onclick="rankBoard.showPlayer(\''+safeText(card.name).replace(/'/g,'')+'\')">다시 시도</button></p>';
