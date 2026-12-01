@@ -2516,30 +2516,42 @@ EXTRA_POPUPS.trialChoice=['강화 효과 선택',trialChoicePopup];
 EXTRA_POPUPS.dungeonGuide=['던전 안내',dungeonGuide];
 // fix13k: 입장 on a list card opens one clean window: the picture, recommended power and daily tickets, one 도전 button.
 function dungeonEntryDirect(key){return key==='explore'||key==='mine'&&!!s.mineRun}
+// One line each: what the player does there and what it pays.
+const DUNGEON_ENTRY_NOTES={
+ rush:'보스를 연달아 쓰러뜨릴수록 보상이 커집니다.',
+ gold:'30초 안에 수호자를 쓰러뜨리면 골드를 얻습니다.',
+ armory:'30초 안에 클리어하면 강화석과 별철을 얻습니다.',
+ library:'30초 안에 클리어하면 스킬 조각을 얻습니다.',
+ trial:'층을 오르며 강화를 골라 점수를 올립니다.',
+ mine:'광맥을 누르면 채굴량이 늘어납니다.'
+};
+// The window looks like the star mine page: name, scene, one line of help, the facts, one wide button.
+function dungeonEntryScene(key,m){
+ if(key==='mine')return `<div class="dg-scene dg-mine-scene" aria-hidden="true"><i class="dg-miner"></i><img class="dg-ore" src="./assets/star-mine/ore-node-0.webp" alt=""></div>`;
+ return `<div class="dg-scene" style="--realm-preview:url('./assets/region-hd/preview-${m.region}.webp')" aria-hidden="true"><div class="dg-subject">${dungeonSubject(m.subject)}</div></div>`;
+}
 function dungeonEntryPopup(){
  const key=tab,m=DUNGEON_BANNERS[key],e=dungeonEntryState(key);
  if(!m||!e||dungeonEntryDirect(key))return '<p>입장할 콘텐츠를 선택해 주세요.</p>';
- const stats=[];
+ const rows=[];
  if(e.recommended){
   const factors=combatPowerFactors(),current=combatPower(power(),factors),required=combatPower(e.recommended,factors);
-  stats.push(`<div class="dg-stat ${Math.round(current)>=Math.round(required)?'power-ready':'power-low'}"><small>추천 전투력</small><b>${ratingText(required)}</b><em>현재 ${ratingText(current)}</em></div>`);
+  rows.push(`<div class="summary-strip dg-power ${Math.round(current)>=Math.round(required)?'power-ready':'power-low'}"><span>추천 전투력</span><b>${ratingText(required)}</b><span>현재 ${ratingText(current)}</span></div>`);
  }
- const count=String(e.status).match(/^(.*?)\s*(\d+\s*\/\s*\d+)$/);
- stats.push(`<div class="dg-stat dg-entry">${art(e.icon)}<small>${count?count[1]:'상태'}</small><b>${count?count[2].replace(/\s+/g,''):e.status}</b><em>${e.hint}</em></div>`);
- if(Number.isInteger(m.daily))stats.push(`<div class="dg-stat dg-level"><small>난이도</small><div>
+ if(Number.isInteger(m.daily))rows.push(`<div class="summary-strip dg-level"><span>난이도</span>
   <button onclick="selectDifficulty(${m.daily},-1);render()" aria-label="이전 난이도" ${e.lv<=1?'disabled':''}><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button>
   <b>${e.lv}단계</b>
-  <button onclick="selectDifficulty(${m.daily},1);render()" aria-label="다음 난이도" ${e.lv>=s.dungeonLevel[m.daily]?'disabled':''}><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div></div>`);
+  <button onclick="selectDifficulty(${m.daily},1);render()" aria-label="다음 난이도" ${e.lv>=s.dungeonLevel[m.daily]?'disabled':''}><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div>`);
+ rows.push(Object.hasOwn(ENTRY_PASSES,key)?entrySummary(key):`<div class="summary-strip">${art(e.icon)}<b>${e.status}</b><span>${e.hint}</span></div>`);
  const label=e.label==='입장'?'도전':e.label;
- return `<div class="dg-entry-popup tone-${m.tone}">
-  <div class="dg-hero" style="--realm-preview:url('./assets/region-hd/preview-${m.region}.webp')">
-   <div class="dg-subject" aria-hidden="true">${dungeonSubject(m.subject)}</div>
-   <div class="dg-title"><span>${m.tag}</span><h3>${m.name}</h3><small>${e.reward}</small></div>
+ return `<section class="mine-room dg-entry-popup tone-${m.tone}">
+  <header><div><h2>${m.name}</h2><b>${m.tag}</b></div></header>
+  ${dungeonEntryScene(key,m)}
+  <div class="mine-foot"><p>${DUNGEON_ENTRY_NOTES[key]||m.sub}</p>${rows.join('')}
+   <button class="gold-button dg-go" data-feature="${featureForDungeon(key)}"${Number.isInteger(m.daily)?' data-guide="dungeon"':''} onclick="dismissPopup();${e.fn}" ${e.disabled?'disabled':''}>${label}</button>
+   <div class="dg-links"><span class="dg-reward">보상 · ${e.reward}</span><button type="button" onclick="openMenu('dungeonGuide','${key}')">자세한 안내</button>${key==='trial'?trialRankButton():''}</div>
   </div>
-  <div class="dg-stats" style="--dg-cols:${stats.length}">${stats.join('')}</div>
-  <button class="realm-enter dg-go" data-feature="${featureForDungeon(key)}"${Number.isInteger(m.daily)?' data-guide="dungeon"':''} onclick="dismissPopup();${e.fn}" ${e.disabled?'disabled':''}>${label}</button>
-  <div class="dg-links"><button type="button" onclick="openMenu('dungeonGuide','${key}')">자세한 안내</button>${key==='trial'?trialRankButton():''}</div>
- </div>`;
+ </section>`;
 }
 EXTRA_POPUPS.dungeonEntry=['입장',dungeonEntryPopup];
 
@@ -4764,7 +4776,7 @@ function exchangeHavenItem(id){return onlineAct('townExchange',{id})}
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-3f0ffcbcacaf695d.css"><script src="./game-bundle-b0cfd4381fc0fecb.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-50afc0e3857c5ff9.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-9a2b397785a87d43.css"><script src="./game-bundle-b0cfd4381fc0fecb.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-50afc0e3857c5ff9.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',

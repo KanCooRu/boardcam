@@ -511,7 +511,6 @@ body:is(.low-motion,.power-saving) .board-map.battle :is(.board-flight,.fallen,.
 .furnace-panel.ui-painted .furnace-piece{border:8px solid transparent;border-image:url('./assets/minigames/piece-frame.webp') 24 fill/8px stretch;background:none;padding:2px}
 
 /* fix13k: dungeon entry window (opened by 입장 on a list card) */
-.dg-entry-popup{display:grid;gap:10px}
 .dg-hero{position:relative;height:170px;border-radius:12px;overflow:hidden;background:#120d18 var(--realm-preview) center/cover no-repeat}
 .dg-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0d0913f2 0%,#0d0913b8 42%,#0d091300 72%)}
 .dg-subject{position:absolute;right:-4px;bottom:-6px;width:58%;height:118%;display:grid;place-items:end center;z-index:1}
@@ -553,3 +552,18 @@ body:is(.low-motion,.power-saving) .board-map.battle :is(.board-flight,.fallen,.
 .dg-row-actions>button:only-child{min-height:40px}
 .dg-row-actions>button:not(:only-child){min-height:33px!important;height:33px;font-size:13px!important}
 .dg-row-actions>.trial-rank-link{border-radius:9px;font-weight:800}
+/* Entry window: the star mine page layout, used for every dungeon and challenge. */
+.dg-entry-popup{margin:0}
+.dg-scene{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:#120d18 var(--realm-preview) center/cover no-repeat}
+.dg-scene .dg-subject{left:50%;right:auto;translate:-50% 0;width:76%;height:96%;bottom:-2px}
+.dg-mine-scene{background:#19151c url('./assets/star-mine/vein.webp') 46% 50%/cover no-repeat}
+.dg-mine-scene .dg-miner{position:absolute;left:30%;bottom:9%;width:34%;aspect-ratio:1;background:url('./assets/star-mine/miner-swing.webp?v=two-hand-grip') 100% 0/400% 300% no-repeat;filter:drop-shadow(0 6px 6px #0008)}
+.dg-mine-scene .dg-ore{position:absolute;left:58%;bottom:10%;width:20%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 10px #b98bff88)}
+.dg-entry-popup .summary-strip{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0}
+.dg-entry-popup .summary-strip>.art,.dg-entry-popup .summary-strip>img{width:26px;height:26px}
+.dg-entry-popup .dg-power.power-ready b{color:#9fe8a8}.dg-entry-popup .dg-power.power-low b{color:#ff9a8a}
+.dg-entry-popup .dg-level button{width:30px;height:30px;min-height:0;padding:0;border-radius:8px;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff22;color:#e9c37b}
+.dg-entry-popup .dg-level button:disabled{opacity:.35}
+.dg-entry-popup .dg-go{width:100%;min-height:46px;margin-top:4px}
+.dg-entry-popup .dg-links{flex-wrap:wrap;align-items:center;margin-top:8px}
+.dg-entry-popup .dg-reward{width:100%;text-align:center;font-size:12px;color:#bfb0cf}
