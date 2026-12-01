@@ -2530,6 +2530,14 @@ function dungeonEntryScene(key,m){
  if(key==='mine')return `<div class="dg-scene dg-mine-scene" aria-hidden="true"><i class="dg-miner"></i><img class="dg-ore" src="./assets/star-mine/ore-node-0.webp" alt=""></div>`;
  return `<div class="dg-scene" style="--realm-preview:url('./assets/region-hd/preview-${m.region}.webp')" aria-hidden="true"><div class="dg-subject">${dungeonSubject(m.subject)}</div></div>`;
 }
+// Rewards look like the reward-claim notice: icon, amount, name. Amounts are shown where they are fixed.
+function dungeonEntryRewards(key,m,e){
+ const loot=Number.isInteger(m.daily)?materialDungeonLoot(m.daily,e.lv):
+  key==='trial'?{starIron:TRIAL_RUN_REWARD.starIron,stones:TRIAL_RUN_REWARD.stones,gems:TRIAL_FIRST_GEMS}:
+  key==='rush'?{gems:0,summonTickets:0}:key==='mine'?{ore:0,stones:0,starIron:0}:{};
+ const items=Object.entries(loot).map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+(n?'<b>+'+compact(n)+'</b>':'')+'<small>'+(RESOURCE_NAMES[k]||k)+(key==='trial'&&k==='gems'?' · 첫 판':'')+'</small></span>').join('');
+ return items?'<div class="dg-reward-notice"><strong>'+(key==='trial'?'매 판 보상':'주요 보상')+'</strong><div class="notice-items">'+items+'</div></div>':'';
+}
 function dungeonEntryPopup(){
  const key=tab,m=DUNGEON_BANNERS[key],e=dungeonEntryState(key);
  if(!m||!e||dungeonEntryDirect(key))return '<p>입장할 콘텐츠를 선택해 주세요.</p>';
@@ -2549,7 +2557,8 @@ function dungeonEntryPopup(){
   ${dungeonEntryScene(key,m)}
   <div class="mine-foot"><p>${DUNGEON_ENTRY_NOTES[key]||m.sub}</p>${rows.join('')}
    <button class="gold-button dg-go" data-feature="${featureForDungeon(key)}"${Number.isInteger(m.daily)?' data-guide="dungeon"':''} onclick="dismissPopup();${e.fn}" ${e.disabled?'disabled':''}>${label}</button>
-   <div class="dg-links"><span class="dg-reward">보상 · ${e.reward}</span><button type="button" onclick="openMenu('dungeonGuide','${key}')">자세한 안내</button>${key==='trial'?trialRankButton():''}</div>
+   ${dungeonEntryRewards(key,m,e)}
+   <div class="dg-links"><button type="button" onclick="openMenu('dungeonGuide','${key}')">자세한 안내</button>${key==='trial'?trialRankButton():''}</div>
   </div>
  </section>`;
 }
@@ -4776,7 +4785,7 @@ function exchangeHavenItem(id){return onlineAct('townExchange',{id})}
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-9a2b397785a87d43.css"><script src="./game-bundle-b0cfd4381fc0fecb.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-50afc0e3857c5ff9.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-2ae187026018e943.css"><script src="./game-bundle-b0cfd4381fc0fecb.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-50afc0e3857c5ff9.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
