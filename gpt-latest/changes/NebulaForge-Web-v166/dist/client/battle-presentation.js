@@ -303,6 +303,8 @@ const battlePresentation=(()=>{
  }
  function mineLayer(){
   const field=document.getElementById('mineField');if(!field)return null;
+  // The miner and ore anchor to the vein contact point that mineScene.prepare() measures; measure it first if needed.
+  if(!field.style.getPropertyValue('--mine-tool')&&typeof mineScene!=='undefined')mineScene.prepare?.();
   if(s?.mineRun&&mineStart!==s.mineRun.start){
    mineStart=s.mineRun.start;nodeHits=s.mineRun.hits||0;combo=0;comboAt=0;
   }
@@ -390,9 +392,20 @@ const battlePresentation=(()=>{
   const view=document.getElementById('mineView')||document.getElementById('screenContent');if(!view)return;
   const card=document.createElement('div');card.className='bp-mine-result';card.setAttribute('role','dialog');card.setAttribute('aria-label','채굴 결과');
   const tile=(icon,label,n)=>n>0?`<div>${art(icon)}<b>+${num(n)}</b><small>${label}</small></div>`:'';
-  card.innerHTML=`<section><h3>채굴 완료</h3><p>${num(gain.hits)}회 타격</p><div class="bp-mine-rewards">${tile('ore','성운석',gain.ore)}${tile('stone','강화석',gain.stones)}${tile('starIron','별철',gain.starIron)}</div><button type="button" class="gold-button">확인</button></section>`;
-  card.querySelector('button').onclick=()=>card.remove();
-  (document.getElementById('screenContent')||document.body).appendChild(card);hydrateArt(card);
+  // Over the whole screen (header and menu included), with the next run one tap away.
+  document.querySelectorAll('.bp-mine-result').forEach(old=>old.remove());
+  const again=typeof entryAvailability==='function'&&entryAvailability('mine').can&&!dungeonRun;
+  const pass=typeof entryAvailability==='function'?entryAvailability('mine'):null;
+  const left=(typeof entryStatus==='function'?entryStatus('mine'):'')+(pass&&pass.stock?' · 추가 '+num(pass.stock)+'장':'');
+  card.innerHTML=`<section><h3>채굴 완료</h3><p>${num(gain.hits)}회 타격</p><div class="bp-mine-rewards">${tile('ore','성운석',gain.ore)}${tile('stone','강화석',gain.stones)}${tile('starIron','별철',gain.starIron)}</div>`+
+   (again?`<button type="button" class="gold-button bp-mine-again">다시 채굴<small>${left}</small></button><button type="button" class="muted-button bp-mine-close">확인</button>`:`<button type="button" class="gold-button bp-mine-close">확인</button>`)+`</section>`;
+  // Taps that were still mining when the card appeared, or right after it closes, must not press anything.
+  const born=performance.now(),ready=()=>performance.now()-born>600;
+  const close=after=>{card.classList.add('closing');setTimeout(()=>{card.remove();after?.()},350)};
+  card.querySelector('.bp-mine-close').onclick=()=>{if(ready())close()};
+  const next=card.querySelector('.bp-mine-again');
+  if(next)next.onclick=()=>{if(ready())close(()=>{if(typeof openDungeonContent==='function')openDungeonContent('mine')})};
+  document.body.appendChild(card);hydrateArt(card);
  }
 
  /* fix13d: the shortcut row fades at the screen edges only where there is more to scroll. */

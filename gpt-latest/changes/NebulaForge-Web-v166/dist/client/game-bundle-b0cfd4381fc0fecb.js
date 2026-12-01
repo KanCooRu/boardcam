@@ -1296,7 +1296,8 @@ const impactDepth=(()=>{
   paint();ctx.globalAlpha=second;paint();
   if(third){ctx.globalAlpha=third;paint()}
   sheet.dataset.source=im.currentSrc||im.src;
-  if(displays.size>=10)displays.delete(displays.keys().next().value);
+  if(displays.size>=12)displays.delete(displays.keys().next().value);
+  // as many as combatEffects keeps films, so a party raid's dozen skills do not rebuild sheets every cast
   displays.set(im,sheet);return sheet;
  }
  const masks=new WeakMap();
@@ -2723,7 +2724,7 @@ function paintJourneyPanel(){
  feature.hidden=!active||onHome||!!view;
  if(!feature.hidden&&feature.innerHTML!==html)feature.innerHTML=html;
  if(popup){
-  popup.hidden=!active||!view||!(['quests','weaponEnhance','dungeonGuide','challengeResult'].includes(view)||RESULT_VIEWS.has(view));
+  popup.hidden=!active||!view||!(['quests','weaponEnhance','dungeonGuide','dungeonEntry','challengeResult'].includes(view)||RESULT_VIEWS.has(view));
   if(!popup.hidden&&popup.innerHTML!==html)popup.innerHTML=html;
  }
  if(!onHome||dungeonRun)return;
@@ -2766,7 +2767,7 @@ chooseClass=function(id){const ok=guidedChooseClass(id);if(ok){tacticsState().se
 // Stable navigation: useful default landing pages and explicit, searchable routes.
 SCREEN_META.character[0]='성장';SCREEN_META.content[0]='거점';
 SCREEN_TABS.character.splice(0,SCREEN_TABS.character.length,['growth','능력'],['equipment','장비'],['class','직업'],['relics','유물'],['pets','동료'],['costume','스킨'],['collection','도감']);
-SCREEN_TABS.dungeon.splice(0,SCREEN_TABS.dungeon.length,['challenges','재료 던전'],['content','도전'],['regions','지역'],['records','기록']);
+SCREEN_TABS.dungeon.splice(0,SCREEN_TABS.dungeon.length,['challenges','던전'],['content','도전'],['regions','지역'],['records','기록']);
 const simplifiedNavigate=navigate;
 navigate=function(page,sub){if(page==='character'&&!sub)sub='growth';if(page==='shop'&&!sub)sub='exchange';if(page==='skills'&&!sub)sub='library';const result=simplifiedNavigate(page,sub);paintJourneyPanel();return result};
 const SYSTEM_TILES=[

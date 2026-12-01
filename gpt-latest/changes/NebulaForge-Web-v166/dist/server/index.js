@@ -50,24 +50,31 @@ async function rankPlayer(request,db){
  const name=String(new URL(request.url).searchParams.get('name')||'').normalize('NFKC').trim().replace(/\s+/gu,' ');
  if(!/^[\p{L}\p{N} _-]{1,12}$/u.test(name))return reply(400,{error:'기사 이름을 확인해 주세요.'});
  const row=await db.prepare(`SELECT n.owner AS who,n.name,p.job,p.power,p.current_power,p.stage,p.tower,p.revision,p.sheet,
-   r.level,r.job AS raid_job,r.outfit,r.weapon,r.portrait,g.name AS guild,w.damage AS boss
+   r.level,r.job AS raid_job,r.outfit,r.weapon,r.portrait,g.name AS guild,w.damage AS boss,ps.data AS save,ps.revision AS save_revision
    FROM nicknames n LEFT JOIN ranked_progress p ON p.owner=n.owner LEFT JOIN raid_profiles r ON r.owner=n.owner
+   LEFT JOIN player_saves ps ON ps.owner=n.owner
    LEFT JOIN chat_members m ON m.owner=n.owner LEFT JOIN chat_guilds g ON g.guild_key=m.guild_key
    LEFT JOIN world_boss_bests w ON w.owner=n.owner WHERE n.name_key=?`).bind(name.toLowerCase()).first();
  if(!row)return reply(404,{error:'기사를 찾을 수 없습니다.'});
- const above=async(column,value)=>value>0?1+Number((await db.prepare(`SELECT COUNT(*) AS c FROM ranked_progress WHERE ${column}>?`).bind(value).first())?.c||0):null;
+ const above=async(column,value)=>value>0?1+Number((await db.prepare(`SELECT COUNT(*) AS c FROM ranked_progress p JOIN nicknames n ON n.owner=p.owner WHERE p.${column}>?`).bind(value).first())?.c||0):null;
  const power=Number(row.power)||0,stage=Number(row.stage)||0;
+ // Abilities come from the stored adventure save, the same character the ranked power is measured from.
+ // The ranked sheet is the fallback (a row adopted from the adventure keeps its starter sheet).
  let detail=null;
- if(row.sheet){
-  const key=row.who+':'+row.revision;
-  detail=profileCache.get(key);
+ const source=row.save?{key:row.who+':save:'+row.save_revision,read:()=>{
+   const save=JSON.parse(row.save);if(!save||typeof save!=='object'||save.testOnly)return null;
+   const state=rankedAction({state:save},{action:'economyMigrate'});
+   return rankedAction({state},{action:'socialProfile'});
+  }}:row.sheet?{key:row.who+':sheet:'+row.revision,read:()=>rankedAction(JSON.parse(row.sheet),{action:'socialProfile'})}:null;
+ if(source){
+  detail=profileCache.get(source.key);
   if(!detail){
-   try{detail=rankedAction(JSON.parse(row.sheet),{action:'socialProfile'})}catch{detail=null}
-   if(detail){if(profileCache.size>5000)profileCache.clear();profileCache.set(key,detail)}
+   try{detail=source.read()}catch{detail=null}
+   if(detail){if(profileCache.size>5000)profileCache.clear();profileCache.set(source.key,detail)}
   }
  }
  return reply(200,{player:{
-  name:row.name,mine:row.who===owner,job:row.job||row.raid_job||null,level:row.level??null,
+  name:row.name,mine:row.who===owner,job:row.raid_job||row.job||null,level:row.level??null,
   outfit:row.outfit??null,weapon:row.weapon??null,portrait:row.portrait??null,
   power,currentPower:Number(row.current_power)||0,stage,tower:Number(row.tower)||0,guild:row.guild||null,worldBoss:Number(row.boss)||0,
   ranks:{power:await above('power',power),stage:await above('stage',stage)},

@@ -167,13 +167,15 @@ body:is(.low-motion,.power-saving) #mineField .bp-ore.film-ready.hit{animation:n
 #mineView:not(.mining) .bp-mine-time{display:none}
 #mineView .bp-mine-time>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8a63d9,#e2b7ff);transition:width .3s linear}
 #mineView .bp-mine-time.urgent>i{background:linear-gradient(90deg,#c9374a,#ff8a6a)}
-.bp-mine-result{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#07040bb3;animation:bp-fade .25s ease-out}
+.bp-mine-result{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:#07040bb3;animation:bp-fade .25s ease-out}
 .bp-mine-result section{width:min(320px,86vw);padding:20px 18px 16px;border-radius:18px;text-align:center;background:linear-gradient(180deg,#2b1f38,#171020);box-shadow:inset 0 0 0 1px #e9c37b55,0 12px 40px #000c}
 .bp-mine-result h3{margin:0;font-size:22px;color:#ffe6b0}.bp-mine-result p{margin:4px 0 14px;color:#cdbbd6;font-size:13px}
 .bp-mine-rewards{display:flex;justify-content:center;gap:10px;margin-bottom:16px}
 .bp-mine-rewards>div{display:grid;justify-items:center;gap:2px;width:84px;padding:10px 0;border-radius:12px;background:#0e0914;box-shadow:inset 0 0 0 1px #ffffff14}
 .bp-mine-rewards .art{width:40px;height:40px}.bp-mine-rewards b{font-size:16px;color:#fff}.bp-mine-rewards small{font-size:11px;color:#bba9c6}
-.bp-mine-result .gold-button{width:100%;min-height:44px}
+.bp-mine-result :is(.gold-button,.muted-button){width:100%;min-height:44px}
+.bp-mine-result .muted-button{margin-top:8px}
+.bp-mine-result .bp-mine-again{display:grid;gap:1px;place-items:center}.bp-mine-result .bp-mine-again small{font-size:11px;font-weight:700;opacity:.75}
 @keyframes bp-fade{from{opacity:0}}
 
 /* Reduced motion and power saving keep the layouts but drop the movement. */
@@ -268,3 +270,10 @@ body:is(.low-motion,.power-saving) #mineField .bp-miner *{animation:none!importa
 /* fix13f: the region boss's biome glow (drop-shadow 0 0 9px at full strength) caught every soft edge pixel of
    the painting and read as a greenish box around the boss. Keep only a faint rim and the ground shadow. */
 #battle .actor.world-creature.region-boss{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--biome-accent,#9ac672) 45%,transparent)) drop-shadow(0 9px 5px #08122199)}
+
+/* fix13k: quick taps in the mine are taps only — no page pan, bounce or pull-to-refresh, no text selection or callout. */
+html,body{overscroll-behavior:none}
+#mineField{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#mineView.mining{touch-action:none;overscroll-behavior:none}
+.bp-mine-result.closing{opacity:0;transition:opacity .3s}
+.bp-mine-result.closing section{pointer-events:none}

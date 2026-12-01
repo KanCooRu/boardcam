@@ -26,7 +26,7 @@ const changed = () => response(409,{error:'다른 기기의 진행을 확인해 
 // save claims with the saved character; the stage counts only if that character wins it. Power is the saved
 // character's own combat power. At most one replay a minute per player and server process.
 const ADOPT_EVERY_MS=60000,adoptedAt=new Map();
-const failedProof=new Map();
+const failedProof=new Map(),RETRY_PROOF_MS=600000;
 export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
  if(now-(adoptedAt.get(owner)||0)<ADOPT_EVERY_MS)return null;
  let save;try{save=JSON.parse(data)}catch{return null}
@@ -45,9 +45,10 @@ export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
  const state=rankedAction({state:save},{action:'economyMigrate'},now);
  const claimed=Math.min(1200,Math.max(0,Math.floor(Number(state.campaignCleared)||0)));
  let stage=row.stage,power=rankedAction({state},{action:'power'},now).power;
- // The same claim at the same power already failed its replay: do not spend another proof on it every minute.
- const attempt=claimed+':'+Math.round(Number(power)||0);
- if(claimed>row.stage&&failedProof.get(owner)!==attempt){
+ // A claim whose replay failed is retried at most every ten minutes (power changes often, so it is not part of the key).
+ // Each replay costs up to a few hundred milliseconds of server time.
+ const failed=failedProof.get(owner),attempt={claimed,at:now};
+ if(claimed>row.stage&&!(failed&&failed.claimed===claimed&&now-failed.at<RETRY_PROOF_MS)){
   const fresh=()=>rankedAction({state:save},{action:'economyMigrate'},now);
   // The claimed stage first; a top stage cleared on a lucky run may lose its replay, so the next ones below still count.
   const targets=[claimed,claimed-1,claimed-Math.max(2,Math.floor(claimed/10))].filter((t,i,a)=>t>row.stage&&a.indexOf(t)===i);

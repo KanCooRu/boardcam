@@ -3595,19 +3595,22 @@ gearArt=function(g,cls=''){
 'use strict';
 const mineScene=(()=>{
  let field=null,canvas=null,ctx=null,chips=null,frame=0,animation=null,last=0,particles=[],strikeTimer=null;
- let confirmRun=null,shownHits=0;
+ let confirmRun=null,shownHits=0,claimTimer=null;
  const target=[.615,.765],dustColor=['205,181,207','176,157,145'];
  function focused(){return !!s?.mineRun&&activeScreen==='dungeon'&&screenTab==='mine'}
  function cleanup(){
   cancelAnimationFrame(frame);clearTimeout(strikeTimer);animation?.cancel();frame=0;animation=null;strikeTimer=null;last=0;particles=[];field=canvas=ctx=null;
  }
+ // During a run the markup stays identical second to second (refresh() fills the clock and score), so the
+ // background paint() from auto-battle never rebuilds the mine and its hand-placed layout under the player's taps.
  function render(){
   const r=s.mineRun,active=!!r,done=active&&Date.now()>=r.end;
+  if(active)queueMicrotask(()=>{if(s.mineRun===r)refresh()});
   const heading=active?'<button class="mine-leave" onclick="mineScene.askExit()">포기</button>':'';
-  return (active?'':backContent())+'<section id="mineView" class="mine-room '+(active?'mining':'')+'"><header><div><h2>별의 광산</h2><b id="mineClock">'+(r?Math.max(0,Math.ceil((r.end-Date.now())/1000))+'초':'60초 채굴')+'</b></div>'+heading+'</header>'+
+  return (active?'':backContent())+'<section id="mineView" class="mine-room '+(active?'mining':'')+'"><header><div><h2>별의 광산</h2><b id="mineClock">'+(r?'':'60초 채굴')+'</b></div>'+heading+'</header>'+
    '<button id="mineField" class="mine-field" aria-label="별빛 광맥 채굴" onclick="mineHit()" '+(!active||done?'disabled':'')+'><canvas aria-hidden="true"></canvas><img class="mine-pick" src="./assets/star-mine/pick.webp" alt="" draggable="false"></button>'+
-   '<div class="mine-foot"><p id="mineScore">'+(active?num(r.hits)+'회 타격 · 예상 성운석 '+num(mineReward()):'광맥을 누르면 채굴량이 늘어납니다.')+'</p>'+
-   (active?'<button id="mineClaim" class="gold-button" onclick="claimMine()" '+(done?'':'hidden disabled')+'>채굴 보상 받기</button>':entrySummary('mine')+button(entryButton('mine','채굴 시작'),'startMine()',!!dungeonRun||!entryAvailability('mine').can))+'</div></section>';
+   '<div class="mine-foot"><p id="mineScore">'+(active?'':'광맥을 누르면 채굴량이 늘어납니다.')+'</p>'+
+   (active?'<button id="mineClaim" class="gold-button" onclick="claimMine()" '+(done?'':'hidden disabled')+'>채굴 보상 받기</button>':entrySummary('mine')+button('입장',"openMenu('dungeonEntry','mine')",!!dungeonRun))+'</div></section>';
  }
  function prepare(){
   const node=$('mineField');if(!node||!node.isConnected)return false;
@@ -3671,11 +3674,17 @@ const mineScene=(()=>{
   if(clock)clock.textContent=Math.max(0,Math.ceil((r.end-now)/1000))+'초';
   if(score&&(strikeTimer===null||shownHits===r.hits||now>=r.end))score.textContent=num(r.hits)+'회 타격 · 예상 성운석 '+num(mineReward());
   if(claim){claim.hidden=now<r.end;claim.disabled=now<r.end}if(target)target.disabled=now>=r.end;
+  // Time is up while the player watches the mine: hand out the haul straight away (the result card follows).
+  if(now>=r.end&&focused()&&!claimTimer)claimTimer=setTimeout(()=>{
+   claimTimer=null;if(s.mineRun!==r||!focused())return;
+   if(view==='mineExit')dismissPopup();
+   if(!view)claimMine();
+  },400);
  }
  function askExit(){if(!focused())return;if(Date.now()>=s.mineRun.end){claimMine();return}confirmRun=s.mineRun;openMenu('mineExit')}
  function abandon(){if(view!=='mineExit'||s.mineRun!==confirmRun||!confirmRun)return;dismissPopup();if(Date.now()>=confirmRun.end){claimMine();return}confirmRun=null;cleanup();s.mineRun=null;save();paint();renderScreen()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cleanup()});
- return {render,strike,refresh,focused,cleanup,askExit,abandon};
+ return {render,strike,refresh,focused,cleanup,askExit,abandon,prepare};
 })();
 EXTRA_POPUPS.mineExit=['채굴 포기',()=>'<p>포기하면 이번 채굴 보상을 잃습니다.</p><div class="action-row">'+button('계속 채굴','closeMenu()',false,true)+button('포기','mineScene.abandon()')+'</div>'];
 
@@ -5108,6 +5117,8 @@ const battlePresentation=(()=>{
  }
  function mineLayer(){
   const field=document.getElementById('mineField');if(!field)return null;
+  // The miner and ore anchor to the vein contact point that mineScene.prepare() measures; measure it first if needed.
+  if(!field.style.getPropertyValue('--mine-tool')&&typeof mineScene!=='undefined')mineScene.prepare?.();
   if(s?.mineRun&&mineStart!==s.mineRun.start){
    mineStart=s.mineRun.start;nodeHits=s.mineRun.hits||0;combo=0;comboAt=0;
   }
@@ -5195,9 +5206,20 @@ const battlePresentation=(()=>{
   const view=document.getElementById('mineView')||document.getElementById('screenContent');if(!view)return;
   const card=document.createElement('div');card.className='bp-mine-result';card.setAttribute('role','dialog');card.setAttribute('aria-label','채굴 결과');
   const tile=(icon,label,n)=>n>0?`<div>${art(icon)}<b>+${num(n)}</b><small>${label}</small></div>`:'';
-  card.innerHTML=`<section><h3>채굴 완료</h3><p>${num(gain.hits)}회 타격</p><div class="bp-mine-rewards">${tile('ore','성운석',gain.ore)}${tile('stone','강화석',gain.stones)}${tile('starIron','별철',gain.starIron)}</div><button type="button" class="gold-button">확인</button></section>`;
-  card.querySelector('button').onclick=()=>card.remove();
-  (document.getElementById('screenContent')||document.body).appendChild(card);hydrateArt(card);
+  // Over the whole screen (header and menu included), with the next run one tap away.
+  document.querySelectorAll('.bp-mine-result').forEach(old=>old.remove());
+  const again=typeof entryAvailability==='function'&&entryAvailability('mine').can&&!dungeonRun;
+  const pass=typeof entryAvailability==='function'?entryAvailability('mine'):null;
+  const left=(typeof entryStatus==='function'?entryStatus('mine'):'')+(pass&&pass.stock?' · 추가 '+num(pass.stock)+'장':'');
+  card.innerHTML=`<section><h3>채굴 완료</h3><p>${num(gain.hits)}회 타격</p><div class="bp-mine-rewards">${tile('ore','성운석',gain.ore)}${tile('stone','강화석',gain.stones)}${tile('starIron','별철',gain.starIron)}</div>`+
+   (again?`<button type="button" class="gold-button bp-mine-again">다시 채굴<small>${left}</small></button><button type="button" class="muted-button bp-mine-close">확인</button>`:`<button type="button" class="gold-button bp-mine-close">확인</button>`)+`</section>`;
+  // Taps that were still mining when the card appeared, or right after it closes, must not press anything.
+  const born=performance.now(),ready=()=>performance.now()-born>600;
+  const close=after=>{card.classList.add('closing');setTimeout(()=>{card.remove();after?.()},350)};
+  card.querySelector('.bp-mine-close').onclick=()=>{if(ready())close()};
+  const next=card.querySelector('.bp-mine-again');
+  if(next)next.onclick=()=>{if(ready())close(()=>{if(typeof openDungeonContent==='function')openDungeonContent('mine')})};
+  document.body.appendChild(card);hydrateArt(card);
  }
 
  /* fix13d: the shortcut row fades at the screen edges only where there is more to scroll. */

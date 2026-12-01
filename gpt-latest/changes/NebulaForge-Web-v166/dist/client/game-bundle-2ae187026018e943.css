@@ -2562,13 +2562,15 @@ body:is(.low-motion,.power-saving) #mineField .bp-ore.film-ready.hit{animation:n
 #mineView:not(.mining) .bp-mine-time{display:none}
 #mineView .bp-mine-time>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8a63d9,#e2b7ff);transition:width .3s linear}
 #mineView .bp-mine-time.urgent>i{background:linear-gradient(90deg,#c9374a,#ff8a6a)}
-.bp-mine-result{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#07040bb3;animation:bp-fade .25s ease-out}
+.bp-mine-result{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:#07040bb3;animation:bp-fade .25s ease-out}
 .bp-mine-result section{width:min(320px,86vw);padding:20px 18px 16px;border-radius:18px;text-align:center;background:linear-gradient(180deg,#2b1f38,#171020);box-shadow:inset 0 0 0 1px #e9c37b55,0 12px 40px #000c}
 .bp-mine-result h3{margin:0;font-size:22px;color:#ffe6b0}.bp-mine-result p{margin:4px 0 14px;color:#cdbbd6;font-size:13px}
 .bp-mine-rewards{display:flex;justify-content:center;gap:10px;margin-bottom:16px}
 .bp-mine-rewards>div{display:grid;justify-items:center;gap:2px;width:84px;padding:10px 0;border-radius:12px;background:#0e0914;box-shadow:inset 0 0 0 1px #ffffff14}
 .bp-mine-rewards .art{width:40px;height:40px}.bp-mine-rewards b{font-size:16px;color:#fff}.bp-mine-rewards small{font-size:11px;color:#bba9c6}
-.bp-mine-result .gold-button{width:100%;min-height:44px}
+.bp-mine-result :is(.gold-button,.muted-button){width:100%;min-height:44px}
+.bp-mine-result .muted-button{margin-top:8px}
+.bp-mine-result .bp-mine-again{display:grid;gap:1px;place-items:center}.bp-mine-result .bp-mine-again small{font-size:11px;font-weight:700;opacity:.75}
 @keyframes bp-fade{from{opacity:0}}
 
 /* Reduced motion and power saving keep the layouts but drop the movement. */
@@ -2663,6 +2665,13 @@ body:is(.low-motion,.power-saving) #mineField .bp-miner *{animation:none!importa
 /* fix13f: the region boss's biome glow (drop-shadow 0 0 9px at full strength) caught every soft edge pixel of
    the painting and read as a greenish box around the boss. Keep only a faint rim and the ground shadow. */
 #battle .actor.world-creature.region-boss{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--biome-accent,#9ac672) 45%,transparent)) drop-shadow(0 9px 5px #08122199)}
+
+/* fix13k: quick taps in the mine are taps only — no page pan, bounce or pull-to-refresh, no text selection or callout. */
+html,body{overscroll-behavior:none}
+#mineField{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#mineView.mining{touch-action:none;overscroll-behavior:none}
+.bp-mine-result.closing{opacity:0;transition:opacity .3s}
+.bp-mine-result.closing section{pointer-events:none}
 
 /* ui-kit.css */
 /* UI polish (v166 fix10). Code-drawn by default; with UI_KIT_ART (cards A17-A19) and UI_EXTRA_ART (A20-A22) in battle-presentation.js
@@ -3394,6 +3403,70 @@ body:is(.low-motion,.power-saving) .board-map.battle :is(.board-flight,.fallen,.
 .furnace-panel.ui-painted .furnace-gauge{height:38px;border:0;border-radius:8px}
 .furnace-panel.ui-painted .furnace-gauge::after{content:'';position:absolute;inset:0;border-style:solid;border-width:12px 18px;border-image:url('./assets/minigames/gauge-frame.webp') 32 48 stretch;pointer-events:none}
 .furnace-panel.ui-painted .furnace-piece{border:8px solid transparent;border-image:url('./assets/minigames/piece-frame.webp') 24 fill/8px stretch;background:none;padding:2px}
+
+/* fix13k: dungeon entry window (opened by 입장 on a list card) */
+.dg-hero{position:relative;height:170px;border-radius:12px;overflow:hidden;background:#120d18 var(--realm-preview) center/cover no-repeat}
+.dg-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0d0913f2 0%,#0d0913b8 42%,#0d091300 72%)}
+.dg-subject{position:absolute;right:-4px;bottom:-6px;width:58%;height:118%;display:grid;place-items:end center;z-index:1}
+.dg-subject>*{width:auto!important;height:100%!important;max-width:100%;object-fit:contain;filter:drop-shadow(0 6px 10px #000a)}
+.dg-subject .realm-portrait{height:112%!important}
+.dg-subject>span.art{width:auto!important;height:86%!important;aspect-ratio:1;margin-bottom:10%}
+.dg-title{position:absolute;left:12px;top:10px;bottom:10px;right:44%;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:2px;text-shadow:0 1px 3px #000}
+.dg-title span{font-size:11px;font-weight:800;color:#e9c37b;letter-spacing:.02em}
+.dg-title h3{margin:0;font-size:20px;font-weight:900;color:#fff5e4;line-height:1.15}
+.dg-title small{font-size:11.5px;color:#d9cce6;line-height:1.3}
+.dg-stats{display:grid;grid-template-columns:repeat(var(--dg-cols,2),minmax(0,1fr));gap:6px}
+.dg-stat{position:relative;display:grid;align-content:center;justify-items:center;gap:1px;min-height:58px;padding:6px 4px;border-radius:10px;background:#ffffff0a;box-shadow:inset 0 0 0 1px #ffffff17;text-align:center}
+.dg-stat small{font-size:10.5px;color:#bfb0cf}
+.dg-stat b{font-size:16px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.dg-stat em{font-style:normal;font-size:10px;color:#9d90ad;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-stat.power-ready b{color:#9fe8a8}.dg-stat.power-low b{color:#ff9a8a}
+.dg-entry>.art,.dg-entry>img,.dg-entry>span:first-child{position:absolute;left:6px;top:6px;width:18px!important;height:18px!important}
+.dg-level>div{display:flex;align-items:center;gap:4px}
+.dg-level button{width:26px;height:26px;min-height:0;padding:0;border-radius:8px;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff22;color:#e9c37b}
+.dg-level button:disabled{opacity:.35}
+.dg-level b{font-size:14px}
+
+/* fix13k: compact dungeon list row */
+.dg-row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:center;gap:10px;margin:0 0 8px;padding:7px 10px 7px 7px;border-radius:14px;background:linear-gradient(180deg,#261d33,#1b1426);box-shadow:inset 0 0 0 1px #ffffff17}
+.dg-row.dg-featured{box-shadow:inset 0 0 0 1px #e9c37b77}
+.dg-thumb{position:relative;width:84px;height:72px;border-radius:10px;overflow:hidden;background:#120d18 var(--realm-preview) center/cover no-repeat}
+.dg-thumb .dg-subject{right:auto;left:50%;translate:-50% 0;width:100%;height:112%;bottom:-4px}
+.dg-row-text{display:grid;gap:1px;min-width:0}
+.dg-row-text span{font-size:10.5px;font-weight:800;color:#e9c37b}
+.dg-row-text h3{margin:0;font-size:16px;font-weight:900;color:#fff5e4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dg-row-text small{font-size:11px;color:#bfb0cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dg-row-go{min-width:72px;padding:0 14px;font-size:14px}
+.dg-links{display:flex;justify-content:center;gap:18px}
+.dg-links button{background:none!important;border:0!important;box-shadow:none!important;min-height:28px!important;padding:0!important;font-size:12.5px!important;color:#cdbbd6!important;text-decoration:underline;text-underline-offset:3px}
+.dg-entry-popup .dg-go{width:100%;min-height:46px;font-size:16px}
+/* Right column: 입장 alone, or 입장 over 주간 순위 (오늘의 탑) — the same width, the row keeps its height. */
+.dg-row-actions{display:grid;gap:5px;width:76px}
+.dg-row-actions>button{width:100%;min-width:0!important;padding:0 6px!important}
+.dg-row-actions>button:only-child{min-height:40px}
+.dg-row-actions>button:not(:only-child){min-height:33px!important;height:33px;font-size:13px!important}
+.dg-row-actions>.trial-rank-link{border-radius:9px;font-weight:800}
+/* Entry window: the star mine page layout, used for every dungeon and challenge. */
+.dg-entry-popup{margin:0}
+.dg-scene{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:#120d18 var(--realm-preview) center/cover no-repeat}
+.dg-scene .dg-subject{left:50%;right:auto;translate:-50% 0;width:76%;height:96%;bottom:-2px}
+.dg-mine-scene{background:#19151c url('./assets/star-mine/vein.webp') 46% 50%/cover no-repeat}
+.dg-mine-scene .dg-miner{position:absolute;left:30%;bottom:9%;width:34%;aspect-ratio:1;background:url('./assets/star-mine/miner-swing.webp?v=two-hand-grip') 100% 0/400% 300% no-repeat;filter:drop-shadow(0 6px 6px #0008)}
+.dg-mine-scene .dg-ore{position:absolute;left:58%;bottom:10%;width:20%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 10px #b98bff88)}
+.dg-entry-popup .summary-strip{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0}
+.dg-entry-popup .summary-strip>.art,.dg-entry-popup .summary-strip>img{width:26px;height:26px}
+.dg-entry-popup .dg-power.power-ready b{color:#9fe8a8}.dg-entry-popup .dg-power.power-low b{color:#ff9a8a}
+.dg-entry-popup .dg-level button{width:30px;height:30px;min-height:0;padding:0;border-radius:8px;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff22;color:#e9c37b}
+.dg-entry-popup .dg-level button:disabled{opacity:.35}
+.dg-entry-popup .dg-go{width:100%;min-height:46px;margin-top:4px}
+.dg-entry-popup .dg-links{flex-wrap:wrap;align-items:center;margin-top:8px}
+.dg-entry-popup .dg-reward-notice{margin-top:10px;padding:9px 10px;border-radius:12px;background:linear-gradient(180deg,#2e2338f2,#1d1626f2);box-shadow:inset 0 0 0 1px #e9c37b55;text-align:left}
+.dg-entry-popup .dg-reward-notice strong{font-size:12px;color:#f3e6ce}
+.dg-entry-popup .dg-reward-notice .notice-items{justify-content:center}
+.dg-entry-popup .dg-reward-notice .notice-items>span{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;background:#ffffff0d;font-size:12px}
+.dg-entry-popup .dg-reward-notice .notice-items .art,.dg-entry-popup .dg-reward-notice .notice-items img{width:20px;height:20px}
+.dg-entry-popup .dg-reward-notice b{color:#ffe08a}
+.dg-entry-popup .dg-reward-notice small{color:#d8cce4}
 
 /* page */
 /* Common mobile surfaces. Portraits, meters and illustrated frames keep their own geometry. */

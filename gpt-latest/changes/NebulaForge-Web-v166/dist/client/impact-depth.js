@@ -66,7 +66,8 @@ const impactDepth=(()=>{
   paint();ctx.globalAlpha=second;paint();
   if(third){ctx.globalAlpha=third;paint()}
   sheet.dataset.source=im.currentSrc||im.src;
-  if(displays.size>=10)displays.delete(displays.keys().next().value);
+  if(displays.size>=12)displays.delete(displays.keys().next().value);
+  // as many as combatEffects keeps films, so a party raid's dozen skills do not rebuild sheets every cast
   displays.set(im,sheet);return sheet;
  }
  const masks=new WeakMap();

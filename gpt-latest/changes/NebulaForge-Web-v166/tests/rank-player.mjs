@@ -29,7 +29,9 @@ assert.ok(b.stats.hp>0&&b.stats.attack>0&&b.stats.defense>0&&b.stats.speed>=1,'a
 assert.ok(b.stats.crit>0&&b.stats.crit<1&&b.stats.mitigation>0&&b.stats.mitigation<=.4);
 assert.equal('skills' in b||'pet' in b||typeof b.weapon==='object'&&b.weapon!==null,false,'the card shows abilities only');
 assert.equal(b.name,'Moon Ra');assert.equal(b.mine,true);assert.deepEqual(b.ranks,{power:2,stage:2});assert.equal(b.level,null);
+sql.prepare('INSERT INTO player_saves(owner,revision,data,updated_at) VALUES(?,?,?,?)').run('c',3,JSON.stringify(fixture),0);
 const c=(await api('a','rankings/player?name='+encodeURIComponent('구름'))).player;
+assert.equal(c.stats.attack,9672,'abilities come from the stored adventure save');assert.equal(c.stats.hp,79826);
 assert.deepEqual(c.ranks,{power:null,stage:null});assert.equal(c.power,0);
 await api('a','rankings/player?name='+encodeURIComponent('없는기사'),404);
 await api('a','rankings/player?name='+encodeURIComponent('<script>'),400);
