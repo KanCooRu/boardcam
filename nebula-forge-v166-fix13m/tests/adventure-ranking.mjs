@@ -33,7 +33,7 @@ let started=performance.now();
 const first=await adoptAdventureRecord(db,'honest',JSON.stringify(honest),now);
 const cost=performance.now()-started;
 assert.deepEqual({stage:first.stage},{stage:3});
-assert.equal(row('honest').stage,3,'the ranking takes the stage the adventure cleared, with no separate proof run');
+assert.equal(row('honest').stage,3,'the ranking takes the stage the adventure cleared');
 assert(row('honest').power>0&&row('honest').current_power===row('honest').power);
 console.log('PASS a stored save registers the player and its cleared stage enters the ranking ('+cost.toFixed(0)+' ms)');
 
@@ -69,7 +69,14 @@ for(let target=1;target<=60;target++){
  if(!fight.won)break;wall=fight.state;reached=target;
 }
 assert(reached>=2&&reached<60,'the starter archer meets a wall before stage 60 (reached '+reached+')');
+// The newest cleared stage counts when the stage below it wins its replay (narrow wins at the top no longer lag the board).
 const claim={...structuredClone(wall),campaignCleared:reached+1,maxStage:reached+2,stage:reached+2};
-assert.equal((await adoptAdventureRecord(db,'wall',JSON.stringify(claim),now)).stage,reached);
-console.log('PASS a lost replay of the top stage falls back to the stage just below it ('+reached+')');
+assert.equal((await adoptAdventureRecord(db,'wall',JSON.stringify(claim),now)).stage,reached+1);
+console.log('PASS the newest cleared stage counts once the stage below it wins its replay ('+(reached+1)+')');
+// A claim two or more stages past the wall gains at most one stage over what the character can win.
+sql.prepare('INSERT INTO nicknames VALUES(?,?,?)').run('wall2','벽앞의기사둘','벽앞의기사둘');
+const far={...structuredClone(wall),campaignCleared:reached+5,maxStage:reached+6,stage:reached+6};
+const farResult=(await adoptAdventureRecord(db,'wall2',JSON.stringify(far),now)).stage;
+assert(farResult<=reached+1,'an inflated claim stays within one stage of the real wall ('+farResult+')');
+console.log('PASS an inflated claim gains at most one stage over the real wall ('+farResult+')');
 

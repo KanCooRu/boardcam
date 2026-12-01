@@ -69,12 +69,15 @@ export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
  const failed=failedProof.get(owner),attempt={claimed,at:now};
  if(claimed>row.stage&&!(failed&&failed.claimed===claimed&&now-failed.at<RETRY_PROOF_MS)){
   const fresh=()=>rankedAction({state:save},{action:'economyMigrate'},now);
-  // The claimed stage first; a top stage cleared on a lucky run may lose its replay, so the next ones below still count.
-  // The claimed stage, then the one below it (a top stage cleared on a lucky run may lose its replay).
-  const targets=[claimed,claimed-1].filter((t,i,a)=>t>row.stage&&a.indexOf(t)===i);
-  for(const target of targets){
-   const fight=rankedAction({state:fresh()},{action:'fight',mode:'stage',target},now);
-   if(fight.won){stage=target;break}
+  // A cleared stage counts when the saved character wins the stage just below it in a replay.
+  // The newest stage was usually won by a narrow margin, so replaying that stage itself kept the board one stage behind.
+  // A displayed stage S therefore means the character proved S-1: an edited save gains at most one stage over what
+  // its character can really win. At most two replays: below the claim, then one lower.
+  for(const below of [claimed-1,claimed-2]){
+   if(below+1<=row.stage)break;
+   if(below<1){stage=Math.max(stage,below+1);break}
+   const fight=rankedAction({state:fresh()},{action:'fight',mode:'stage',target:below},now);
+   if(fight.won){stage=Math.max(stage,below+1);break}
   }
   if(stage<claimed){failedProof.set(owner,attempt);if(failedProof.size>100000)failedProof.clear()}
   else failedProof.delete(owner);
