@@ -5,6 +5,7 @@ import {playerSaveRoute} from './save-store.js';
 import {trialTodayRoute} from './trial-runs.js';
 import {trialRankingRoute} from './trial-ranking.js';
 import {economyRoute,economyPath} from './economy-actions.js';
+import {guildRoute,joinGuild,createGuild,leaveGuild,guildLevel} from './guild.js';
 function reply(status,data){
  return Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 }
@@ -50,7 +51,7 @@ async function rankPlayer(request,db){
  const name=String(new URL(request.url).searchParams.get('name')||'').normalize('NFKC').trim().replace(/\s+/gu,' ');
  if(!/^[\p{L}\p{N} _-]{1,12}$/u.test(name))return reply(400,{error:'기사 이름을 확인해 주세요.'});
  const row=await db.prepare(`SELECT n.owner AS who,n.name,p.job,p.power,p.current_power,p.stage,p.tower,p.revision,p.sheet,
-   r.level,r.job AS raid_job,r.outfit,r.weapon,r.portrait,g.name AS guild,w.damage AS boss,ps.data AS save,ps.revision AS save_revision
+   r.level,r.job AS raid_job,r.outfit,r.weapon,r.portrait,g.name AS guild,g.xp AS guild_xp,w.damage AS boss,ps.data AS save,ps.revision AS save_revision
    FROM nicknames n LEFT JOIN ranked_progress p ON p.owner=n.owner LEFT JOIN raid_profiles r ON r.owner=n.owner
    LEFT JOIN player_saves ps ON ps.owner=n.owner
    LEFT JOIN chat_members m ON m.owner=n.owner LEFT JOIN chat_guilds g ON g.guild_key=m.guild_key
@@ -61,9 +62,9 @@ async function rankPlayer(request,db){
  // Abilities come from the stored adventure save, the same character the ranked power is measured from.
  // The ranked sheet is the fallback (a row adopted from the adventure keeps its starter sheet).
  let detail=null;
- const source=row.save?{key:row.who+':save:'+row.save_revision,read:()=>{
+ const source=row.save?{key:row.who+':save:'+row.save_revision+':'+(row.guild_xp??''),read:()=>{
    const save=JSON.parse(row.save);if(!save||typeof save!=='object'||save.testOnly)return null;
-   const state=rankedAction({state:save},{action:'economyMigrate'});
+   const state=rankedAction({state:save},{action:'economyMigrate'});state.guildLevel=row.guild?guildLevel(row.guild_xp):0;
    return rankedAction({state},{action:'socialProfile'});
   }}:row.sheet?{key:row.who+':sheet:'+row.revision,read:()=>rankedAction(JSON.parse(row.sheet),{action:'socialProfile'})}:null;
  if(source){
@@ -132,6 +133,10 @@ export default {
    try{return await gameRankings(request,env.DB)}
    catch{return reply(503,{error:'랭킹 서버에 연결할 수 없습니다.'})}
   }
+  if(path==='/api/guild'||path==='/api/guild/list'||path==='/api/guild/me'){
+   try{return await guildRoute(request,env,path)}
+   catch{return reply(503,{error:'길드 서버에 연결할 수 없습니다.'})}
+  }
   if(path==='/api/chat'||path==='/api/chat/guild'){
    try{return await gameChat(request,env,path.endsWith('/guild'))}
    catch{return reply(503,{error:'채팅 서버 연결을 확인해 주세요.'})}
@@ -158,8 +163,8 @@ export default {
 
 const chatChannels=new Set(['world','guild','whisper']);
 const normalizedName=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/gu,' '):'';
-const guildState=(db,owner)=>db.prepare(`SELECT g.name,CASE WHEN g.founder=? THEN 'leader' ELSE 'member' END AS role
- FROM chat_members m LEFT JOIN chat_guilds g ON g.guild_key=m.guild_key WHERE m.owner=?`).bind(owner,owner).first();
+const guildState=(db,owner)=>db.prepare(`SELECT g.name,m.role
+ FROM chat_members m LEFT JOIN chat_guilds g ON g.guild_key=m.guild_key WHERE m.owner=? AND m.guild_key IS NOT NULL`).bind(owner).first();
 
 async function chatGuild(db,owner,data){
  const state=await guildState(db,owner);
@@ -167,34 +172,15 @@ async function chatGuild(db,owner,data){
  if(!['resume','join','create','leave'].includes(action))return reply(400,{error:'길드 동작을 확인해 주세요.'});
  const name=normalizedName(data.name),key=name.toLowerCase();
  if(action==='resume')return reply(200,{guild:state||{name:null}});
- if(action==='leave'){
-  await db.batch([
-   db.prepare(`INSERT OR REPLACE INTO guild_power_order(guild_key)
-    SELECT guild_key FROM chat_members WHERE owner=? AND guild_key=?`).bind(owner,key),
-   db.prepare(`INSERT INTO chat_members(owner,guild_key) VALUES(?,NULL) ON CONFLICT(owner)
-    DO UPDATE SET guild_key=NULL WHERE chat_members.guild_key=?`).bind(owner,key)
-  ]);
- }else{
+ const now=Date.now();
+ let out;
+ if(action==='leave')out=await leaveGuild(db,owner,now);
+ else{
   if(!/^[\p{L}\p{N} _-]{1,12}$/u.test(name))return reply(400,{error:'길드 이름을 확인해 주세요.'});
-  if(state?.name&&state.name.toLowerCase()!==key)return reply(409,{error:'현재 길드에서 먼저 탈퇴해 주세요.'});
-  const starter=key==='별빛 기사단';
-  if(action!=='join'||starter){
-   await db.prepare('INSERT INTO chat_guilds(guild_key,name,founder) VALUES(?,?,?) ON CONFLICT DO NOTHING')
-    .bind(key,name,starter?null:owner).run();
-  }
-  const group=await db.prepare('SELECT founder FROM chat_guilds WHERE guild_key=?').bind(key).first();
-  if(!group)return reply(404,{error:'해당 이름의 길드를 찾을 수 없습니다.'});
-  if(action==='create'&&group.founder!==owner)return reply(409,{error:'이미 있는 길드입니다. 가입을 눌러 주세요.'});
-  await db.batch([
-   db.prepare(`INSERT OR REPLACE INTO guild_power_order(guild_key)
-    SELECT ? WHERE NOT EXISTS (SELECT 1 FROM chat_members WHERE owner=? AND guild_key IS NOT NULL)`).bind(key,owner),
-   db.prepare(`INSERT INTO chat_members(owner,guild_key) SELECT ?,? WHERE
-    (SELECT COUNT(*) FROM chat_members WHERE guild_key=?)<30
-    ON CONFLICT(owner) DO UPDATE SET guild_key=excluded.guild_key WHERE chat_members.guild_key IS NULL`).bind(owner,key,key)
-  ]);
+  out=action==='create'?await createGuild(db,owner,name,now):await joinGuild(db,owner,key,now);
  }
+ if(!out.ok)return reply(out.status,{error:out.error});
  const updated=await guildState(db,owner);
- if(action!=='leave'&&!updated?.name)return reply(409,{error:'이 길드의 정원이 가득 찼습니다.'});
  return reply(200,{guild:updated||{name:null}});
 }
 

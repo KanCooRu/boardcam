@@ -193,7 +193,7 @@ function rewardCodePane(){
  return `<form id="rewardCodeForm" onsubmit="event.preventDefault();submitRewardCode(this)">
   <label class="field-label" for="rewardCodeNumber">보상 코드</label>
   <input class="profile-input" id="rewardCodeNumber" name="code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" enterkeyhint="done" maxlength="24" autocomplete="off" placeholder="코드 8자리" aria-describedby="rewardCodeHint rewardCodeStatus">
-  <p class="small" id="rewardCodeHint">코드별로 계정당 1회, 보상은 우편함으로 보내 드립니다.</p>
+  <p class="small" id="rewardCodeHint">보상코드는 계정당 1회 보상 받을 수 있습니다. (중복 사용불가)</p>
   <button class="gold-button profile-wide" type="submit">보상 받기</button>
   <p id="rewardCodeStatus" role="status" aria-live="polite" aria-atomic="true"></p>
  </form>`;
@@ -233,8 +233,14 @@ function showRewardCodeResult(form,input,result){
  status.innerHTML='<strong>우편함으로 보상을 보냈습니다.</strong>'+rewardsHTML(result.rewards)+'<button type="button" class="muted-button profile-wide" onclick="openMenu(\'mail\')">우편함 열기</button>';
  hydrateArt(status);
  paint();
+ if(result.mailed){couponMailedResult=result;openMenu('couponMailed');playSound?.('reward')}
 }
 EXTRA_POPUPS.rewardCode=['보상 코드',rewardCodePane];
+// A small window right after a code is accepted, so the player knows where the gift went.
+let couponMailedResult=null;
+EXTRA_POPUPS.couponMailed=['보상 코드',()=>{const r=couponMailedResult;if(!r)return '<p>우편함을 확인해 주세요.</p>';
+ return '<div class="coupon-mailed"><span class="coupon-mailed-icon">'+art('mail')+'</span><h3>보상을 우편함으로 보냈습니다</h3><p>우편함에서 보상을 받아 주세요.</p>'+rewardsHTML(r.rewards)+
+  '<div class="action-row"><button class="gold-button" onclick="openMenu(\'mail\')">우편함 열기</button><button class="muted-button" onclick="dismissPopup()">확인</button></div></div>'}];
 function hasUnreadNotices(){return GAME_NOTICES.some(n=>!s.readNotices?.includes(n.id))}
 function openGameNotices(){s.readNotices=GAME_NOTICES.map(n=>n.id);save();openMenu('notices')}
 function noticesPopup(){

@@ -396,7 +396,8 @@ const battlePresentation=(()=>{
   document.querySelectorAll('.bp-mine-result').forEach(old=>old.remove());
   const again=typeof entryAvailability==='function'&&entryAvailability('mine').can&&!dungeonRun;
   const pass=typeof entryAvailability==='function'?entryAvailability('mine'):null;
-  const left=(typeof entryStatus==='function'?entryStatus('mine'):'')+(pass&&pass.stock?' · 추가 '+num(pass.stock)+'장':'');
+  // Daily tickets while they last; after that, the extra tickets the next run will use.
+  const left=pass&&pass.free<=0?'추가 입장권 '+num(pass.stock)+'장':typeof entryStatus==='function'?entryStatus('mine'):'';
   card.innerHTML=`<section><h3>채굴 완료</h3><p>${num(gain.hits)}회 타격</p><div class="bp-mine-rewards">${tile('ore','성운석',gain.ore)}${tile('stone','강화석',gain.stones)}${tile('starIron','별철',gain.starIron)}</div>`+
    (again?`<button type="button" class="gold-button bp-mine-again">다시 채굴<small>${left}</small></button><button type="button" class="muted-button bp-mine-close">확인</button>`:`<button type="button" class="gold-button bp-mine-close">확인</button>`)+`</section>`;
   // Taps that were still mining when the card appeared, or right after it closes, must not press anything.
@@ -413,11 +414,21 @@ const battlePresentation=(()=>{
  let fadeFrame=0;
  function shortcutFade(){
   const row=document.getElementById('battleShortcuts');if(!row||fadeFrame)return;
-  if(!row.bpFade){row.bpFade=true;row.addEventListener('scroll',shortcutFade,{passive:true});addEventListener('resize',shortcutFade,{passive:true})}
+  if(!row.bpFade){row.bpFade=true;row.addEventListener('scroll',shortcutFade,{passive:true});addEventListener('resize',shortcutFade,{passive:true});shortcutPointer(row)}
   fadeFrame=requestAnimationFrame(()=>{fadeFrame=0;
    const max=row.scrollWidth-row.clientWidth;
    row.classList.toggle('fade-l',row.scrollLeft>2);row.classList.toggle('fade-r',max-row.scrollLeft>2);
   });
+ }
+
+ /* fix13n: with the bar hidden, a PC wheel scrolls the row sideways and a mouse can drag it; a drag never fires the button under it. */
+ function shortcutPointer(row){
+  row.addEventListener('wheel',e=>{const max=row.scrollWidth-row.clientWidth;if(max<=0||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+   const next=Math.max(0,Math.min(max,row.scrollLeft+e.deltaY));if(next===row.scrollLeft)return;e.preventDefault();row.scrollLeft=next},{passive:false});
+  let drag=null;
+  row.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={x:e.clientX,left:row.scrollLeft,moved:false}});
+  addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>6)drag.moved=true;if(drag.moved)row.scrollLeft=drag.left-dx});
+  addEventListener('pointerup',()=>{if(drag?.moved){const stop=ev=>{ev.stopPropagation();ev.preventDefault()};row.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>row.removeEventListener('click',stop,{capture:true}),0)}drag=null});
  }
 
  /* ---------- Wiring ---------- */

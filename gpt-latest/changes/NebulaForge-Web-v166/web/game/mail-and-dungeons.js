@@ -37,6 +37,8 @@ function dungeonEntryState(key){
  const meta=DUNGEON_BANNERS[key];if(!meta)return null;
  if(key==='trial'){
   const info=trialCalendar(),busy=!!dungeonRun,reward='별철 · 강화석 · 첫 판 다이아';
+  // Before the tower opens there is nothing to wait for: show the stage that opens it, not "확인 중".
+  if(!featureOpen('trial'))return {status:'locked',locked:true,hint:featureLockText('trial'),icon:'tower',reward,label:'입장',disabled:true,fn:'startDailyTrial()'};
   if(!info)return {status:'확인 중',hint:'오늘의 약점 확인 중',icon:'tower',reward,label:'입장',disabled:true,fn:'startDailyTrial()'};
   const runes=currentWeapon()?.runes||{},element=WEAPON_ELEMENTS[info.weakness].name;
   const rank=runes[info.weakness]||0,used=info.used??(s.day===info.dayKey?s.daily.trialRuns||0:0),left=Math.max(0,TRIAL_ENTRY_LIMIT-used);
@@ -112,9 +114,9 @@ function trialEntryGuide(entry){
  trialRankingUI.visit();
  const best=s.trial?.weekKey===entry.weekKey?s.trial.bestScore||0:0;
  return `<div class="trial-guide"><h3>오늘의 탑</h3>
-  ${entry.weakness?`<div class="trial-element">${runeArt(entry.weakness)}<div><small>오늘의 약점</small><strong>${entry.element}</strong></div><b>각인 ${entry.rank}단계 · 피해 +${entry.rank*6}%</b></div>`:trialRankingUI.calendarStatus()}
-  <div class="effect-table"><div><span>오늘 남은 도전</span><b>${entry.weakness?entry.status.replace('남은 도전 ','')+'회':'확인 중'}</b></div>
-   <div><span>이번 주 최고 점수</span><b>${entry.weekKey?num(best)+'점':'확인 중'}</b></div>
+  ${entry.locked?dungeonLockStrip('trial'):entry.weakness?`<div class="trial-element">${runeArt(entry.weakness)}<div><small>오늘의 약점</small><strong>${entry.element}</strong></div><b>각인 ${entry.rank}단계 · 피해 +${entry.rank*6}%</b></div>`:trialRankingUI.calendarStatus()}
+  <div class="effect-table"><div><span>오늘 남은 도전</span><b>${entry.locked?'STAGE '+featureStage('trial')+' 이후':entry.weakness?entry.status.replace('남은 도전 ','')+'회':'확인 중'}</b></div>
+   <div><span>이번 주 최고 점수</span><b>${entry.locked?'—':entry.weekKey?num(best)+'점':'확인 중'}</b></div>
    <div><span>매 판 보상</span><b>별철 ${TRIAL_RUN_REWARD.starIron} · 강화석 ${TRIAL_RUN_REWARD.stones}</b></div>
    <div><span>오늘 첫 판 추가 보상</span><b>다이아 ${TRIAL_FIRST_GEMS}</b></div></div>
   ${trialFloorPrizes()}
@@ -178,6 +180,7 @@ function dungeonEntryRewards(key,m,e){
  const items=Object.entries(loot).map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+'<small>'+(RESOURCE_NAMES[k]||k)+(key==='trial'&&k==='gems'?' · 첫 판':'')+'</small></span>').join('');
  return items?'<div class="dg-reward-notice"><strong>'+(key==='trial'?'매 판 보상':'주요 보상')+'</strong><div class="notice-items">'+items+'</div></div>':'';
 }
+function dungeonLockStrip(key){return `<div class="summary-strip dg-locked"><span class="feature-lock-badge">${lockMark()}STAGE ${featureStage(key)}</span><span>${featureLockText(key)}</span></div>`}
 function dungeonEntryPopup(){
  const key=tab,m=DUNGEON_BANNERS[key],e=dungeonEntryState(key);
  if(!m||!e||dungeonEntryDirect(key))return '<p>입장할 콘텐츠를 선택해 주세요.</p>';
@@ -190,7 +193,7 @@ function dungeonEntryPopup(){
   <button onclick="selectDifficulty(${m.daily},-1);render()" aria-label="이전 난이도" ${e.lv<=1?'disabled':''}><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button>
   <b>${e.lv}단계</b>
   <button onclick="selectDifficulty(${m.daily},1);render()" aria-label="다음 난이도" ${e.lv>=s.dungeonLevel[m.daily]?'disabled':''}><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div>`);
- rows.push(Object.hasOwn(ENTRY_PASSES,key)?entrySummary(key):`<div class="summary-strip">${art(e.icon)}<b>${e.status}</b><span>${e.hint}</span></div>`);
+ rows.push(Object.hasOwn(ENTRY_PASSES,key)?entrySummary(key):e.locked?dungeonLockStrip(key):`<div class="summary-strip">${art(e.icon)}<b>${e.status}</b><span>${e.hint}</span></div>`);
  const label=e.label==='입장'?'도전':e.label;
  return `<section class="mine-room dg-entry-popup tone-${m.tone}">
   <header><div><h2>${m.name}</h2><b>${m.tag}</b></div></header>

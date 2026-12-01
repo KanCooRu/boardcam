@@ -1,4 +1,5 @@
 import {rankedAction} from './rank-simulation.js';
+import {guildLevel} from './guild.js';
 
 const professions = new Set(['warrior','shadow','paladin','mage','archer']);
 const response = (status, body) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -24,9 +25,28 @@ const changed = () => response(409,{error:'다른 기기의 진행을 확인해 
 
 // Rankings follow the adventure itself. After a save is stored, the server replays the highest stage that
 // save claims with the saved character; the stage counts only if that character wins it. Power is the saved
-// character's own combat power. At most one replay a minute per player and server process.
-const ADOPT_EVERY_MS=60000,adoptedAt=new Map();
-const failedProof=new Map(),RETRY_PROOF_MS=600000;
+// character's own combat power. At most one check every 30 minutes per player and server process.
+// Checks never run inside the save request: they wait in one queue and run one at a time in the background,
+// so a busy minute cannot stack replays on top of each other.
+const ADOPT_EVERY_MS=30*60000,adoptedAt=new Map();
+const STAGE_REACH_S=90,BOSS_REACH_S=60;
+const adoptQueue=new Map();let adoptRunning=false;
+export function queueAdventureRecord(db,owner,data,now=Date.now()){
+ if(now-(adoptedAt.get(owner)||0)<ADOPT_EVERY_MS)return false;
+ adoptQueue.delete(owner);adoptQueue.set(owner,{db,data,now});
+ if(adoptQueue.size>20000)adoptQueue.delete(adoptQueue.keys().next().value);
+ if(!adoptRunning){adoptRunning=true;setTimeout(drainAdoptions,0)}
+ return true;
+}
+async function drainAdoptions(){
+ try{
+  while(adoptQueue.size){
+   const [owner,job]=adoptQueue.entries().next().value;adoptQueue.delete(owner);
+   try{await adoptAdventureRecord(job.db,owner,job.data,job.now)}catch(error){console.error('[rankings] adventure record skipped:',error?.message)}
+   await new Promise(resolve=>setTimeout(resolve,25));
+  }
+ }finally{adoptRunning=false}
+}
 export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
  if(now-(adoptedAt.get(owner)||0)<ADOPT_EVERY_MS)return null;
  let save;try{save=JSON.parse(data)}catch{return null}
@@ -43,21 +63,32 @@ export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
   row=await get();if(!row)return null;
  }
  const state=rankedAction({state:save},{action:'economyMigrate'},now);
+ // Guild bonuses count with the guild level the server holds, never the one written in the save.
+ const guild=await db.prepare('SELECT g.xp FROM chat_members m JOIN chat_guilds g ON g.guild_key=m.guild_key WHERE m.owner=?').bind(owner).first();
+ state.guildLevel=guild?guildLevel(guild.xp):0;
  const claimed=Math.min(1200,Math.max(0,Math.floor(Number(state.campaignCleared)||0)));
  let stage=row.stage,power=rankedAction({state},{action:'power'},now).power;
- // A claim whose replay failed is retried at most every ten minutes (power changes often, so it is not part of the key).
- // Each replay costs up to a few hundred milliseconds of server time.
- const failed=failedProof.get(owner),attempt={claimed,at:now};
- if(claimed>row.stage&&!(failed&&failed.claimed===claimed&&now-failed.at<RETRY_PROOF_MS)){
+ // Stage verification, in two layers.
+ // 1. Calculation, no luck and almost no cost: how far the saved character's expected damage per second reaches
+ //    (one enemy within 90 s; a boss within 60 s, twice its 30 s limit). Claims beyond that reach are cut off
+ //    before any fight is spent on them.
+ // 2. One real replay with the game's own combat rules, of the stage just below the claim. The newest stage was
+ //    often a narrow win, so replaying it kept the board one stage behind; the stage below it is one the player has
+ //    already outgrown. A lost replay gets a second run (fights draw fresh random numbers), then the stage below.
+ // The board therefore shows the stage the player cleared, and an edited save gains at most one stage over what its
+ // character can really win.
+ if(claimed>row.stage){
+  const targets=[];for(let n=row.stage+1;n<=claimed;n++)targets.push(n);
+  const need=rankedAction({state},{action:'stageNeed',targets},now).seconds;
+  let reach=row.stage;for(const n of targets){if(need[n]>(n%10===0?BOSS_REACH_S:STAGE_REACH_S))break;reach=n}
+  const candidate=Math.min(claimed,reach+1);
   const fresh=()=>rankedAction({state:save},{action:'economyMigrate'},now);
-  // The claimed stage first; a top stage cleared on a lucky run may lose its replay, so the next ones below still count.
-  const targets=[claimed,claimed-1,claimed-Math.max(2,Math.floor(claimed/10))].filter((t,i,a)=>t>row.stage&&a.indexOf(t)===i);
-  for(const target of targets){
-   const fight=rankedAction({state:fresh()},{action:'fight',mode:'stage',target},now);
-   if(fight.won){stage=target;break}
+  for(const below of [candidate-1,candidate-1,candidate-2]){
+   if(below+1<=Math.max(row.stage,stage))break;
+   if(below<1){stage=Math.max(stage,below+1);break}
+   const fight=rankedAction({state:fresh()},{action:'fight',mode:'stage',target:below},now);
+   if(fight.won){stage=Math.max(stage,below+1);break}
   }
-  if(stage<claimed){failedProof.set(owner,attempt);if(failedProof.size>100000)failedProof.clear()}
-  else failedProof.delete(owner);
  }
  power=Math.max(1,Math.round(Number(power)||0));
  if(stage===row.stage&&power===row.current_power&&power<=row.power)return {stage,power};

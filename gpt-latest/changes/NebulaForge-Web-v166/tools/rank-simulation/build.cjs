@@ -16,7 +16,7 @@ const presentation=new Set(['secondary-art','hair-volume','secondary-motion','tw
  'paladin-motion','skin-motion','skill-films','skill-impacts','impact-depth','combat-effects','combat-motion','spell-flight','companion-cels',
  'companion-motion','ranged-combat','skin-rigs','season-rigs','boss-techniques','adventure-fx','registration',
  'enemy-unity','unity-heroes','enemy-motion','actor-motion','geometry','views','weapon-depth','weapon-appearance',
- 'hatch-ritual','summon-ritual','costume-ritual','menu-materials','world-boss-motion','chat','enemy-sound','battle-presentation']);
+ 'hatch-ritual','summon-ritual','costume-ritual','menu-materials','world-boss-motion','chat','enemy-sound','battle-presentation','guild-hall']);
 const funcs=new Set(),chunks=[];
 for(const [index,match] of blocks.entries()){
  const src=match[1].match(/src="([^"]+)"/)?.[1].split('?')[0];

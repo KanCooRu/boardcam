@@ -573,3 +573,11 @@ body:is(.low-motion,.power-saving) .board-map.battle :is(.board-flight,.fallen,.
 .dg-entry-popup .dg-reward-notice .notice-items .art,.dg-entry-popup .dg-reward-notice .notice-items img{width:20px;height:20px}
 .dg-entry-popup .dg-reward-notice b{color:#ffe08a}
 .dg-entry-popup .dg-reward-notice small{color:#d8cce4}
+.dg-locked .feature-lock-badge,.trial-guide .dg-locked .feature-lock-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:8px;background:#1c1720;color:#f5dfae;font-weight:900;font-size:14px;box-shadow:inset 0 0 0 1px #ffffff1c}
+.dg-locked .feature-lock-badge :is(img,ui-mark){width:16px;height:16px}
+.dg-locked{flex-wrap:wrap}
+.coupon-mailed{display:grid;justify-items:center;gap:6px;text-align:center;padding:4px 2px}
+.coupon-mailed-icon .art,.coupon-mailed-icon img{width:56px;height:56px}
+.coupon-mailed h3{margin:2px 0 0;font-size:18px;color:#ffe6b0}
+.coupon-mailed p{margin:0;font-size:13px;color:#cdbbd6}
+.coupon-mailed .action-row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}

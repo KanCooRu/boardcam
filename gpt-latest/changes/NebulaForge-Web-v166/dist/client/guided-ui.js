@@ -128,16 +128,9 @@ function paintJourneyPanel(){
 }
 // The same six controls move out of the playfield when vertically stacked icons would cover the fight.
 function placeBattleShortcuts(){
- if(!window.matchMedia)return;
- const compact=window.matchMedia('(max-width:540px)');
+ // fix13n: one layout at every width - the shortcuts sit in a strip above the field, never over the battle.
  const rail=$('battleShortcuts'),home=$('homeScreen'),field=$('battle');
- const place=()=>{
-  if(compact.matches){
-   if(rail.parentElement!==home)home.insertBefore(rail,field);
-  }else if(rail.parentElement===home)field.insertBefore(rail,field.querySelector('.enemy-status'));
- };
- place();
- compact.addEventListener('change',place);
+ if(rail&&home?.insertBefore&&field&&rail.parentElement!==home)home.insertBefore(rail,field);
 }
 placeBattleShortcuts();
 playerJourneyPopup=function(){const g=guidance();return `<section class="simple-guide"><h3>첫 모험 안내</h3><p>장비 제작부터 재료 던전까지 일곱 단계를 따라가세요. 첫 완료 보상은 다이아 150개입니다.</p><button class="gold-button" onclick="startPlayerJourney()">${g.status==='done'?'처음부터 다시 보기':g.status==='paused'?'이어하기':'안내 시작'}</button></section>`};

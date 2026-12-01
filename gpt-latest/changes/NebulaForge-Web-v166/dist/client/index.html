@@ -410,6 +410,12 @@ function creditEconomyLevels(state){
  if(!Number.isInteger(level)||level>9999||level<=ledger.level)return 0;
  const gems=(level-ledger.level)*5;ledger.level=level;delete state.pendingLevelReward;creditEconomyGems(state,gems);return gems;
 }
+// Guild: donation, levels (total guild experience to reach each level), capacity and level bonuses.
+const GUILD_DONATION={gold:500,coins:5,contribution:10,xp:10,daily:3,rewards:{stones:30,ore:20}};
+const GUILD_LEVEL_XP=[0,3000,8000,20000,35000,60000];
+const GUILD_PERKS=[{},{gold:.03},{gold:.03,attack:.02},{gold:.06,attack:.02,hp:.03},{gold:.06,attack:.04,hp:.03},{gold:.10,attack:.06,hp:.05}];
+function guildLevelOf(xp){let level=1;for(let i=1;i<GUILD_LEVEL_XP.length;i++)if((Number(xp)||0)>=GUILD_LEVEL_XP[i])level=i+1;return level}
+function guildCapacity(level){return level>=6?50:level>=3?40:30}
 function economyPeriod(ledger,kind,period){
  if(ledger[kind]?.period!==period)ledger[kind]={period,claims:{}};
  return ledger[kind].claims;
@@ -551,6 +557,15 @@ function economyClaimRule(state,input,random,now){
   case 'coupon':{
    const coupon=requireRow([...REWARD_CODES.values()].find(c=>c.id===id));state.redeemedRewardCodes||=[];
    once(state.redeemedRewardCodes.includes(id));state.redeemedRewardCodes.push(id);add(coupon.rewards);break;
+  }
+  case 'guildDonate':{
+   // Three donations a day (ids 1..3 in order). The server checks guild membership before this rule runs.
+   requireRow(/^[123]$/.test(String(id)));const n=Number(id),book=economyPeriod(ledger,'guildDonate',day);
+   if(n!==Object.keys(book).length+1)rejectEconomyClaim();
+   if((state.gold||0)<GUILD_DONATION.gold)throw Error('골드가 부족합니다.');
+   take(book,'guildDonate/'+n);state.gold-=GUILD_DONATION.gold;
+   const o=onlineState();o.guildCoins+=GUILD_DONATION.coins;o.contribution+=GUILD_DONATION.contribution;
+   add(GUILD_DONATION.rewards);extra={guildCoins:GUILD_DONATION.coins,contribution:GUILD_DONATION.contribution,donation:n};break;
   }
   case 'shopDaily':case 'shopAd':{
    const book=economyPeriod(ledger,'daily',day);
@@ -2250,7 +2265,7 @@ function rewardCodePane(){
  return `<form id="rewardCodeForm" onsubmit="event.preventDefault();submitRewardCode(this)">
   <label class="field-label" for="rewardCodeNumber">보상 코드</label>
   <input class="profile-input" id="rewardCodeNumber" name="code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" enterkeyhint="done" maxlength="24" autocomplete="off" placeholder="코드 8자리" aria-describedby="rewardCodeHint rewardCodeStatus">
-  <p class="small" id="rewardCodeHint">코드별로 계정당 1회, 보상은 우편함으로 보내 드립니다.</p>
+  <p class="small" id="rewardCodeHint">보상코드는 계정당 1회 보상 받을 수 있습니다. (중복 사용불가)</p>
   <button class="gold-button profile-wide" type="submit">보상 받기</button>
   <p id="rewardCodeStatus" role="status" aria-live="polite" aria-atomic="true"></p>
  </form>`;
@@ -2290,8 +2305,14 @@ function showRewardCodeResult(form,input,result){
  status.innerHTML='<strong>우편함으로 보상을 보냈습니다.</strong>'+rewardsHTML(result.rewards)+'<button type="button" class="muted-button profile-wide" onclick="openMenu(\'mail\')">우편함 열기</button>';
  hydrateArt(status);
  paint();
+ if(result.mailed){couponMailedResult=result;openMenu('couponMailed');playSound?.('reward')}
 }
 EXTRA_POPUPS.rewardCode=['보상 코드',rewardCodePane];
+// A small window right after a code is accepted, so the player knows where the gift went.
+let couponMailedResult=null;
+EXTRA_POPUPS.couponMailed=['보상 코드',()=>{const r=couponMailedResult;if(!r)return '<p>우편함을 확인해 주세요.</p>';
+ return '<div class="coupon-mailed"><span class="coupon-mailed-icon">'+art('mail')+'</span><h3>보상을 우편함으로 보냈습니다</h3><p>우편함에서 보상을 받아 주세요.</p>'+rewardsHTML(r.rewards)+
+  '<div class="action-row"><button class="gold-button" onclick="openMenu(\'mail\')">우편함 열기</button><button class="muted-button" onclick="dismissPopup()">확인</button></div></div>'}];
 function hasUnreadNotices(){return GAME_NOTICES.some(n=>!s.readNotices?.includes(n.id))}
 function openGameNotices(){s.readNotices=GAME_NOTICES.map(n=>n.id);save();openMenu('notices')}
 function noticesPopup(){
@@ -2408,6 +2429,8 @@ function dungeonEntryState(key){
  const meta=DUNGEON_BANNERS[key];if(!meta)return null;
  if(key==='trial'){
   const info=trialCalendar(),busy=!!dungeonRun,reward='별철 · 강화석 · 첫 판 다이아';
+  // Before the tower opens there is nothing to wait for: show the stage that opens it, not "확인 중".
+  if(!featureOpen('trial'))return {status:'locked',locked:true,hint:featureLockText('trial'),icon:'tower',reward,label:'입장',disabled:true,fn:'startDailyTrial()'};
   if(!info)return {status:'확인 중',hint:'오늘의 약점 확인 중',icon:'tower',reward,label:'입장',disabled:true,fn:'startDailyTrial()'};
   const runes=currentWeapon()?.runes||{},element=WEAPON_ELEMENTS[info.weakness].name;
   const rank=runes[info.weakness]||0,used=info.used??(s.day===info.dayKey?s.daily.trialRuns||0:0),left=Math.max(0,TRIAL_ENTRY_LIMIT-used);
@@ -2483,9 +2506,9 @@ function trialEntryGuide(entry){
  trialRankingUI.visit();
  const best=s.trial?.weekKey===entry.weekKey?s.trial.bestScore||0:0;
  return `<div class="trial-guide"><h3>오늘의 탑</h3>
-  ${entry.weakness?`<div class="trial-element">${runeArt(entry.weakness)}<div><small>오늘의 약점</small><strong>${entry.element}</strong></div><b>각인 ${entry.rank}단계 · 피해 +${entry.rank*6}%</b></div>`:trialRankingUI.calendarStatus()}
-  <div class="effect-table"><div><span>오늘 남은 도전</span><b>${entry.weakness?entry.status.replace('남은 도전 ','')+'회':'확인 중'}</b></div>
-   <div><span>이번 주 최고 점수</span><b>${entry.weekKey?num(best)+'점':'확인 중'}</b></div>
+  ${entry.locked?dungeonLockStrip('trial'):entry.weakness?`<div class="trial-element">${runeArt(entry.weakness)}<div><small>오늘의 약점</small><strong>${entry.element}</strong></div><b>각인 ${entry.rank}단계 · 피해 +${entry.rank*6}%</b></div>`:trialRankingUI.calendarStatus()}
+  <div class="effect-table"><div><span>오늘 남은 도전</span><b>${entry.locked?'STAGE '+featureStage('trial')+' 이후':entry.weakness?entry.status.replace('남은 도전 ','')+'회':'확인 중'}</b></div>
+   <div><span>이번 주 최고 점수</span><b>${entry.locked?'—':entry.weekKey?num(best)+'점':'확인 중'}</b></div>
    <div><span>매 판 보상</span><b>별철 ${TRIAL_RUN_REWARD.starIron} · 강화석 ${TRIAL_RUN_REWARD.stones}</b></div>
    <div><span>오늘 첫 판 추가 보상</span><b>다이아 ${TRIAL_FIRST_GEMS}</b></div></div>
   ${trialFloorPrizes()}
@@ -2549,6 +2572,7 @@ function dungeonEntryRewards(key,m,e){
  const items=Object.entries(loot).map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+'<small>'+(RESOURCE_NAMES[k]||k)+(key==='trial'&&k==='gems'?' · 첫 판':'')+'</small></span>').join('');
  return items?'<div class="dg-reward-notice"><strong>'+(key==='trial'?'매 판 보상':'주요 보상')+'</strong><div class="notice-items">'+items+'</div></div>':'';
 }
+function dungeonLockStrip(key){return `<div class="summary-strip dg-locked"><span class="feature-lock-badge">${lockMark()}STAGE ${featureStage(key)}</span><span>${featureLockText(key)}</span></div>`}
 function dungeonEntryPopup(){
  const key=tab,m=DUNGEON_BANNERS[key],e=dungeonEntryState(key);
  if(!m||!e||dungeonEntryDirect(key))return '<p>입장할 콘텐츠를 선택해 주세요.</p>';
@@ -2561,7 +2585,7 @@ function dungeonEntryPopup(){
   <button onclick="selectDifficulty(${m.daily},-1);render()" aria-label="이전 난이도" ${e.lv<=1?'disabled':''}><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button>
   <b>${e.lv}단계</b>
   <button onclick="selectDifficulty(${m.daily},1);render()" aria-label="다음 난이도" ${e.lv>=s.dungeonLevel[m.daily]?'disabled':''}><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div>`);
- rows.push(Object.hasOwn(ENTRY_PASSES,key)?entrySummary(key):`<div class="summary-strip">${art(e.icon)}<b>${e.status}</b><span>${e.hint}</span></div>`);
+ rows.push(Object.hasOwn(ENTRY_PASSES,key)?entrySummary(key):e.locked?dungeonLockStrip(key):`<div class="summary-strip">${art(e.icon)}<b>${e.status}</b><span>${e.hint}</span></div>`);
  const label=e.label==='입장'?'도전':e.label;
  return `<section class="mine-room dg-entry-popup tone-${m.tone}">
   <header><div><h2>${m.name}</h2><b>${m.tag}</b></div></header>
@@ -4478,6 +4502,16 @@ function leaveCurrentGuild(){if(!testSession&&typeof fetch==='function')return c
 EXTRA_POPUPS.guildMember=['길드원 정보',guildMemberPopup];
 EXTRA_POPUPS.guildNotice=['길드 공지',guildNoticePopup];
 EXTRA_POPUPS.guildLeave=['길드 탈퇴',guildLeavePopup];
+
+// fix13n: guild level bonuses (GUILD_PERKS). s.guildLevel comes from the guild server; the ranking server sets it
+// from its own records before measuring power, so an edited level never reaches the boards.
+function guildPerk(){const lv=Math.floor(Number(s?.guildLevel)||0);return lv>=1&&lv<=GUILD_PERKS.length?GUILD_PERKS[lv-1]:{}}
+{
+ const basePower=power,baseHealth=health,baseGold=goldGain,keep=(value,result)=>Number.isInteger(value)?Math.round(result):result;
+ power=function(...args){const v=basePower.apply(this,args);return keep(v,v*(1+(guildPerk().attack||0)))};
+ health=function(...args){const v=baseHealth.apply(this,args);return keep(v,v*(1+(guildPerk().hp||0)))};
+ goldGain=function(...args){const v=baseGold.apply(this,args);return v*(1+(guildPerk().gold||0))};
+}
 </script><script>/* Licensed soundtrack transport. Shared AudioContext with SFX, independent music bus. */
 'use strict';
 const BGM_TRACKS={"starlit-path":{"title":"어둠숲의 여정","scene":"스테이지 · 스테이지 보스","src":"./assets/9331195598f14cc5d0cc.mp3","duration":91.561875},"moonlit-forge":{"title":"별빛 마을","scene":"성운의 거점 · 거점 시설 전용","src":"./assets/ccf14e009d00642b53e9.mp3","duration":95.85171875},"astral-trial":{"title":"시련의 서막","scene":"보스 러시 · 던전","src":"./assets/c9e784074a503e8300ba.mp3","duration":94.227}};
@@ -4815,7 +4849,7 @@ function exchangeHavenItem(id){return onlineAct('townExchange',{id})}
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-2ae187026018e943.css"><script src="./game-bundle-b0cfd4381fc0fecb.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-50afc0e3857c5ff9.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-80e8302ba179e67a.css"><script src="./game-bundle-ef3c27cd1ad194d9.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-456702606fafea90.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',

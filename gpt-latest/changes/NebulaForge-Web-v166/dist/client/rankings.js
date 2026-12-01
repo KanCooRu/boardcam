@@ -140,7 +140,7 @@ const rankBoard=(()=>{
   const key=selected();
   const tabs='<nav class="rank-tabs" aria-label="랭킹 종류">'+Object.entries(boards).map(([id,[label]])=>
    '<button type="button" onclick="rankBoard.choose(\''+id+'\')" aria-pressed="'+(id===key)+'">'+label+'</button>').join('')+'</nav>';
-  return onlineGallery(key,boards[key][1],key==='guild'?'길드원의 현재 전투력 합계':key==='stage'?'모험에서 클리어한 단계 · 1분마다 갱신':'모험 기록 기준 최고 전투력 · 1분마다 갱신',tabs);
+  return onlineGallery(key,boards[key][1],key==='guild'?'길드원의 현재 전투력 합계':key==='stage'?'모험에서 클리어한 단계':'모험 기록 기준 최고 전투력',tabs);
  }
  function onlineGallery(key,title,subtitle,controls){
   ensurePlayer();
