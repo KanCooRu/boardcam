@@ -63,13 +63,13 @@ console.log('PASS the leader hands over on leaving, the 24-hour wait blocks join
 
 // Capacity grows with the guild level.
 assert.deepEqual([1,2,3,4,5,6].map(guildCapacity),[30,30,40,40,40,50]);
-assert.deepEqual(GUILD_LEVEL_XP,[0,1500,5000,15000,30000,50000]);
-assert.deepEqual([0,1499,1500,4999,5000,14999,15000,30000,50000].map(guildLevel),[1,1,2,2,3,3,4,5,6]);
+assert.deepEqual(GUILD_LEVEL_XP,[0,3000,8000,20000,35000,60000]);
+assert.deepEqual([0,2999,3000,7999,8000,19999,20000,35000,60000].map(guildLevel),[1,1,2,2,3,3,4,5,6]);
 const key=galaxy.key;
 for(let i=0;i<27;i++){const u='fill'+i;await api(u,'nickname',{action:'claim',name:'채움'+i});await act(u,{action:'join',key})}
 await api('late','nickname',{action:'claim',name:names.late}).catch(()=>{});
 assert.match((await act('late',{action:'join',key},409)).error,/정원/);
-sql.prepare('UPDATE chat_guilds SET xp=? WHERE guild_key=?').run(5000,key);
+sql.prepare('UPDATE chat_guilds SET xp=? WHERE guild_key=?').run(8000,key);
 assert.equal((await api('lead','guild/me')).guild.capacity,40);
 await act('late',{action:'join',key});
 console.log('PASS 30 members at Lv.1-2, room for 40 from Lv.3');
@@ -89,7 +89,7 @@ assert.equal(state.gold,500);assert.equal(coins(),15);
 await assert.rejects(resolveGuildDonate(env.DB,'mate',state,{id:'4'},now,{}));
 await assert.rejects(resolveGuildDonate(env.DB,'mate',state,{id:'3'},now,{}));
 await assert.rejects(resolveGuildDonate(env.DB,'outsider',state,{id:'1'},now,{}),/길드/);
-const g=sql.prepare('SELECT xp FROM chat_guilds WHERE guild_key=?').get(key);assert.equal(g.xp,5030);
+const g=sql.prepare('SELECT xp FROM chat_guilds WHERE guild_key=?').get(key);assert.equal(g.xp,8030);
 assert.equal(sql.prepare("SELECT contribution FROM chat_members WHERE owner='mate'").get().contribution,30);
 // A write whose receipt never landed adds nothing.
 const ghost=await resolveGuildDonate(env.DB,'lead',rankedAction(null,{action:'economyStarter',job:'mage'},now),{id:'1'},now,{}).catch(e=>e);

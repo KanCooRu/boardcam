@@ -4,7 +4,7 @@
 import {rankedAction} from './rank-simulation.js';
 import {prohibitedChat} from './community.js';
 
-export const GUILD_LEVEL_XP=[0,1500,5000,15000,30000,50000];
+export const GUILD_LEVEL_XP=[0,3000,8000,20000,35000,60000];
 export const guildLevel=xp=>{let level=1;for(let i=1;i<GUILD_LEVEL_XP.length;i++)if((Number(xp)||0)>=GUILD_LEVEL_XP[i])level=i+1;return level};
 export const guildCapacity=level=>level>=6?50:level>=3?40:30;
 const DONATION={xp:10,contribution:10};
