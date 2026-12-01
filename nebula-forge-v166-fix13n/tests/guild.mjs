@@ -63,8 +63,8 @@ console.log('PASS the leader hands over on leaving, the 24-hour wait blocks join
 
 // Capacity grows with the guild level.
 assert.deepEqual([1,2,3,4,5,6].map(guildCapacity),[30,30,40,40,40,50]);
-assert.deepEqual(GUILD_LEVEL_XP,[0,1500,5000,120000,200000,300000]);
-assert.deepEqual([0,1499,1500,4999,5000,119999,120000,200000,300000].map(guildLevel),[1,1,2,2,3,3,4,5,6]);
+assert.deepEqual(GUILD_LEVEL_XP,[0,1500,5000,15000,30000,50000]);
+assert.deepEqual([0,1499,1500,4999,5000,14999,15000,30000,50000].map(guildLevel),[1,1,2,2,3,3,4,5,6]);
 const key=galaxy.key;
 for(let i=0;i<27;i++){const u='fill'+i;await api(u,'nickname',{action:'claim',name:'채움'+i});await act(u,{action:'join',key})}
 await api('late','nickname',{action:'claim',name:names.late}).catch(()=>{});

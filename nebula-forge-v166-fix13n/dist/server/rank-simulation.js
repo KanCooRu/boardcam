@@ -612,7 +612,7 @@ const FAST_BATTLE_OFFER={cost:30,seconds:1800,limit:5};
 
 // Guild: donation, levels (total guild experience to reach each level), capacity and level bonuses.
 const GUILD_DONATION={gold:500,coins:5,contribution:10,xp:10,daily:3,rewards:{stones:30,ore:20}};
-const GUILD_LEVEL_XP=[0,1500,5000,120000,200000,300000];
+const GUILD_LEVEL_XP=[0,1500,5000,15000,30000,50000];
 const GUILD_PERKS=[{},{gold:.03},{gold:.03,attack:.02},{gold:.06,attack:.02,hp:.03},{gold:.06,attack:.04,hp:.03},{gold:.10,attack:.06,hp:.05}];
 
 
