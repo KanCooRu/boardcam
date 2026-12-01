@@ -547,5 +547,9 @@ body:is(.low-motion,.power-saving) .board-map.battle :is(.board-flight,.fallen,.
 .dg-links{display:flex;justify-content:center;gap:18px}
 .dg-links button{background:none!important;border:0!important;box-shadow:none!important;min-height:28px!important;padding:0!important;font-size:12.5px!important;color:#cdbbd6!important;text-decoration:underline;text-underline-offset:3px}
 .dg-entry-popup .dg-go{width:100%;min-height:46px;font-size:16px}
-.dg-row-extra{grid-column:2/-1;display:flex;justify-content:flex-end;margin-top:-4px}
-.dg-row-extra .trial-rank-link{background:none!important;border:0!important;box-shadow:none!important;min-height:24px!important;padding:0 2px!important;font-size:12px!important;color:#cdbbd6!important;text-decoration:underline;text-underline-offset:3px}
+/* Right column: 입장 alone, or 입장 over 주간 순위 (오늘의 탑) — the same width, the row keeps its height. */
+.dg-row-actions{display:grid;gap:5px;width:76px}
+.dg-row-actions>button{width:100%;min-width:0!important;padding:0 6px!important}
+.dg-row-actions>button:only-child{min-height:40px}
+.dg-row-actions>button:not(:only-child){min-height:33px!important;height:33px;font-size:13px!important}
+.dg-row-actions>.trial-rank-link{border-radius:9px;font-weight:800}

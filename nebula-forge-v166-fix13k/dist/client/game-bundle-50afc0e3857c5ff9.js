@@ -3610,7 +3610,7 @@ const mineScene=(()=>{
   return (active?'':backContent())+'<section id="mineView" class="mine-room '+(active?'mining':'')+'"><header><div><h2>별의 광산</h2><b id="mineClock">'+(r?'':'60초 채굴')+'</b></div>'+heading+'</header>'+
    '<button id="mineField" class="mine-field" aria-label="별빛 광맥 채굴" onclick="mineHit()" '+(!active||done?'disabled':'')+'><canvas aria-hidden="true"></canvas><img class="mine-pick" src="./assets/star-mine/pick.webp" alt="" draggable="false"></button>'+
    '<div class="mine-foot"><p id="mineScore">'+(active?'':'광맥을 누르면 채굴량이 늘어납니다.')+'</p>'+
-   (active?'<button id="mineClaim" class="gold-button" onclick="claimMine()" '+(done?'':'hidden disabled')+'>채굴 보상 받기</button>':entrySummary('mine')+button(entryButton('mine','채굴 시작'),'startMine()',!!dungeonRun||!entryAvailability('mine').can))+'</div></section>';
+   (active?'<button id="mineClaim" class="gold-button" onclick="claimMine()" '+(done?'':'hidden disabled')+'>채굴 보상 받기</button>':entrySummary('mine')+button('입장',"openMenu('dungeonEntry','mine')",!!dungeonRun))+'</div></section>';
  }
  function prepare(){
   const node=$('mineField');if(!node||!node.isConnected)return false;

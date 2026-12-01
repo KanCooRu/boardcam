@@ -74,8 +74,10 @@ function dungeonBanner(key,featured=false){
  return `<article class="dg-row ${featured?'dg-featured':''} tone-${m.tone} ${direct&&e.disabled?'entry-unavailable':''}" data-dungeon="${key}">
   <div class="dg-thumb" style="--realm-preview:url('./assets/region-hd/preview-${m.region}.webp')" aria-hidden="true"><div class="dg-subject">${dungeonSubject(m.subject)}</div></div>
   <div class="dg-row-text"><span>${m.tag}</span><h3>${m.name}</h3><small>${e.reward}</small></div>
+  <div class="dg-row-actions">
   <button class="realm-enter dg-row-go" data-feature="${featureForDungeon(key)}"${Number.isInteger(m.daily)?' data-guide="dungeon"':''} onclick="${direct?e.fn:`openMenu('dungeonEntry','${key}')`}" ${direct&&e.disabled||e.label==='전투 중'?'disabled':''}>${label}${['mine','explore'].includes(key)?rewardDot(key):''}</button>
-  ${key==='trial'?`<div class="dg-row-extra">${trialRankButton()}</div>`:''}
+  ${key==='trial'?trialRankButton():''}
+  </div>
  </article>`;
 }
 function resetCountdown(kind='daily',now=Date.now()){const next=nextGameReset(kind,now),total=Math.max(0,Math.ceil((next-now)/1000)),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60),sec=total%60;return (days?days+'일 ':'')+[hours,mins,sec].map(v=>String(v).padStart(2,'0')).join(':')}

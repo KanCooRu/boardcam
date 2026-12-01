@@ -2434,8 +2434,10 @@ function dungeonBanner(key,featured=false){
  return `<article class="dg-row ${featured?'dg-featured':''} tone-${m.tone} ${direct&&e.disabled?'entry-unavailable':''}" data-dungeon="${key}">
   <div class="dg-thumb" style="--realm-preview:url('./assets/region-hd/preview-${m.region}.webp')" aria-hidden="true"><div class="dg-subject">${dungeonSubject(m.subject)}</div></div>
   <div class="dg-row-text"><span>${m.tag}</span><h3>${m.name}</h3><small>${e.reward}</small></div>
+  <div class="dg-row-actions">
   <button class="realm-enter dg-row-go" data-feature="${featureForDungeon(key)}"${Number.isInteger(m.daily)?' data-guide="dungeon"':''} onclick="${direct?e.fn:`openMenu('dungeonEntry','${key}')`}" ${direct&&e.disabled||e.label==='전투 중'?'disabled':''}>${label}${['mine','explore'].includes(key)?rewardDot(key):''}</button>
-  ${key==='trial'?`<div class="dg-row-extra">${trialRankButton()}</div>`:''}
+  ${key==='trial'?trialRankButton():''}
+  </div>
  </article>`;
 }
 function resetCountdown(kind='daily',now=Date.now()){const next=nextGameReset(kind,now),total=Math.max(0,Math.ceil((next-now)/1000)),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60),sec=total%60;return (days?days+'일 ':'')+[hours,mins,sec].map(v=>String(v).padStart(2,'0')).join(':')}
@@ -4762,7 +4764,7 @@ function exchangeHavenItem(id){return onlineAct('townExchange',{id})}
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-bc633dc50bd1ce35.css"><script src="./game-bundle-1a5cae9b37b03861.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-1027dc0037951903.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-3f0ffcbcacaf695d.css"><script src="./game-bundle-b0cfd4381fc0fecb.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-50afc0e3857c5ff9.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
