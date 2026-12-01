@@ -12917,6 +12917,12 @@ navigate=function(...args){if(miniStageOpen()){stopBoardBattle();miniView='hub';
  if(command.action==='socialFighter'){
   return {fighter:onlineFighter(),world:worldBoss.captureForTrial(command.skills||[])};
  }
+ if(command.action==='stageNeed'){
+  // Seconds the saved character needs, at its expected damage per second, to defeat one enemy of each stage.
+  const dps=Math.max(1,combatPower()),before=s.stage,out={};
+  for(const n of command.targets||[]){s.stage=Math.max(1,Math.min(CAMPAIGN_LIMIT,Math.floor(n)));out[n]=maxHp()/dps}
+  s.stage=before;return {power:dps,seconds:out};
+ }
  if(command.action==='socialProfile'){
   // The public knight card reads the verified sheet with the same formulas as the player's own stats screen.
   const v=detailedStats();

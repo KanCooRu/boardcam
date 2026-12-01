@@ -45,12 +45,12 @@ assert.equal((await adoptAdventureRecord(db,'honest',JSON.stringify(later),now+3
 assert.equal(row('honest').stage,5);
 console.log('PASS one replay a minute per player; the next save after that moves the ranking on');
 
-// An edited save claiming a far stage with a starter character is replayed and refused.
+// An edited save claiming a far stage with a starter character is held to what its power can reach.
 const forged=played('mage',1);forged.campaignCleared=900;forged.maxStage=901;forged.stage=901;
 const refused=await adoptAdventureRecord(db,'forger',JSON.stringify(forged),now);
-assert.equal(refused.stage,0);
-assert.equal(row('forger').stage,0,'a stage the saved character cannot win stays out of the ranking');
-console.log('PASS a save claiming a stage its character cannot clear is kept off the stage board');
+assert(refused.stage<30,'a starter character cannot reach far stages ('+refused.stage+')');
+assert.equal(row('forger').stage,refused.stage);
+console.log('PASS a save claiming a stage its character cannot reach is held to its power ('+refused.stage+')');
 
 // Lower progress never lowers the board; test saves and players without a name are ignored.
 const back=played('warrior',2);
@@ -69,14 +69,21 @@ for(let target=1;target<=60;target++){
  if(!fight.won)break;wall=fight.state;reached=target;
 }
 assert(reached>=2&&reached<60,'the starter archer meets a wall before stage 60 (reached '+reached+')');
-// The newest cleared stage counts when the stage below it wins its replay (narrow wins at the top no longer lag the board).
-const claim={...structuredClone(wall),campaignCleared:reached+1,maxStage:reached+2,stage:reached+2};
-assert.equal((await adoptAdventureRecord(db,'wall',JSON.stringify(claim),now)).stage,reached+1);
-console.log('PASS the newest cleared stage counts once the stage below it wins its replay ('+(reached+1)+')');
-// A claim two or more stages past the wall gains at most one stage over what the character can win.
-sql.prepare('INSERT INTO nicknames VALUES(?,?,?)').run('wall2','벽앞의기사둘','벽앞의기사둘');
-const far={...structuredClone(wall),campaignCleared:reached+5,maxStage:reached+6,stage:reached+6};
-const farResult=(await adoptAdventureRecord(db,'wall2',JSON.stringify(far),now)).stage;
-assert(farResult<=reached+1,'an inflated claim stays within one stage of the real wall ('+farResult+')');
-console.log('PASS an inflated claim gains at most one stage over the real wall ('+farResult+')');
+// The stage the adventure cleared counts at once: the replay is of the stage below it, which the player has outgrown.
+const claim={...structuredClone(wall),campaignCleared:reached,maxStage:reached+1,stage:reached+1};
+assert.equal((await adoptAdventureRecord(db,'wall',JSON.stringify(claim),now)).stage,reached);
+console.log('PASS the cleared stage counts at once ('+reached+')');
+// A claim past the wall gains at most one stage over what the character can win.
+sql.prepare('INSERT INTO nicknames VALUES(?,?,?)').run('wall3','벽너머기사','벽너머기사');
+const past=(await adoptAdventureRecord(db,'wall3',JSON.stringify({...structuredClone(wall),campaignCleared:reached+6,maxStage:reached+7,stage:reached+7}),now)).stage;
+assert(past<=reached+1,'a claim six stages past the wall gains at most one ('+past+')');
+console.log('PASS a claim past the wall gains at most one stage ('+past+' for a wall at '+reached+')');
+// A realistic player: the stage it cleared counts; a claim far beyond its power stops where its damage runs out.
+sql.prepare('INSERT INTO nicknames VALUES(?,?,?)').run('real','실전기사','실전기사');
+const real=JSON.parse(readFileSync(new URL('./evidence/player-stage53.json',import.meta.url),'utf8'));
+assert.equal((await adoptAdventureRecord(db,'real',JSON.stringify(real),now)).stage,real.campaignCleared);
+sql.prepare('INSERT INTO nicknames VALUES(?,?,?)').run('real2','부풀린기사','부풀린기사');
+const inflated=(await adoptAdventureRecord(db,'real2',JSON.stringify({...real,campaignCleared:120,maxStage:121,stage:121}),now)).stage;
+assert(inflated<=real.campaignCleared+1,'an inflated claim never ranks above the real reach ('+inflated+')');
+console.log('PASS the evidence player ranks its cleared stage '+real.campaignCleared+'; an inflated claim of 120 gets '+inflated);
 
