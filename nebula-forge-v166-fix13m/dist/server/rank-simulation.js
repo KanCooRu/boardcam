@@ -2556,7 +2556,7 @@ rewardCodePane = function rewardCodePane(){
  return `<form id="rewardCodeForm" onsubmit="event.preventDefault();submitRewardCode(this)">
   <label class="field-label" for="rewardCodeNumber">보상 코드</label>
   <input class="profile-input" id="rewardCodeNumber" name="code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" enterkeyhint="done" maxlength="24" autocomplete="off" placeholder="코드 8자리" aria-describedby="rewardCodeHint rewardCodeStatus">
-  <p class="small" id="rewardCodeHint">같은 코드를 모든 플레이어가 각자 한 번씩 받을 수 있습니다. 보상은 우편함으로 보내 드립니다.</p>
+  <p class="small" id="rewardCodeHint">보상코드는 계정당 1회 보상 받을 수 있습니다. (중복 사용불가)</p>
   <button class="gold-button profile-wide" type="submit">보상 받기</button>
   <p id="rewardCodeStatus" role="status" aria-live="polite" aria-atomic="true"></p>
  </form>`;
