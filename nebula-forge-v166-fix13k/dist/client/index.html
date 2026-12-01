@@ -2530,12 +2530,12 @@ function dungeonEntryScene(key,m){
  if(key==='mine')return `<div class="dg-scene dg-mine-scene" aria-hidden="true"><i class="dg-miner"></i><img class="dg-ore" src="./assets/star-mine/ore-node-0.webp" alt=""></div>`;
  return `<div class="dg-scene" style="--realm-preview:url('./assets/region-hd/preview-${m.region}.webp')" aria-hidden="true"><div class="dg-subject">${dungeonSubject(m.subject)}</div></div>`;
 }
-// Rewards look like the reward-claim notice: icon, amount, name. Amounts are shown where they are fixed.
+// Rewards look like the reward-claim notice: icon and name.
 function dungeonEntryRewards(key,m,e){
  const loot=Number.isInteger(m.daily)?materialDungeonLoot(m.daily,e.lv):
   key==='trial'?{starIron:TRIAL_RUN_REWARD.starIron,stones:TRIAL_RUN_REWARD.stones,gems:TRIAL_FIRST_GEMS}:
   key==='rush'?{gems:0,summonTickets:0}:key==='mine'?{ore:0,stones:0,starIron:0}:{};
- const items=Object.entries(loot).map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+(n?'<b>+'+compact(n)+'</b>':'')+'<small>'+(RESOURCE_NAMES[k]||k)+(key==='trial'&&k==='gems'?' · 첫 판':'')+'</small></span>').join('');
+ const items=Object.entries(loot).map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+'<small>'+(RESOURCE_NAMES[k]||k)+(key==='trial'&&k==='gems'?' · 첫 판':'')+'</small></span>').join('');
  return items?'<div class="dg-reward-notice"><strong>'+(key==='trial'?'매 판 보상':'주요 보상')+'</strong><div class="notice-items">'+items+'</div></div>':'';
 }
 function dungeonEntryPopup(){

@@ -2910,7 +2910,7 @@ dungeonEntryRewards = function dungeonEntryRewards(key,m,e){
  const loot=Number.isInteger(m.daily)?materialDungeonLoot(m.daily,e.lv):
   key==='trial'?{starIron:TRIAL_RUN_REWARD.starIron,stones:TRIAL_RUN_REWARD.stones,gems:TRIAL_FIRST_GEMS}:
   key==='rush'?{gems:0,summonTickets:0}:key==='mine'?{ore:0,stones:0,starIron:0}:{};
- const items=Object.entries(loot).map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+(n?'<b>+'+compact(n)+'</b>':'')+'<small>'+(RESOURCE_NAMES[k]||k)+(key==='trial'&&k==='gems'?' · 첫 판':'')+'</small></span>').join('');
+ const items=Object.entries(loot).map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+'<small>'+(RESOURCE_NAMES[k]||k)+(key==='trial'&&k==='gems'?' · 첫 판':'')+'</small></span>').join('');
  return items?'<div class="dg-reward-notice"><strong>'+(key==='trial'?'매 판 보상':'주요 보상')+'</strong><div class="notice-items">'+items+'</div></div>':'';
 };
 dungeonEntryPopup = function dungeonEntryPopup(){
@@ -3013,7 +3013,7 @@ const DUNGEON_ENTRY_NOTES={
 };
 // The window looks like the star mine page: name, scene, one line of help, the facts, one wide button.
 
-// Rewards look like the reward-claim notice: icon, amount, name. Amounts are shown where they are fixed.
+// Rewards look like the reward-claim notice: icon and name.
 
 
 EXTRA_POPUPS.dungeonEntry=['입장',dungeonEntryPopup];
