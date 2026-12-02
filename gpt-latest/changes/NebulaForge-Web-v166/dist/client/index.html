@@ -4872,7 +4872,7 @@ function exchangeHavenItem(id){return onlineAct('townExchange',{id})}
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-81c5184cc628f0f4.css"><script src="./game-bundle-30eeff1e3f814f0b.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-270a5e485ec3f50a.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-81c5184cc628f0f4.css"><script src="./game-bundle-30eeff1e3f814f0b.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-2e37f58867a470ff.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
@@ -5657,7 +5657,7 @@ const trialRankingUI=(()=>{
    '<button type="button" aria-pressed="'+(key===(i?previousWeek(week):week))+'" onclick="trialRankingUI.select(\''+id+'\')">'+(i?'지난주':'이번 주')+'</button>').join('')+'</nav>';
   const error=item?.failed?'<p class="trial-rank-status" role="status">순위를 갱신하지 못했습니다. <button class="muted-button" onclick="trialRankingUI.retry()">다시 확인</button></p>':'';
   if(!data)return tabs+(error||'<p role="status">주간 순위를 불러오는 중입니다.</p>');
-  return tabs+error+rankBoard.trialGallery(data,key+' 시작 · 참가 '+num(data.participantCount)+'명',previousButton());
+  return tabs+error+rankBoard.trialGallery(data,key+' 시작',previousButton());
  }
  function reward(){
   if(!live())return '<p>테스트 플레이에서는 주간 순위 보상을 받을 수 없습니다.</p>';

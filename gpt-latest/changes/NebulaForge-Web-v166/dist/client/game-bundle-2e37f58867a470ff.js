@@ -4849,7 +4849,7 @@ const rankBoard=(()=>{
   return gallery(key,title,subtitle,rows,status?'<p class="rank-message" role="status">'+status+'</p>':'',controls);
  }
  function trialGallery(data,subtitle,controls=''){
-  const convert=row=>({place:row.rank,name:row.name,score:row.score,mine:row.isMe});
+  const convert=row=>({place:row.rank,name:row.name,score:row.score,mine:row.isMe,job:row.job,outfit:row.outfit,portrait:row.portrait});
   const rows=data.top.slice(0,50).map(convert);
   const status=rows.length?'':'<p class="rank-status">이 기간에 등록된 기록이 없습니다.</p>';
   return gallery('trial','오늘의 탑',subtitle,rows,status,controls,data.me?convert(data.me):null);
