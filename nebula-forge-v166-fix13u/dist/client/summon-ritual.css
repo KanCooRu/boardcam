@@ -1,0 +1,93 @@
+/* Each banner establishes the setting for its summon sequence. */
+.skill-observatory,.companion-sanctuary,.summon-cinema{position:relative;isolation:isolate;overflow:hidden;border:1px solid #9a815b;border-radius:14px}
+:is(.skill-observatory,.companion-sanctuary){min-height:clamp(174px,52cqw,234px);display:flex;align-items:flex-end;padding:clamp(16px,5cqw,26px);
+ background:#172e36 url('./assets/summon-ritual/sanctuary.webp') 62% center/cover no-repeat;color:#fff1d7;margin-bottom:13px}
+:is(.skill-observatory,.companion-sanctuary):before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0919229c,transparent 70%),linear-gradient(0deg,#0b17249a,transparent 40%)}
+:is(.skill-observatory,.companion-sanctuary) h2{color:#fff2d6;font-size:clamp(22px,6cqw,30px);letter-spacing:-.055em;line-height:1.22;margin:0 0 5px;text-shadow:0 2px 5px #0b1526}
+:is(.skill-observatory,.companion-sanctuary) span{font-variant-numeric:tabular-nums;color:#d9e9df;font-size:15px;font-weight:650}
+.skill-observatory{background:#12262c url('./assets/summon-ritual/observatory-dormant.webp') 50% 45%/cover no-repeat}
+.skill-observatory:before{background:linear-gradient(0deg,#0a1629cb,transparent 52%),linear-gradient(90deg,#06142670,transparent 66%)}
+.summon-odds-panel{margin:12px 0;color:var(--sheet-ink)}
+.summon-odds-panel header{display:flex;align-items:center;gap:3px;margin-bottom:3px}
+.summon-odds-panel h3{margin:0;font-size:14px;color:var(--sheet-ink)}
+.summon-odds-panel .odds-info{display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;background:transparent;color:var(--sheet-muted)}
+.summon-odds-panel .odds-info span{width:20px;height:20px;line-height:18px;border:1px solid currentColor;border-radius:50%;font-size:13px;font-weight:700}
+.summon-odds-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 6px}
+.summon-odds-grid:has(>span:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.summon-odds-grid>span{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--sheet-ink);line-height:1.4}
+.summon-odds-grid>span>span{word-break:keep-all;overflow-wrap:anywhere}
+.summon-odds-grid i,.summon-rate-group h3 i{width:7px;height:7px;flex:none;background:var(--rarity);border-radius:50%;box-shadow:0 0 0 1px #362d4055}
+.summon-odds-grid b,.summon-rate-group b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.summon-rate-group{margin-top:12px;border:1px solid var(--sheet-edge);border-radius:9px;overflow:hidden;background:var(--sheet-row);color:var(--sheet-ink)}
+.summon-rate-group h3,.summon-rate-group>div{display:flex;align-items:center;gap:8px;margin:0;padding:8px 10px;font-size:14px}
+.summon-rate-group h3{background:var(--sheet-panel)}
+.summon-rate-group b{margin-left:auto}
+.summon-rate-group>div+div{border-top:1px solid var(--sheet-edge)}
+.summon-rate-group :is(.skill-sigil,.art,.pet-image){height:30px;width:30px;flex:none}
+.summon-cinema{--aura:#e0b5ff;background:#191527;color:#fff0d3;margin-bottom:13px}
+.ritual-tableau{position:relative;isolation:isolate;width:100%;height:clamp(182px,52cqw,255px);overflow:hidden}
+.invocation{background:#201823}
+.invocation .ritual-tableau{height:auto;aspect-ratio:3/2;background:#18131e}
+.grimoire-plate,.grimoire-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background-size:cover;background-position:center}
+.ritual-drop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);height:36%;aspect-ratio:1;display:grid;place-items:center;pointer-events:none}
+.ritual-drop>.skill-sigil,.ritual-drop>.pet-image{display:block;width:100%!important;height:100%!important;max-width:none;max-height:none;margin:0;object-fit:contain}
+.invocation .ritual-drop{left:53.5%;top:31.6%;height:26%}
+.invocation .ritual-drop>.skill-sigil{border:1px solid color-mix(in srgb,var(--aura) 58%,#c4a578);border-radius:16%;box-shadow:0 4px 12px #07060dcc,0 0 16px color-mix(in srgb,var(--aura) 25%,transparent)}
+.invocation .ritual-drop{--draw-entrance:.8s}
+.invocation.moving.arrived .ritual-drop{animation:skill-emerge var(--draw-entrance) cubic-bezier(.20,.67,.28,1) both}
+@keyframes skill-emerge{0%{opacity:0;transform:translate(-50%,-38%) scale(.39);filter:brightness(1.48)}32%{opacity:.9}74%{transform:translate(-50%,-52%) scale(1.015)}100%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:brightness(1)}}
+.arrival-label{position:relative;display:grid;justify-items:center;gap:4px;padding:4px 10px 14px}.arrival-label span{color:var(--aura);font-size:14px;font-weight:650}.arrival-label strong{font-size:22px;line-height:1.2;color:#fff1da}
+.ritual-controls{display:flex;justify-content:center}.ritual-controls button{min-height:44px}
+.result-settled .summon-cinema *,.low-motion .summon-cinema *,.power-saving .summon-cinema *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.summon-cinema *{animation:none!important}}
+
+.summon-detail-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;color:var(--sheet-ink)}
+.summon-detail-line>b{font-size:15px}.summon-detail-line>button{min-height:40px;padding-inline:16px}
+.ui-renewal .pet-results .pet-result-card{background:var(--sheet-row);color:var(--sheet-ink);border:1px solid var(--pet-tier)}
+.ui-renewal .pet-results .pet-result-card :is(b,small){color:var(--sheet-ink)}
+
+.draw-change,.draw-original,.draw-fragment{position:absolute;inset:0;display:grid;place-items:center}
+.draw-change{--draw-delay:calc(2s + var(--draw-entrance,0s))}
+.draw-original{opacity:0}
+.draw-original>.skill-sigil,.draw-original>.pet-image{width:100%!important;height:100%!important;max-width:none;max-height:none;margin:0;object-fit:contain}
+.draw-fragment{background:radial-gradient(ellipse,color-mix(in srgb,var(--rim,var(--aura,#9acbb5)) 23%,#251e30),#191421 78%);border-radius:inherit}
+.draw-fragment>.art{width:75%!important;height:75%!important;max-width:none;max-height:none;margin:0;object-fit:contain}
+.ritual-drop>.draw-change{border-radius:12%;overflow:hidden}
+.draw-change>.draw-quantity{z-index:1;color:#fff0cc;text-align:left;line-height:1.1}
+.draw-detail{display:block;margin:8px auto}
+.draw-new{font-size:11px;padding:1px 4px}
+@media(prefers-reduced-motion:no-preference){
+ .result-surface:not(.result-settled) .transforming>.draw-original{animation:draw-to-fragment .32s ease-in var(--draw-delay) both}
+ .result-surface:not(.result-settled) .transforming>:is(.draw-fragment,.draw-quantity){animation:draw-fragment-in .4s ease-out calc(var(--draw-delay) + .18s) both}
+}
+@keyframes draw-to-fragment{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.82);filter:brightness(1.6)}}
+@keyframes draw-fragment-in{from{opacity:0;transform:scale(.87)}to{opacity:1;transform:scale(1)}}
+
+.batch-strike{border:1px solid var(--sheet-edge);border-radius:12px;margin-bottom:12px}
+.forge-camera .batch-ingot{position:absolute;left:39%;bottom:35%;width:23%;height:20%;object-fit:contain;filter:drop-shadow(0 3px 2px #21140f)}
+.forge-highlight{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:14px;
+ min-height:84px;margin:0 0 10px;padding:7px 14px;border:1px solid currentColor;border-radius:10px;
+ background:linear-gradient(93deg,#211810bf,#181321e8),url('./assets/weapon-forge/anvil-closeup.webp') center 62%/cover}
+.forge-highlight .forge-prize{display:grid;width:66px;height:66px;flex:none;place-items:center}
+.forge-highlight .forge-prize>.art{width:100%;height:100%;margin:0}
+.forge-highlight b,.forge-highlight small{display:block}
+.forge-highlight b{font-size:17px;line-height:1.4;color:#fff1d5}.forge-highlight small{font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.low-motion,.power-saving) .result-surface:not(.result-settled) .forge-highlight .forge-prize{animation:prize-rise .52s cubic-bezier(.16,.68,.27,1) both}
+ .summon-cinema.arrived.moving[data-tier="1"] .arrival-label,.summon-cinema.arrived.moving[data-tier="2"] .arrival-label{animation:prize-rise .56s ease-out both}
+ .summon-cinema.arrived.moving[data-tier]:not([data-tier="0"],[data-tier="1"]) .ritual-tableau::after,
+ body:not(.low-motion,.power-saving) .result-surface:not(.result-settled) .forge-highlight[data-tier]:not([data-tier="0"],[data-tier="1"])::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(111deg,transparent 35%,color-mix(in srgb,var(--aura,currentColor) 33%,transparent) 48%,transparent 60%);
+  animation:prize-glint .87s .16s ease-out both}
+ .summon-cinema.arrived.moving[data-tier]:not([data-tier="0"],[data-tier="1"],[data-tier="2"]) .arrival-label{
+  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--aura) 25%,transparent),transparent 72%);
+  animation:prize-rise .85s cubic-bezier(.19,.78,.17,1) both}
+}
+@keyframes prize-rise{from{opacity:0;transform:translateY(7px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes prize-glint{from{opacity:0;transform:translateX(-73%)}28%{opacity:.92}to{opacity:0;transform:translateX(74%)}}
+/* fix13s: a repeat draw keeps its own picture (which skill or companion it was); the shard pops in as a corner badge. */
+.draw-original{opacity:1}
+.result-surface .transforming>.draw-original{animation:none!important}
+.draw-fragment{inset:auto 3% 3% auto;width:42%;height:42%;border-radius:50%;box-shadow:0 0 0 1.5px var(--rim,#9acbb5),0 2px 6px #000b}
+.draw-fragment>.art{width:82%!important;height:82%!important}
