@@ -31,8 +31,8 @@ services:
         BASE_NAME: NebulaForge-Web-v166
         BASE_URL: https://github.com/KanCooRu/boardcam/releases/download/test1/NebulaForge-Web-v166-fix13-target-only.zip
         BASE_SHA256: d08583043d5e6524f528aa59f5828ebf08d57bb97492ec0faffc02fa5dc60c42
-        OVERLAY: nebula-forge-v166-fix13t
-        DELETE: dist/client/game-bundle-0794a311c13aad39.css dist/client/game-bundle-f6ba25fd6dfd5ff0.js dist/client/game-bundle-8c10c548e4d698e4.js dist/client/game-bundle-411b7fc3d98ad985.css dist/client/game-bundle-b2c03337f3124134.js
+        OVERLAY: nebula-forge-v166-fix13v
+        DELETE: dist/client/game-bundle-0794a311c13aad39.css dist/client/game-bundle-f6ba25fd6dfd5ff0.js dist/client/game-bundle-8c10c548e4d698e4.js dist/client/game-bundle-411b7fc3d98ad985.css dist/client/game-bundle-b2c03337f3124134.js dist/client/game-bundle-69bc856397aae179.css
     image: nebula-api:local
     restart: always
     env_file: .env
