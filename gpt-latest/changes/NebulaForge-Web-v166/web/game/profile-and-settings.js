@@ -186,7 +186,11 @@ if(TEST_TOOLS_ENABLED){
 const REWARD_CODES = new Map([
  ['26111101', {id:'folzun-first-gift', rewards:{gems:100}}],
  // Test code (remove before the public launch): anyone who knows it can use it once per account.
- ['T1E0S2T9', {id:'test-t1e0s2t9', rewards:{gold:1000000,gems:10000}}]
+ ['T1E0S2T9', {id:'test-t1e0s2t9', rewards:{gold:1000000,gems:10000}}],
+ // Test code (remove before the public launch): the T1E0S2T9 gift plus 100,000 of every other resource.
+ ['TEST4567', {id:'test-test4567', rewards:{gold:1000000,gems:10000,ore:100000,stones:100000,starIron:100000,forgeGuards:100000,
+  shards:100000,petShards:100000,relicShards:100000,summonTickets:100000,petTickets:100000,rouletteCoins:100000,eventCoins:100000,
+  passCoins:100000,tickets:100000}}]
 ]);
 
 function rewardCodePane(){

@@ -2789,7 +2789,11 @@ if(TEST_TOOLS_ENABLED){
 const REWARD_CODES = new Map([
  ['26111101', {id:'folzun-first-gift', rewards:{gems:100}}],
  // Test code (remove before the public launch): anyone who knows it can use it once per account.
- ['T1E0S2T9', {id:'test-t1e0s2t9', rewards:{gold:1000000,gems:10000}}]
+ ['T1E0S2T9', {id:'test-t1e0s2t9', rewards:{gold:1000000,gems:10000}}],
+ // Test code (remove before the public launch): the T1E0S2T9 gift plus 100,000 of every other resource.
+ ['TEST4567', {id:'test-test4567', rewards:{gold:1000000,gems:10000,ore:100000,stones:100000,starIron:100000,forgeGuards:100000,
+  shards:100000,petShards:100000,relicShards:100000,summonTickets:100000,petTickets:100000,rouletteCoins:100000,eventCoins:100000,
+  passCoins:100000,tickets:100000}}]
 ]);
 
 
@@ -5245,7 +5249,7 @@ let OnlineService=LocalOnlineService;
 
 onlinePopup=function(){
  const id=['guild','arena','raid'].includes(tab)?tab:'guild',p=TOWN_PLACES.find(x=>x.id===id),o=OnlineService.snapshot(),live=typeof communityRecords!=='undefined'&&communityRecords.available();
- return havenBack()+`<section class="online-play ${id==='guild'?'guild-view':''}"><header class="online-header">${art(p.art)}<div><h3>${p.name}</h3>${live?'':'<span class="online-test-badge">테스트 플레이</span>'}</div></header><p class="online-note">${live?'':'테스트 대전 · '}매일 한국 시간 오전 9시 횟수 초기화</p>${id==='guild'?onlineGuildUI(o):id==='arena'?onlineArenaUI(o):onlineRaidUI(o)}${o.lastResult?'<button class="muted-button profile-wide" onclick="openMenu(\'onlineResult\')">최근 전투 결과</button>':''}</section>`;
+ return havenBack()+`<section class="online-play ${id==='guild'?'guild-view':''}"><header class="online-header">${art(p.art)}<div><h3>${p.name}</h3>${live?'':'<span class="online-test-badge">테스트 플레이</span>'}</div></header>${live?'':'<p class="online-note">테스트 대전 · 매일 한국 시간 오전 9시 횟수 초기화</p>'}${id==='guild'?onlineGuildUI(o):id==='arena'?onlineArenaUI(o):onlineRaidUI(o)}${o.lastResult?'<button class="muted-button profile-wide" onclick="openMenu(\'onlineResult\')">최근 전투 결과</button>':''}</section>`;
 };
 
 
