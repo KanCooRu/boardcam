@@ -38,9 +38,13 @@ const guildHall=(()=>{
  }
  const esc=v=>safeText(String(v??''));
  const jsq=v=>esc(v).replace(/'/g,'&#39;');
- function waitText(until){const left=Math.max(0,until-Date.now()),h=Math.floor(left/3600000),m=Math.ceil(left%3600000/60000);return h?h+'시간 '+m+'분':m+'분'}
+ function waitText(until){const mins=Math.ceil(Math.max(0,until-Date.now())/60000),h=Math.floor(mins/60),m=mins%60;return h?h+'시간 '+(m?m+'분':''):m+'분'}
  function perkText(p){const out=[];if(p.attack)out.push('공격력 +'+Math.round(p.attack*100)+'%');if(p.hp)out.push('체력 +'+Math.round(p.hp*100)+'%');if(p.gold)out.push('골드 +'+Math.round(p.gold*100)+'%');return out.join(' · ')||'혜택 없음'}
  function donatedToday(){const book=s?.economyClaims?.guildDonate;return book&&book.period===today()?Object.keys(book.claims||{}).length:0}
+ // fix13s: what the guild offers right now, for the red dots (menu, 거점, guild tabs).
+ function canDonate(){return !!me?.guild&&donatedToday()<GUILD_DONATION.daily&&(s?.gold||0)>=GUILD_DONATION.gold}
+ function missionReady(){try{const o=OnlineService.snapshot();return !!me?.guild&&!o.daily?.mission&&guildOrdersDone(o)>=3}catch(e){return false}}
+ function ready(){return live()&&(canDonate()||missionReady())}
 
  function findView(){
   const wait=me?.waitUntil>Date.now()?me.waitUntil:0;
@@ -58,7 +62,8 @@ const guildHall=(()=>{
  }
  function tabs(staff){
   const items=[['info','정보'],['members','길드원'],['donate','기부'],['missions','임무']].concat(staff?[['manage','관리']]:[]);
-  return `<nav class="mission-tabs gh-tabs" aria-label="길드 메뉴">${items.map(([id,n])=>`<button aria-pressed="${section===id}" onclick="guildHall.show('${id}')">${n}</button>`).join('')}</nav>`;
+  const dot=id=>(id==='donate'&&canDonate())||(id==='missions'&&missionReady())?'<i class="claim-dot" aria-label="할 수 있는 일 있음"></i>':'';
+  return `<nav class="mission-tabs gh-tabs" aria-label="길드 메뉴">${items.map(([id,n])=>`<button aria-pressed="${section===id}" onclick="guildHall.show('${id}')">${n}${dot(id)}</button>`).join('')}</nav>`;
  }
  function infoView(g,role){
   const next=g.nextXp,span=next?next-g.levelXp:0,gained=next?g.xp-g.levelXp:0;
@@ -74,8 +79,10 @@ const guildHall=(()=>{
  }
  function memberRow(m,staffActions){
   const c=CLASSES.find(x=>x.id===m.job);
-  return `<article class="gh-member ${m.mine?'mine':''}"><span class="gh-avatar">${c?classSprite(m.job,Number(m.outfit)||0,'',false):art('guildHall')}</span>
-   <div class="gh-member-text"><h4>${esc(m.name)}${m.mine?' <em>나</em>':''}</h4><p><span class="gh-role ${m.role}">${ROLE[m.role]}</span>${c?' '+c.name:''}${m.level?' · Lv.'+num(m.level):''}</p></div>
+  const rank=Number(m.outfit),limited=m.outfit==='season2'?SEASON_TWO_ID:m.outfit==='event'?PHOENIX_EVENT.id:null;
+  const look=!c?art('guildHall'):limited&&typeof eventCostumeSprite==='function'?eventCostumeSprite(m.job,'',limited):classSprite(m.job,Number.isInteger(rank)?rank:0,'',false);
+  return `<article class="gh-member ${m.mine?'mine':''}"><span class="gh-avatar">${look}</span>
+   <div class="gh-member-text"><h4>${esc(m.name)}${m.mine?' <em>나</em>':''}</h4><p><span class="gh-role ${m.role}">${ROLE[m.role]}</span>${c?' '+c.name:''}${m.level?' · Lv.'+num(m.level):''}${m.power?' · 전투력 '+ratingText(m.power):''}</p></div>
    <div class="gh-member-side"><small>기여도</small><b>${num(m.contribution)}</b></div>${staffActions||''}</article>`;
  }
  function membersView(){return `<div class="gh-members">${(me.members||[]).map(m=>memberRow(m)).join('')}</div>`}
@@ -111,7 +118,7 @@ const guildHall=(()=>{
   return tabs(staff)+body;
  }
  return {
-  render:hallMarkup,refresh,live,
+  render:hallMarkup,refresh,live,ready,
   reload(){refresh(true)},
   show(id){section=id;draft=null;redraw();$('content').scrollTop=0},
   draft(v){draft=v},
@@ -129,7 +136,8 @@ const guildHall=(()=>{
    if(busy||donatedToday()>=GUILD_DONATION.daily)return;busy=true;redraw();
    saveGuard.command('guildDonate',{id:String(donatedToday()+1)}).then(result=>{
     busy=false;
-    if(result){rewardNotice(result.rewards||{},'길드 기부 완료 · 길드 코인 +'+(result.guildCoins||GUILD_DONATION.coins));playSound?.('reward');refresh()}
+    // fix13s: a server donation counts for the daily/weekly '길드 기부' missions and the limited-roulette goal, like practice play did.
+    if(result){try{recordWheelGoal('guild');recordPlayerActivity('guild');save()}catch(e){}rewardNotice(result.rewards||{},'길드 기부 완료 · 길드 코인 +'+(result.guildCoins||GUILD_DONATION.coins));playSound?.('reward');refresh()}
     else redraw();
    }).catch(e=>{busy=false;notice(e?.message||'기부하지 못했습니다.');redraw()});
   }
@@ -139,3 +147,6 @@ const guildHall=(()=>{
  const practiceGuildUI=onlineGuildUI;
  onlineGuildUI=function(o){return guildHall.render(()=>practiceGuildUI(o))};
 }
+
+// fix13s: read the guild once after sign-in so its level bonus and dots are right before the guild screen is opened.
+setTimeout(function guildFirstLook(){if(typeof accountName!=='undefined'&&accountName&&guildHall.live())guildHall.refresh();else if(!document.hidden)setTimeout(guildFirstLook,5000)},4000);

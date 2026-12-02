@@ -54,7 +54,7 @@ export async function community(request,env,path) {
   return reply(200,result);
  }
  if(path==='/api/community/arena' && request.method==='GET'){
-  const {results}=await db.prepare(`SELECT n.name,r.current_power AS power,p.job,p.level FROM ranked_progress r JOIN nicknames n ON n.owner=r.owner
+  const {results}=await db.prepare(`SELECT n.name,r.current_power AS power,p.job,p.level,p.outfit,p.portrait FROM ranked_progress r JOIN nicknames n ON n.owner=r.owner
     LEFT JOIN raid_profiles p ON p.owner=r.owner WHERE r.owner<>? AND r.current_power>0
     ORDER BY ABS(r.current_power-COALESCE((SELECT current_power FROM ranked_progress WHERE owner=?),0)),n.name LIMIT 5`).bind(owner,owner).all();
   return reply(200,{rows:results});

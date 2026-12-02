@@ -27,7 +27,7 @@ EXTRA_POPUPS.online=['온라인 콘텐츠',onlinePopup];
 
 const MAIL_DEFINITIONS=[
  {id:'welcome',title:'성운기사에게 보내는 초대장',sender:'천공의 대장간',body:'천공의 대장간에 오신 것을 환영합니다. 기사의 첫 모험을 위한 선물을 받아 주세요.',rewards:{gems:300,ore:30,shards:30}},
- {id:'town-214',title:'별빛 거점과 스킨 목록 오픈',sender:'성운의 모루 운영 소식',date:'2026.11.03',body:'하단 콘텐츠 메뉴에서 길드 회관·아레나·월드 보스를 찾을 수 있습니다. 광산·탐험과 보스 러시는 던전 메뉴에서 이용하세요. 직업별 스킨을 꾸미고 전용 스킬로 모험하세요. 모루는 메인 화면의 10회 제작 옆 모루 그림을 누르면 열립니다. 온라인 서비스는 연결 전입니다.',rewards:{}}
+ {id:'town-214',title:'별빛 거점과 스킨 목록 오픈',sender:'성운의 모루 운영 소식',date:'2026.11.03',body:'하단 거점 메뉴에서 길드·아레나·월드보스·레이드를 찾을 수 있습니다. 광산·탐험과 보스 러시는 던전 메뉴에서 이용하세요. 직업별 스킨을 모아 별을 강화하고 전용 스킬로 모험하세요. 모루는 메인 화면의 10회 제작 옆 모루 그림을 누르면 열립니다.',rewards:{}}
 ];
 let mailboxFilter='all',lastArchivedMailIds=[],pendingMailBatch=null;
 // Reward-code gifts: one mail per code the player entered (s.couponInbox). Claimed = the coupon was paid.

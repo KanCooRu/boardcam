@@ -44,7 +44,7 @@ function buildNavigation(){activeScreen='home';screenTab='equipment';popupStack=
  $('sideNav').innerHTML=shortcuts.map(([key,label,icon])=>{
   const attributes=key==='offline'?' id="offlineRewardButton" class="offline-shortcut"':key==='royalEvent'?' id="royalEventButton" class="event-wheel-shortcut" aria-label="이벤트 룰렛"':'';
   const action=key==='notices'?'openGameNotices()':`openMenu('${key}')`;
-  const indicator=key==='attendance'?'<i class="dot" id="attendanceDot"></i>':key==='offline'?'<time id="offlineRewardTimer">00:00:00</time><i class="dot" id="offlineRewardDot" hidden></i>':'';
+  const indicator=key==='attendance'?'<i class="dot" id="attendanceDot"></i>':key==='offline'?'<time id="offlineRewardTimer">00:00:00</time><i class="dot" id="offlineRewardDot" hidden></i>':key==='notices'||key==='royalEvent'?rewardDot(key):'';
   const face=key==='royalEvent'
    ? `<span class="roulette-medallion" aria-hidden="true"><img class="roulette-face" src="${catalogPath(icon)}" alt=""></span>`
    : art(icon);

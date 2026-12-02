@@ -116,7 +116,7 @@ function combatPower(attack=power(),factors=combatPowerFactors()){
  return Math.round(100*dps*(1+.05*hp/(hp+6*dps)))/100;
 }
 function detailedStats(){
- const sets=setBonuses(),pct=n=>(n*100).toFixed(1)+'%',goldFactor=(1+growthBonus(2))*(1+s.relics[3]*.03)*(1+s.legacyGrowth[1]*.05)*(1+petHoldingBonus())*(1+petSpecial('gold'));
+ const sets=setBonuses(),pct=n=>(n*100).toFixed(1)+'%',goldFactor=(1+growthBonus(2))*(1+s.relics[3]*.03)*(1+s.legacyGrowth[1]*.05)*(1+petHoldingBonus())*(1+petSpecial('gold'))*(1+(typeof guildPerk==='function'?guildPerk().gold||0:0));
  return {attack:power(),hp:health(),defense:armor(),speed:attackSpeed(),crit:criticalChance(),goldFactor,sets,pct};
 }
 function statsPane(){const v=detailedStats(),p=v.pct;
@@ -171,7 +171,7 @@ function settingsPane(){
 function playOptions(){
  const auto=[['auto','자동 전투','equipment'],['autoBoss','보스 자동 도전','dungeon'],['autoSkills','스킬 자동 사용','skills'],['autoForge','자동 제작','forgeIcon'],['autoEquip','좋은 장비 자동 장착','gear2']];
  return '<div class="switch-list">'+auto.map(([key,label,icon])=>settingRow(key,label,'',icon)).join('')+'</div>'+
- `<div class="kv"><span>전투 엔진</span><b>${enemyUnity.engine}</b></div><div class="action-row"><button class="gold-button purple" onclick="toggleBattleSpeed()">전투 속도 ×${s.speedPref||s.speed}</button><button class="gold-button purple" onclick="toggleFullscreen()">전체 화면</button></div><button class="settings-link" onclick="openMenu('saveManager')">저장 · 백업 관리 <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></button><button class="settings-link" onclick="startPlayerJourney()">첫 모험 안내 · ${guidance().status==='paused'?'이어하기':'다시 보기'} <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></button>`;
+ `${testSession?`<div class="kv"><span>전투 엔진</span><b>${enemyUnity.engine}</b></div>`:''}<div class="action-row"><button class="gold-button purple" onclick="toggleBattleSpeed()">전투 속도 ×${s.speedPref||s.speed}</button><button class="gold-button purple" onclick="toggleFullscreen()">전체 화면</button></div><button class="settings-link" onclick="openMenu('saveManager')">저장 · 백업 관리 <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></button><button class="settings-link" onclick="startPlayerJourney()">첫 모험 안내 · ${guidance().status==='paused'?'이어하기':'다시 보기'} <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></button>`;
 }
 settingsUI=function(){return settingsPane()};
 EXTRA_POPUPS.settings=['설정',settingsPane];
@@ -241,10 +241,12 @@ let couponMailedResult=null;
 EXTRA_POPUPS.couponMailed=['보상 코드',()=>{const r=couponMailedResult;if(!r)return '<p>우편함을 확인해 주세요.</p>';
  return '<div class="coupon-mailed"><span class="coupon-mailed-icon">'+art('mail')+'</span><h3>보상을 우편함으로 보냈습니다</h3><p>우편함에서 보상을 받아 주세요.</p>'+rewardsHTML(r.rewards)+
   '<div class="action-row"><button class="gold-button" onclick="openMenu(\'mail\')">우편함 열기</button><button class="muted-button" onclick="dismissPopup()">확인</button></div></div>'}];
+// fix13s: newest notice first, whatever order the files added them in.
+function sortedNotices(){return GAME_NOTICES.map((n,i)=>[n,i]).sort((a,b)=>String(b[0].date).localeCompare(String(a[0].date))||a[1]-b[1]).map(x=>x[0])}
 function hasUnreadNotices(){return GAME_NOTICES.some(n=>!s.readNotices?.includes(n.id))}
 function openGameNotices(){s.readNotices=GAME_NOTICES.map(n=>n.id);save();openMenu('notices')}
 function noticesPopup(){
- return GAME_NOTICES.map((n,i)=>`<details class="news-entry" ${i===0?'open':''}><summary><time>${safeText(n.date)}</time> ${safeText(n.title)}</summary><p>${safeText(n.body)}</p></details>`).join('');
+ return sortedNotices().map((n,i)=>`<details class="news-entry" ${i===0?'open':''}><summary><time>${safeText(n.date)}</time> ${safeText(n.title)}</summary><p>${safeText(n.body)}</p></details>`).join('');
 }
 function serversPopup(){return `<button class="server-card selected" onclick="selectLocalServer()"><span class="server-orb"></span><span><b>계정 모험</b><small>${testSession?'테스트를 종료하고 돌아갑니다':saveGuard.status()}</small></span><strong>${testSession?'돌아가기':'접속 중'}</strong></button><button class="gold-button profile-wide" onclick="openMenu('saveManager')">저장 관리</button>`}
 function selectLocalServer(){if(testSession)leaveTestMode();else notice(saveGuard.status())}

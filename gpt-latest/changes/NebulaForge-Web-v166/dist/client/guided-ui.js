@@ -171,14 +171,14 @@ const SYSTEM_TILES=[
 ];
 function convenientMenu(){
  return '<nav class="system-tiles" aria-label="전체 메뉴">'+SYSTEM_TILES.map(([name,icon,action])=>
-  `<button type="button" onclick="${action}">${art(icon)}<strong>${name}</strong></button>`).join('')+'</nav>';
+  `<button type="button" onclick="${action}">${art(icon)}<strong>${name}</strong>${action==='openGameNotices()'?rewardDot('notices'):''}</button>`).join('')+'</nav>';
 }
 EXTRA_POPUPS.more=['전체 메뉴',convenientMenu];
 const convenientOpen=openMenu;
 openMenu=function(kind,...args){if(kind==='more'){dismissPopup();}return convenientOpen(kind,...args)};
 infoPopup=function(){const text={character:'능력·장비·직업을 탭으로 전환하세요.',skills:'스킬을 눌러 장착·강화하세요. 사냥·보스·생존 구성을 저장할 수 있습니다.',dungeon:'필요한 보상을 고른 뒤 도전하세요.',shop:'재화를 확인하고 교환하세요.',home:'적을 누르면 집중 공격. 광역기는 모든 적을 공격해요.'};return `<div class="simple-guide"><h3>${SCREEN_META[tab]?.[0]||'모험'}</h3><p>${text[tab]||'하단 메뉴에서 이동할 곳을 선택하세요.'}</p></div>`};
 EXTRA_POPUPS.regionDetail=['지역 정보',regionDetailPopup];
-GAME_NOTICES.unshift({id:'tactical-pairs-20261106',date:'2026.11.06',tag:'전투 개편',title:'두 마리 전투와 직업별 8개 스킬',body:'일반 전투가 2마리씩 3웨이브로 바뀌었습니다. 적을 눌러 공격 대상을 선택하고 방어형·회복형·돌격형에 맞춰 공략하세요. 각 직업은 8개 중 4개를 장착하며 사냥·보스·생존 구성을 저장할 수 있습니다. 전체 메뉴에 기능 검색을 추가하고 첫 모험 안내를 4가지 직접 행동으로 줄였습니다.'});
+// fix13s: the 11.06 two-monster / eight-skill notice was replaced the same day (three monsters, twelve skills); it is no longer shown.
 const guidedInit=initClassesCombat;
 initClassesCombat=function(){guidedInit();document.body.classList.add('guided-ui');const header=document.querySelector('button[aria-label="전체 메뉴"]');if(header)header.setAttribute('title','전체 메뉴');paintJourneyPanel();setInterval(()=>{if(s&&guidance().status==='active'&&!document.hidden)paintJourneyPanel()},500)};
 

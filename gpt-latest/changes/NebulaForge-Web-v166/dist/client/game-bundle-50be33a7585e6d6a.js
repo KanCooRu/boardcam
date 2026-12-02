@@ -2790,14 +2790,14 @@ const SYSTEM_TILES=[
 ];
 function convenientMenu(){
  return '<nav class="system-tiles" aria-label="전체 메뉴">'+SYSTEM_TILES.map(([name,icon,action])=>
-  `<button type="button" onclick="${action}">${art(icon)}<strong>${name}</strong></button>`).join('')+'</nav>';
+  `<button type="button" onclick="${action}">${art(icon)}<strong>${name}</strong>${action==='openGameNotices()'?rewardDot('notices'):''}</button>`).join('')+'</nav>';
 }
 EXTRA_POPUPS.more=['전체 메뉴',convenientMenu];
 const convenientOpen=openMenu;
 openMenu=function(kind,...args){if(kind==='more'){dismissPopup();}return convenientOpen(kind,...args)};
 infoPopup=function(){const text={character:'능력·장비·직업을 탭으로 전환하세요.',skills:'스킬을 눌러 장착·강화하세요. 사냥·보스·생존 구성을 저장할 수 있습니다.',dungeon:'필요한 보상을 고른 뒤 도전하세요.',shop:'재화를 확인하고 교환하세요.',home:'적을 누르면 집중 공격. 광역기는 모든 적을 공격해요.'};return `<div class="simple-guide"><h3>${SCREEN_META[tab]?.[0]||'모험'}</h3><p>${text[tab]||'하단 메뉴에서 이동할 곳을 선택하세요.'}</p></div>`};
 EXTRA_POPUPS.regionDetail=['지역 정보',regionDetailPopup];
-GAME_NOTICES.unshift({id:'tactical-pairs-20261106',date:'2026.11.06',tag:'전투 개편',title:'두 마리 전투와 직업별 8개 스킬',body:'일반 전투가 2마리씩 3웨이브로 바뀌었습니다. 적을 눌러 공격 대상을 선택하고 방어형·회복형·돌격형에 맞춰 공략하세요. 각 직업은 8개 중 4개를 장착하며 사냥·보스·생존 구성을 저장할 수 있습니다. 전체 메뉴에 기능 검색을 추가하고 첫 모험 안내를 4가지 직접 행동으로 줄였습니다.'});
+// fix13s: the 11.06 two-monster / eight-skill notice was replaced the same day (three monsters, twelve skills); it is no longer shown.
 const guidedInit=initClassesCombat;
 initClassesCombat=function(){guidedInit();document.body.classList.add('guided-ui');const header=document.querySelector('button[aria-label="전체 메뉴"]');if(header)header.setAttribute('title','전체 메뉴');paintJourneyPanel();setInterval(()=>{if(s&&guidance().status==='active'&&!document.hidden)paintJourneyPanel()},500)};
 
@@ -2875,7 +2875,8 @@ initClassesCombat=function(){initBeforeHitFeedback();playerHitFeedback.init()};
 const gradeColors=['#b7aba4','#69c8de','#b98bf3','#f0bb61'];
 function collectionTile({name,icon,level,grade,color,equipped,action,empty=false,upgrade=false}){
  const status=empty?'빈 슬롯':!level?'미획득':(equipped?'장착 중 · ':'')+'Lv.'+level;
- const mark=empty?'':!level?skillLock():equipped?'<ui-mark data-shape=check aria-hidden=true></ui-mark>':upgrade?'<ui-mark data-shape=chevron-up aria-hidden=true></ui-mark>':'';
+ // fix13s: an equipped skill that can level up shows the up arrow (the gold rim already says it is equipped).
+ const mark=empty?'':!level?skillLock():upgrade?'<ui-mark data-shape=chevron-up aria-hidden=true></ui-mark>':equipped?'<ui-mark data-shape=check aria-hidden=true></ui-mark>':'';
  return '<button type="button" class="collection-tile '+(!level&&!empty?'undiscovered ':'')+(equipped?'worn':'')+'" style="--rim:'+color+'" onclick="'+action+'" aria-label="'+name+(grade?' · '+grade:'')+' · '+status+'"><span class="tile-art">'+icon+(mark?'<i class="tile-mark">'+mark+'</i>':'')+(level?'<b class="tile-level">Lv.'+level+'</b>':'')+'</span><span class="tile-name">'+name+'</span></button>';
 }
 function skillTile(k){
@@ -2885,7 +2886,7 @@ function skillTile(k){
 function slotTile(i,k,choosing){
  const open=slotOpen(i),action=choosing===undefined?k<0?"openMenu('availableSkills',"+i+")":"openMenu('skillDetail',"+k+")":"equipAt("+i+","+choosing+")";
  if(!open)return '<button class="collection-tile slot-off" disabled><span class="tile-art">'+skillLock()+'</span><span class="tile-name">STAGE '+SLOT_GATES[i]+'</span></button>';
- return collectionTile({name:k<0?'슬롯 '+(i+1):SK[k][0],icon:k<0?'<span class="slot-plus"><ui-mark data-shape=plus aria-hidden=true></ui-mark></span>':skillArt(k),level:k<0?0:s.skills[k],grade:k<0?'':SKILL_GRADES[SKILL_RULES[k].tier],color:k<0?'#625769':gradeColors[SKILL_RULES[k].tier],equipped:false,empty:k<0,action});
+ return collectionTile({name:k<0?'슬롯 '+(i+1):SK[k][0],icon:k<0?'<span class="slot-plus"><ui-mark data-shape=plus aria-hidden=true></ui-mark></span>':skillArt(k),level:k<0?0:s.skills[k],grade:k<0?'':SKILL_GRADES[SKILL_RULES[k].tier],color:k<0?'#625769':gradeColors[SKILL_RULES[k].tier],equipped:false,empty:k<0,action,upgrade:k>=0&&s.skills[k]>0&&s.skills[k]<100&&s.shards>=skillCost(k)});
 }
 skillsScreen=function(){
  unlockClassSkills();
@@ -2974,10 +2975,10 @@ function startGiftAd(kind){
 }
 function collectTestAd(){const ad=pendingGiftAd;if(!ad||view!=='rewardAd'||document.hidden||Date.now()<ad.ends)return false;return finishGiftAd(ad)}
 function cancelGiftAd(){if(pendingGiftAd)clearTimeout(pendingGiftAd.timer);pendingGiftAd=null}
-EXTRA_POPUPS.rewardAd=['광고 보상 테스트',()=>{
+EXTRA_POPUPS.rewardAd=['광고 보상',()=>{
  const a=pendingGiftAd;if(!a)return '';
  const done=Date.now()>=a.ends;
- return '<div class="test-ad">'+art(dailyGifts[a.kind].art)+'<h3>'+dailyGifts[a.kind].label+' '+num(a.amount)+'</h3><p>테스트 재생 · 3초</p><i></i></div><div class="action-row">'+button('닫기','closeMenu()',false,true)+button('보상 받기','collectTestAd()',!done||a.settling)+'</div>';
+ return '<div class="test-ad">'+art(dailyGifts[a.kind].art)+'<h3>'+dailyGifts[a.kind].label+' '+num(a.amount)+'</h3><p>'+(testSession?'테스트 재생 · 3초':'광고 시청 중 · 3초')+'</p><i></i></div><div class="action-row">'+button('닫기','closeMenu()',false,true)+button('보상 받기','collectTestAd()',!done||a.settling)+'</div>';
 }];
 const closeBeforeGift=closeMenu,dismissBeforeGift=dismissPopup;
 closeMenu=function(...args){if(view==='rewardAd')cancelGiftAd();return closeBeforeGift(...args)};

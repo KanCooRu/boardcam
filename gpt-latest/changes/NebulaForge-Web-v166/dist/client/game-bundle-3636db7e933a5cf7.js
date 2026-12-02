@@ -913,7 +913,7 @@ achievementsPopup=function(){
  rows.sort((a,b)=>missionPriority(a.value,a.goal,a.done)-missionPriority(b.value,b.goal,b.done));
  const tour=s.nightmareTour,target=nightmareTourTarget();
  const circuit=s.campaignCompleted?objectiveRow({
-  title:'악몽 순례 '+num(tour.rounds+1)+'회차',icon:'worldBossGate',value:tour.step,goal:10,
+  title:'악몽 순례 '+num(tour.rounds+1)+'회차',icon:'worldBossGate',value:tour.step,goal:10,done:nightmareTourPaidToday()&&tour.step===10,
   reward:(target?stageText(target)+' 지역 보스 · ':'')+'다이아 '+NIGHTMARE_TOUR_GEMS+(nightmareTourPaidToday()?' · 오늘 수령 완료':' · 하루 1회'),claim:'claimNightmareTour()',action:'visitNightmareTour()'
  }):'';
  return circuit+rows.map(objectiveRow).join('');
@@ -1050,9 +1050,13 @@ const guildHall=(()=>{
  }
  const esc=v=>safeText(String(v??''));
  const jsq=v=>esc(v).replace(/'/g,'&#39;');
- function waitText(until){const left=Math.max(0,until-Date.now()),h=Math.floor(left/3600000),m=Math.ceil(left%3600000/60000);return h?h+'시간 '+m+'분':m+'분'}
+ function waitText(until){const mins=Math.ceil(Math.max(0,until-Date.now())/60000),h=Math.floor(mins/60),m=mins%60;return h?h+'시간 '+(m?m+'분':''):m+'분'}
  function perkText(p){const out=[];if(p.attack)out.push('공격력 +'+Math.round(p.attack*100)+'%');if(p.hp)out.push('체력 +'+Math.round(p.hp*100)+'%');if(p.gold)out.push('골드 +'+Math.round(p.gold*100)+'%');return out.join(' · ')||'혜택 없음'}
  function donatedToday(){const book=s?.economyClaims?.guildDonate;return book&&book.period===today()?Object.keys(book.claims||{}).length:0}
+ // fix13s: what the guild offers right now, for the red dots (menu, 거점, guild tabs).
+ function canDonate(){return !!me?.guild&&donatedToday()<GUILD_DONATION.daily&&(s?.gold||0)>=GUILD_DONATION.gold}
+ function missionReady(){try{const o=OnlineService.snapshot();return !!me?.guild&&!o.daily?.mission&&guildOrdersDone(o)>=3}catch(e){return false}}
+ function ready(){return live()&&(canDonate()||missionReady())}
 
  function findView(){
   const wait=me?.waitUntil>Date.now()?me.waitUntil:0;
@@ -1070,7 +1074,8 @@ const guildHall=(()=>{
  }
  function tabs(staff){
   const items=[['info','정보'],['members','길드원'],['donate','기부'],['missions','임무']].concat(staff?[['manage','관리']]:[]);
-  return `<nav class="mission-tabs gh-tabs" aria-label="길드 메뉴">${items.map(([id,n])=>`<button aria-pressed="${section===id}" onclick="guildHall.show('${id}')">${n}</button>`).join('')}</nav>`;
+  const dot=id=>(id==='donate'&&canDonate())||(id==='missions'&&missionReady())?'<i class="claim-dot" aria-label="할 수 있는 일 있음"></i>':'';
+  return `<nav class="mission-tabs gh-tabs" aria-label="길드 메뉴">${items.map(([id,n])=>`<button aria-pressed="${section===id}" onclick="guildHall.show('${id}')">${n}${dot(id)}</button>`).join('')}</nav>`;
  }
  function infoView(g,role){
   const next=g.nextXp,span=next?next-g.levelXp:0,gained=next?g.xp-g.levelXp:0;
@@ -1086,8 +1091,10 @@ const guildHall=(()=>{
  }
  function memberRow(m,staffActions){
   const c=CLASSES.find(x=>x.id===m.job);
-  return `<article class="gh-member ${m.mine?'mine':''}"><span class="gh-avatar">${c?classSprite(m.job,Number(m.outfit)||0,'',false):art('guildHall')}</span>
-   <div class="gh-member-text"><h4>${esc(m.name)}${m.mine?' <em>나</em>':''}</h4><p><span class="gh-role ${m.role}">${ROLE[m.role]}</span>${c?' '+c.name:''}${m.level?' · Lv.'+num(m.level):''}</p></div>
+  const rank=Number(m.outfit),limited=m.outfit==='season2'?SEASON_TWO_ID:m.outfit==='event'?PHOENIX_EVENT.id:null;
+  const look=!c?art('guildHall'):limited&&typeof eventCostumeSprite==='function'?eventCostumeSprite(m.job,'',limited):classSprite(m.job,Number.isInteger(rank)?rank:0,'',false);
+  return `<article class="gh-member ${m.mine?'mine':''}"><span class="gh-avatar">${look}</span>
+   <div class="gh-member-text"><h4>${esc(m.name)}${m.mine?' <em>나</em>':''}</h4><p><span class="gh-role ${m.role}">${ROLE[m.role]}</span>${c?' '+c.name:''}${m.level?' · Lv.'+num(m.level):''}${m.power?' · 전투력 '+ratingText(m.power):''}</p></div>
    <div class="gh-member-side"><small>기여도</small><b>${num(m.contribution)}</b></div>${staffActions||''}</article>`;
  }
  function membersView(){return `<div class="gh-members">${(me.members||[]).map(m=>memberRow(m)).join('')}</div>`}
@@ -1123,7 +1130,7 @@ const guildHall=(()=>{
   return tabs(staff)+body;
  }
  return {
-  render:hallMarkup,refresh,live,
+  render:hallMarkup,refresh,live,ready,
   reload(){refresh(true)},
   show(id){section=id;draft=null;redraw();$('content').scrollTop=0},
   draft(v){draft=v},
@@ -1141,7 +1148,8 @@ const guildHall=(()=>{
    if(busy||donatedToday()>=GUILD_DONATION.daily)return;busy=true;redraw();
    saveGuard.command('guildDonate',{id:String(donatedToday()+1)}).then(result=>{
     busy=false;
-    if(result){rewardNotice(result.rewards||{},'길드 기부 완료 · 길드 코인 +'+(result.guildCoins||GUILD_DONATION.coins));playSound?.('reward');refresh()}
+    // fix13s: a server donation counts for the daily/weekly '길드 기부' missions and the limited-roulette goal, like practice play did.
+    if(result){try{recordWheelGoal('guild');recordPlayerActivity('guild');save()}catch(e){}rewardNotice(result.rewards||{},'길드 기부 완료 · 길드 코인 +'+(result.guildCoins||GUILD_DONATION.coins));playSound?.('reward');refresh()}
     else redraw();
    }).catch(e=>{busy=false;notice(e?.message||'기부하지 못했습니다.');redraw()});
   }
@@ -1151,6 +1159,9 @@ const guildHall=(()=>{
  const practiceGuildUI=onlineGuildUI;
  onlineGuildUI=function(o){return guildHall.render(()=>practiceGuildUI(o))};
 }
+
+// fix13s: read the guild once after sign-in so its level bonus and dots are right before the guild screen is opened.
+setTimeout(function guildFirstLook(){if(typeof accountName!=='undefined'&&accountName&&guildHall.live())guildHall.refresh();else if(!document.hidden)setTimeout(guildFirstLook,5000)},4000);
 
 ;
 /* ./gear-selection.js */
@@ -2463,6 +2474,9 @@ function materialRows(cost){
 }
 function weaponSupplies(){
  return '<div class="weapon-supplies">'+[
+ ['고대 무기고','재료 던전 · 매일 별철과 강화석 획득',"navigate('dungeon','challenges')"],
+ ['오늘의 탑','판마다 별철 획득 · 누적 층 보상',"navigate('dungeon','content')"],
+ ['미니게임','용광로 제련·동료 배치전 보상으로 별철 획득',"navigate('dungeon','minigames')"],
  ['장비 분해','미착용 장비 분해 시 강화석·별철 획득',"openMenu('inventory')"],
  ['별의 광산','채굴량에 따라 별철 3~15개·강화석 획득',"navigate('dungeon','mine')"],
  ['일일·주간 미션','장비 제작·몬스터 처치·무기 강화 임무에서 획득',"openMissions('daily')"],
@@ -2677,7 +2691,7 @@ function ritualContent(kind){
    '<p class="weapon-stat">'+weaponBonusLine(w.plus)+'</p>'+
    (w.legacyAttack?'<small class="weapon-hint">이전 강화에서 이월된 공격력 +'+num(w.legacyAttack)+'</small>':'')+
    (max?'':'<p class="weapon-stat">무기 공격력 <b>'+num(Math.round(weaponAttack(w)))+' → '+num(Math.round(weaponAttack(w,w.plus+1)))+'</b></p>'+materialRows(weaponCost(w.plus))+
-   '<details class="balance-help"><summary><ui-mark data-shape=info aria-hidden=true></ui-mark> 강화 안내</summary><p>최대 +25. +14까지는 실패해도 단계가 유지됩니다. +15부터는 실패 시 파괴될 수 있으며, 파괴되면 +0 기본 무기로 돌아갑니다. 파괴 방지권을 사용하면 파괴를 막습니다.</p><p>단계당 +11부터 치명타 피해 +2%p, +21부터 방어 관통력 +1%p.</p><p>다음 단계: '+weaponBonusLine(w.plus+1)+'</p></details>')+
+   '<details class="balance-help"><summary><ui-mark data-shape=info aria-hidden=true></ui-mark> 강화 안내</summary><p>최대 +25. +14까지는 실패해도 단계가 유지됩니다. +15부터는 실패 시 파괴될 수 있으며, 파괴되면 +0 기본 무기로 돌아갑니다. 파괴 방지권을 사용하면 파괴를 막습니다.</p><p>단계당 +11부터 치명타 피해 +2%, +21부터 방어 관통력 +1%p.</p><p>다음 단계: '+weaponBonusLine(w.plus+1)+'</p></details>')+
    (WEAPON_DESTROY_RATES[w.plus]?'<label class="forge-guard-toggle"><input type="checkbox" onchange="setForgeGuard(this.checked)" '+(s.forgeGuards>0?(s.forgeGuardOn?'checked':''):'disabled')+'>'+art(RESOURCE_ART.forgeGuards)+'<span>파괴 방지권 사용</span><small>'+(s.forgeGuards>0?'보유 '+num(s.forgeGuards)+'장':'방지권 없음 · 0장')+'</small></label>':'')+
    forgeDebrisRow(w)+
    (!max&&s.forgeManualTries>=FORGE_AUTO_UNLOCK?'<label class="forge-auto-toggle"><input type="checkbox" onchange="setForgeAuto(this.checked)" '+(s.forgeAuto?'checked':'')+'> 자동 망치질</label>':'')+
@@ -3706,7 +3720,8 @@ function summonMaterialHUD(pet,id){
  const eligible=k=>levels[k]>0&&levels[k]<limit&&stock>=cost(k);
  const count=id==null?(pet?petDisplayOrder():classSkillIds()).filter(eligible).length:0;
  const ready=id==null?count>0:eligible(id);
- const hint=id==null?'강화 가능 '+count+'종':!levels[id]?'미보유':levels[id]>=limit?'최대 강화':'강화에 '+num(cost(id))+'개 필요';
+ // fix13s: the overview names a count only when something can be upgraded (no '강화 가능 0종').
+ const hint=id==null?(count?'강화 가능 '+count+'종':''):!levels[id]?'미보유':levels[id]>=limit?'최대 강화':'강화에 '+num(cost(id))+'개 필요';
  return materialHUD(pet?'petShard':'shard',pet?'동료 조각':'스킬 조각',stock,hint,ready);
 }
 function petMaterialHUD(id){return summonMaterialHUD(true,id)}
@@ -3714,7 +3729,7 @@ function skillMaterialHUD(id){return summonMaterialHUD(false,id)}
 function gearMaterialHUD(part){
  const eligible=i=>{const level=s.gearSlotLevels[i],cost=slotUpgradeCost(level);return level<15&&s.gold>=cost.gold&&s.stones>=cost.stones};
  const count=PARTS.slice(1).filter((_,i)=>eligible(i+1)).length;
- const hint=part==null?'강화 가능 '+count+'부위':s.gearSlotLevels[part]>=15?'최대 강화':eligible(part)?'슬롯 강화 가능':'강화 재료 부족';
+ const hint=part==null?(count?'강화 가능 '+count+'부위':''):s.gearSlotLevels[part]>=15?'최대 강화':eligible(part)?'슬롯 강화 가능':'강화 재료 부족';
  return materialHUD('stone','강화석',s.stones,hint,part==null?count>0:eligible(part));
 }
 const SET_GEAR_STYLES={
@@ -4548,7 +4563,7 @@ function selectChatTab(key,recipient=''){
  $('chatTo').hidden=key!=='whisper';$('chatForm').hidden=!chatWritable();
  $('chatText').value=draft.text||'';$('chatTo').value=recipient||draft.to||'';
  if(!chatWritable()){
-  if(key==='news')log.innerHTML=GAME_NOTICES.map(n=>`<details class="chat-news"><summary>${safeText(n.title)}</summary><time>${safeText(n.date)}</time><p>${safeText(n.body)}</p></details>`).join('');
+  if(key==='news')log.innerHTML=sortedNotices().map(n=>`<details class="chat-news"><summary>${safeText(n.title)}</summary><time>${safeText(n.date)}</time><p>${safeText(n.body)}</p></details>`).join('');
   else{
    const name=activeOutfitEventId()===SEASON_TWO_ID?SEASON_TWO_THEME:ROYAL_THEME;
    log.innerHTML=`<section class="chat-news"><strong>${safeText(name)} 한정 룰렛</strong><small>${safeText(royalCountdown())}</small>${royalEventActive()?'<button class="muted-button" data-wheel>룰렛 보기</button>':''}</section>`;paintFeatureLocks(log);
