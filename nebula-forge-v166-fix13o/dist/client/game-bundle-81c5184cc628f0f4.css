@@ -1327,18 +1327,20 @@ body.dungeon-combat #battle[data-tower-mini] #mobActor {
 
 /* fix13o: on short screens (under 860px tall) the frame around the battle scales down in proportion (--ui-k, set from the
    screen height, never below 0.82), so the battle keeps its room on an iPhone mini, SE or small Android. Tall phones stay at 1. */
-body.ui-renewal #game>.top,
-body.ui-renewal #homeScreen>#battleShortcuts,
-body.ui-renewal #homeScreen>.home-bottom,
-body.ui-renewal #game>#chatStrip,
-body.ui-renewal #game>#bottomNav,
-body.ui-renewal #battle>.stage,
-body.ui-renewal #battle>#route,
-body.ui-renewal #battle>.skillbuttons,
-body.ui-renewal #battle .battle-controls,
-body.ui-renewal #battle>.bp-boss-hud{zoom:var(--ui-k,1)}
+/* Phones shrink the whole page (see the viewport script in index.html); this per-part shrink is only for desktop browsers,
+   which ignore the viewport setting, so data-fit="zoom" is set there. */
+:root[data-fit=zoom] body.ui-renewal #game>.top,
+:root[data-fit=zoom] body.ui-renewal #homeScreen>#battleShortcuts,
+:root[data-fit=zoom] body.ui-renewal #homeScreen>.home-bottom,
+:root[data-fit=zoom] body.ui-renewal #game>#chatStrip,
+:root[data-fit=zoom] body.ui-renewal #game>#bottomNav,
+:root[data-fit=zoom] body.ui-renewal #battle>.stage,
+:root[data-fit=zoom] body.ui-renewal #battle>#route,
+:root[data-fit=zoom] body.ui-renewal #battle>.skillbuttons,
+:root[data-fit=zoom] body.ui-renewal #battle .battle-controls,
+:root[data-fit=zoom] body.ui-renewal #battle>.bp-boss-hud{zoom:var(--ui-k,1)}
 /* Dungeons fill the screen: their boss gauge keeps full size and sits just under the dungeon name and clock. */
-body.ui-renewal.dungeon-combat #battle>.bp-boss-hud{zoom:1;top:calc(max(15px,env(safe-area-inset-top)) + 58px)}
+body.ui-renewal.dungeon-combat #battle>.bp-boss-hud{zoom:1!important;top:calc(max(15px,env(safe-area-inset-top)) + 58px)}
 
 /* world-boss.css */
 /* Only the illustrated battlefield uses a fixed palette. The ledger follows the player's theme. */

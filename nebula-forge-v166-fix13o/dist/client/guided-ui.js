@@ -133,16 +133,6 @@ function placeBattleShortcuts(){
  if(rail&&home?.insertBefore&&field&&rail.parentElement!==home)home.insertBefore(rail,field);
 }
 placeBattleShortcuts();
-/* fix13o: one proportion for every phone - the UI around the battle scales with the screen height (860px tall = 1). */
-function fitUiScale(){
- // The on-screen keyboard shortens the window while typing; that is not a smaller phone.
- if(document.activeElement?.matches?.('input,textarea,[contenteditable="true"]'))return;
- const h=window.innerHeight||860;
- const k=Math.max(.82,Math.min(1,h/860));
- document.documentElement?.style?.setProperty?.('--ui-k',k.toFixed(3));
-}
-fitUiScale();
-if(typeof addEventListener==='function'){addEventListener('resize',fitUiScale,{passive:true});addEventListener('orientationchange',fitUiScale,{passive:true})}
 /* fix13o: the battle field's own proportion (height/width against the 412 x 483 design) sizes the actors and their plates. */
 function fitFieldScale(){
  const b=$('battle');if(!b?.getBoundingClientRect||!b.style?.setProperty)return;
