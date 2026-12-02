@@ -46,7 +46,8 @@ function growthAtLimit(i,level=s.stats[i]){
  if(level>=rule.max||bonus>=(rule.bonusCap??Infinity))return true;
  const extra=bonus-growthBonus(i);
  if(i===1)return beforeClassSpeed()+extra>=3-1e-9;
- if(i===4)return criticalChance()+extra>=.6+(s.classId==='shadow'?.08:0)-1e-9;
+ // fix13v: 치명타 확률 growth always runs to Lv.100; chance above the cap turns into 치명타 피해 (weapon-forge.js).
+ if(i===4)return false;
  if(i===5)return armorPenetration()+extra>=1-1e-9;
  return false;
 }

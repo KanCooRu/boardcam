@@ -2750,6 +2750,12 @@ PREMIUM_PASS_REWARDS[19].reward.forgeGuards=2;
 for(const [i,n] of [[0,10],[1,15],[4,20]])NEWBIE_MISSIONS[i][3].starIron=n;
 GAME_NOTICES.unshift({id:'signature-weapons-1',date:'2026.11.13',tag:'무기 성장',title:'직업 전용 무기와 별철',body:'모루의 무기 성장에서 전용 무기를 벼리세요. 첫 지급 별철은 12개입니다. 전투와 방치로 쌓은 숙련으로 속성을 새깁니다. 이전 무기 중 공격력이 가장 높은 한 자루의 성능을 각 직업의 시작 무기에 계승했습니다. 나머지 무기는 가방에 보관됩니다. 장비 세트의 완성 조건은 무기를 제외한 여섯 부위입니다.'});
 
+// fix13v: 치명타 확률 above its cap (60%, 섀도우 68%) is not lost: each point over the cap adds the same to 치명타 피해.
+// This keeps every 치명타 확률 growth level up to Lv.100 worth buying.
+function rawCriticalChance(){return .05+growthBonus(4)+setBonuses().critical+(s.relics[3]||0)*.005+gearValue(equippedItem(6))*.00005+petSpecial('critical')+costumeBonus('critical')+costumeWearBonus('critical')+(s.classId==='shadow'?.08:0)+skinBonus('critical')}
+function criticalOverflow(){return Math.max(0,rawCriticalChance()-(.6+(s.classId==='shadow'?.08:0)))}
+{const critDamageBeforeOverflow=criticalDamageBonus;criticalDamageBonus=function(){return critDamageBeforeOverflow()+criticalOverflow()}}
+
 ;
 /* ./assets/season-weapons/geometry.js */
 const SEASON_WEAPON_GEOMETRY={"warrior":[{"grip":[0.495,0.825],"tip":[0.4899,0.01],"strike":[0.4799,0.48]},{"grip":[0.4742,0.825],"tip":[0.5329,0.0177],"strike":[0.4671,0.48]},{"grip":[0.5025,0.825],"tip":[0.4485,0.0139],"strike":[0.5417,0.48]},{"grip":[0.5044,0.825],"tip":[0.5133,0.0117],"strike":[0.4956,0.48]},{"grip":[0.5044,0.825],"tip":[0.5022,0.0117],"strike":[0.4978,0.48]},{"grip":[0.4976,0.825],"tip":[0.4952,0.0117],"strike":[0.4833,0.48]}],"shadow":[{"grip":[0.4968,0.79],"tip":[0.5032,0.0102],"strike":[0.5127,0.46]},{"grip":[0.5176,0.79],"tip":[0.5324,0.0121],"strike":[0.5647,0.46]},{"grip":[0.4891,0.79],"tip":[0.3607,0.0142],"strike":[0.6066,0.46]},{"grip":[0.5693,0.79],"tip":[0.5322,0.0101],"strike":[0.448,0.46]},{"grip":[0.5,0.79],"tip":[0.5,0.0101],"strike":[0.5,0.46]},{"grip":[0.5426,0.79],"tip":[0.5085,0.0101],"strike":[0.4062,0.46]}],"paladin":[{"grip":[0.5261,0.72],"tip":[0.6426,0.0101],"strike":[0.494,0.22]},{"grip":[0.5019,0.72],"tip":[0.6854,0.0142],"strike":[0.5019,0.22]},{"grip":[0.5075,0.72],"tip":[0.7566,0.006],"strike":[0.4551,0.22]},{"grip":[0.5429,0.72],"tip":[0.5485,0.002],"strike":[0.4925,0.22]},{"grip":[0.4983,0.72],"tip":[0.4983,0.002],"strike":[0.4966,0.22]},{"grip":[0.508,0.72],"tip":[0.506,0.002],"strike":[0.506,0.22]}],"mage":[{"grip":[0.4781,0.54],"tip":[0.3937,0.0197],"strike":[0.5031,0.16]},{"grip":[0.5256,0.54],"tip":[0.859,0.0177],"strike":[0.5096,0.16]},{"grip":[0.5273,0.54],"tip":[0.6667,0.0137],"strike":[0.4485,0.1588]},{"grip":[0.5102,0.54],"tip":[0.5128,0.0137],"strike":[0.4923,0.16]},{"grip":[0.485,0.54],"tip":[0.5025,0.002],"strike":[0.52,0.16]},{"grip":[0.4719,0.54],"tip":[0.5026,0.002],"strike":[0.5179,0.16]}],"archer":[{"grip":[0.866,0.5],"tip":[0.1503,0.016],"strike":[0.7925,0.3],"nocks":[[0.1503,0.016],[0.1356,0.986]]},{"grip":[0.8758,0.5],"tip":[0.1699,0.0139],"strike":[0.7958,0.3],"nocks":[[0.1699,0.0139],[0.1258,0.9841]]},{"grip":[0.8894,0.5],"tip":[0.1056,0.016],"strike":[0.8317,0.3],"nocks":[[0.1056,0.016],[0.0924,0.988]]},{"grip":[0.8115,0.5],"tip":[0.1443,0.006],"strike":[0.7508,0.3],"nocks":[[0.1443,0.006],[0.1164,0.988]]},{"grip":[0.7862,0.5],"tip":[0.1585,0.002],"strike":[0.7815,0.3],"nocks":[[0.1585,0.002],[0.1492,0.988]]},{"grip":[0.9081,0.5],"tip":[0.1403,0.004],"strike":[0.8403,0.3],"nocks":[[0.1403,0.004],[0.1177,0.9861]]}]};
@@ -3378,6 +3384,9 @@ function wheelMissionRows(){
  }).sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(a.claimed)-Number(b.claimed));
 }
 function eventTokenArt(){return '<img class="event-token-art" src="./assets/event-wheel-token.webp" width="27" height="27" alt="">'}
+// fix13u: 한정 코인 is a resource like any other in mail, reward codes and the resource bag (name and coin picture).
+RESOURCE_NAMES.eventCoins='한정 코인';RESOURCE_ART.eventCoins='eventToken';
+{const artBeforeEventToken=art;art=function(name,cls=''){return name==='eventToken'?'<img class="art event-token-art '+cls+'" src="./assets/event-wheel-token.webp" width="40" height="40" alt="">':artBeforeEventToken(name,cls)}}
 function claimWheelMission(id){
  if(!guardFeature('roulette')||!s.classId||!royalEventActive())return false;
  const row=wheelMissionRows().find(row=>row.id===id);if(!row?.ready)return false;

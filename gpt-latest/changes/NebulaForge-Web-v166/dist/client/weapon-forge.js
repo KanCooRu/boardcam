@@ -536,3 +536,9 @@ SEASON_PASS_REWARDS[19].reward.forgeGuards=1;
 PREMIUM_PASS_REWARDS[19].reward.forgeGuards=2;
 for(const [i,n] of [[0,10],[1,15],[4,20]])NEWBIE_MISSIONS[i][3].starIron=n;
 GAME_NOTICES.unshift({id:'signature-weapons-1',date:'2026.11.13',tag:'무기 성장',title:'직업 전용 무기와 별철',body:'모루의 무기 성장에서 전용 무기를 벼리세요. 첫 지급 별철은 12개입니다. 전투와 방치로 쌓은 숙련으로 속성을 새깁니다. 이전 무기 중 공격력이 가장 높은 한 자루의 성능을 각 직업의 시작 무기에 계승했습니다. 나머지 무기는 가방에 보관됩니다. 장비 세트의 완성 조건은 무기를 제외한 여섯 부위입니다.'});
+
+// fix13v: 치명타 확률 above its cap (60%, 섀도우 68%) is not lost: each point over the cap adds the same to 치명타 피해.
+// This keeps every 치명타 확률 growth level up to Lv.100 worth buying.
+function rawCriticalChance(){return .05+growthBonus(4)+setBonuses().critical+(s.relics[3]||0)*.005+gearValue(equippedItem(6))*.00005+petSpecial('critical')+costumeBonus('critical')+costumeWearBonus('critical')+(s.classId==='shadow'?.08:0)+skinBonus('critical')}
+function criticalOverflow(){return Math.max(0,rawCriticalChance()-(.6+(s.classId==='shadow'?.08:0)))}
+{const critDamageBeforeOverflow=criticalDamageBonus;criticalDamageBonus=function(){return critDamageBeforeOverflow()+criticalOverflow()}}
