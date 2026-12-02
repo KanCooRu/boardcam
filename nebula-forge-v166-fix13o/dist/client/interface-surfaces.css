@@ -591,3 +591,5 @@ body.ui-renewal #battle>#route,
 body.ui-renewal #battle>.skillbuttons,
 body.ui-renewal #battle .battle-controls,
 body.ui-renewal #battle>.bp-boss-hud{zoom:var(--ui-k,1)}
+/* Dungeons fill the screen: their boss gauge keeps full size and sits just under the dungeon name and clock. */
+body.ui-renewal.dungeon-combat #battle>.bp-boss-hud{zoom:1;top:calc(max(15px,env(safe-area-inset-top)) + 58px)}

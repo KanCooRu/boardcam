@@ -291,3 +291,16 @@ html,body{overscroll-behavior:none}
 .bp-boss-hud .bp-time{height:4px;margin:5px 13px 0 16px}
 .bp-boss-hud.gauge-art .bp-tframe{inset:-4.5px -7px;border-width:4.5px 7px;border-image-width:4.5px 7px}
 .bp-boss-hud .bp-clockicon,.bp-boss-hud.gauge-art .bp-clockicon{width:17px;height:17px;margin-top:-8.5px;right:-14px}
+
+/* fix13o: the field keeps its proportions on short screens. Sizes here were set against the screen width, so on a phone whose
+   battle area is shorter than the design (412 x 483) the actors stayed full size and their name plates climbed into the
+   stage title and boss gauge. --field-k (battle height/width against the design, 0.74-1, set in guided-ui.js) shrinks every
+   actor toward its feet and brings the plates and the warning card down with them. Tall screens stay at 1. */
+#battle .actor.hero{scale:calc(var(--sprite-scale,1) * var(--field-k,1))}
+#battle .actor.mob,#battle .actor.world-creature,#battle .actor.world-creature.region-boss{scale:var(--field-k,1)}
+#battle .actor.mob.boss-form{scale:calc(1.2 * var(--field-k,1))}
+#battle.duo-battle :is(#mobActor,#mobTwo,#mobThree){scale:var(--field-k,1)!important}
+#battle .foe-hud{bottom:calc(25% + 25cqw * var(--field-k,1))}
+#battle .foe-hud-1{bottom:calc(34% + 25cqw * var(--field-k,1))}
+body.ui-renewal #battle .hero-health{bottom:calc(24% + var(--hero-health-height,34.3cqw) * var(--field-k,1) + 8px)}
+#battle .bp-boss-intro{zoom:var(--field-k,1)}
