@@ -2077,7 +2077,9 @@ const worldBoss = (() => {
   const box=actor.getBoundingClientRect(),field=host.getBoundingClientRect(),self=target==='hero',job=s.classId;
   const feet=combatEffects.ground(id);
   const x=box.left-field.left+box.width*(self?.50:feet?.48:.28),y=box.top-field.top+box.height*(feet?(self?.90:.965):self?.48:.67);
-  const size=id<0?(job==='archer'?25:field.width*.14):combatEffects.extent(id,field.width);
+  let size=id<0?(job==='archer'?25:field.width*.14):combatEffects.extent(id,field.width);
+  // fix13p: skill paintings follow the dragon's drawn size (60% of the field is its usual size) or the knight's own.
+  if(id>=0&&combatEffects.fitTarget)size=combatEffects.fitTarget(size,box.width,field.width,self?.37:.60);
   const faultCaster=impactDepth.kind(id)==='fault'?dialog.querySelector('.wb-player'):null;
   const shellAt=impactDepth.atCaster(id)?()=>{
    const a=actor.getBoundingClientRect(),f=host.getBoundingClientRect();

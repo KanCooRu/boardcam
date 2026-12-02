@@ -1473,6 +1473,13 @@ const combatEffects=(()=>{
   return im;
  }
  function enabled(){return !!s?.effects&&!s.powerSaving&&!document.hidden}
+ // fix13p: each painting is drawn for a normal monster about 27% of the field wide. A bigger or smaller target (a region
+ // or dungeon boss, a monster shrunk on a short phone, the knight for self-cast skills) scales the painting by its own width.
+ function fitTarget(size,targetWidth,fieldWidth,ref=.27){
+  if(!(targetWidth>0)||!(fieldWidth>0)||!(size>0))return size;
+  const r=Math.max(.55,Math.min(2.1,targetWidth/(fieldWidth*ref)));
+  return Math.min(fieldWidth*.92,size*r);
+ }
  function extent(id,width,secondary=false){return secondary?Math.min(115,Math.max(59,width*PIERCE_RIPPLE_FILM[1])):Math.min(315,Math.max(75,width*SKILL_IMPACTS[id][1]))}
  function duration(id,job,echo=false,factor=1){
   if(id<0)return (job==='archer'?145:195)*factor;
@@ -1769,7 +1776,7 @@ const combatEffects=(()=>{
  }
  function counts(host){const pool=pools.get(host)||[];return {total:pool.length,playing:pool.filter(n=>active.has(n)).length}}
  function clear(host){for(const [n] of active)if(n.parentNode===host)finish(n)}
- return {counts,casterPoint,fieldShell,emit,clear,cell,registered,load,approach,duration,extent,enabled,ground};
+ return {counts,casterPoint,fieldShell,emit,clear,cell,registered,load,approach,duration,extent,fitTarget,enabled,ground};
 })();
 
 ;
@@ -1909,6 +1916,8 @@ const warriorMotion=(()=>{
   const g=measure(),host=$('classFx');if(!host)return;
   const job=s.classId,arrow=job==='archer'&&skillId<0,feet=combatEffects.ground(skillId);
   let size=skillId<0?clamp(g.heroSize*(arrow?.19:job==='shadow'?.22:.28),19,43):combatEffects.extent(skillId,g.width,secondary);
+  // fix13p: skill paintings follow the size of what they land on (the knight's own size for self-cast skills).
+  if(skillId>=0)size=self?combatEffects.fitTarget(size,g.heroSize,g.width,.343):combatEffects.fitTarget(size,g.enemySize,g.width);
   if(skillId>=0&&!self&&!secondary&&isDuoBattle()){
    const encounter=ensureEncounter();
    if(skillMeta(skillId).target==='all'&&encounter?.foes.filter(f=>f.hp>0).length>1){

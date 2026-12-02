@@ -133,6 +133,8 @@ const warriorMotion=(()=>{
   const g=measure(),host=$('classFx');if(!host)return;
   const job=s.classId,arrow=job==='archer'&&skillId<0,feet=combatEffects.ground(skillId);
   let size=skillId<0?clamp(g.heroSize*(arrow?.19:job==='shadow'?.22:.28),19,43):combatEffects.extent(skillId,g.width,secondary);
+  // fix13p: skill paintings follow the size of what they land on (the knight's own size for self-cast skills).
+  if(skillId>=0)size=self?combatEffects.fitTarget(size,g.heroSize,g.width,.343):combatEffects.fitTarget(size,g.enemySize,g.width);
   if(skillId>=0&&!self&&!secondary&&isDuoBattle()){
    const encounter=ensureEncounter();
    if(skillMeta(skillId).target==='all'&&encounter?.foes.filter(f=>f.hp>0).length>1){

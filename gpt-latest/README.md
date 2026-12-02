@@ -3,7 +3,7 @@
 이 폴더는 **지금 서버(nebula-forge.net)에 올라가 있는 최신판**을 만드는 재료입니다.
 큰 그림 파일은 이미 Release `test1`의 기준판 zip에 들어 있어서, 여기에는 **바뀐 파일만** 있습니다.
 
-- 현재 최신판: **v166-fix13o** (변경 내용은 `changes/NebulaForge-Web-v166/수정-내역.md` 맨 위)
+- 현재 최신판: **v166-fix13p** (변경 내용은 `changes/NebulaForge-Web-v166/수정-내역.md` 맨 위)
 
 ## 최신판 만드는 순서 (작업 시작 전에 꼭)
 1. Release `test1`에서 `NebulaForge-Web-v166-fix13-target-only.zip`(기준판)을 받아 풉니다.

@@ -56,6 +56,13 @@ const combatEffects=(()=>{
   return im;
  }
  function enabled(){return !!s?.effects&&!s.powerSaving&&!document.hidden}
+ // fix13p: each painting is drawn for a normal monster about 27% of the field wide. A bigger or smaller target (a region
+ // or dungeon boss, a monster shrunk on a short phone, the knight for self-cast skills) scales the painting by its own width.
+ function fitTarget(size,targetWidth,fieldWidth,ref=.27){
+  if(!(targetWidth>0)||!(fieldWidth>0)||!(size>0))return size;
+  const r=Math.max(.55,Math.min(2.1,targetWidth/(fieldWidth*ref)));
+  return Math.min(fieldWidth*.92,size*r);
+ }
  function extent(id,width,secondary=false){return secondary?Math.min(115,Math.max(59,width*PIERCE_RIPPLE_FILM[1])):Math.min(315,Math.max(75,width*SKILL_IMPACTS[id][1]))}
  function duration(id,job,echo=false,factor=1){
   if(id<0)return (job==='archer'?145:195)*factor;
@@ -352,5 +359,5 @@ const combatEffects=(()=>{
  }
  function counts(host){const pool=pools.get(host)||[];return {total:pool.length,playing:pool.filter(n=>active.has(n)).length}}
  function clear(host){for(const [n] of active)if(n.parentNode===host)finish(n)}
- return {counts,casterPoint,fieldShell,emit,clear,cell,registered,load,approach,duration,extent,enabled,ground};
+ return {counts,casterPoint,fieldShell,emit,clear,cell,registered,load,approach,duration,extent,fitTarget,enabled,ground};
 })();
