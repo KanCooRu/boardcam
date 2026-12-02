@@ -2743,6 +2743,16 @@ function placeBattleShortcuts(){
  if(rail&&home?.insertBefore&&field&&rail.parentElement!==home)home.insertBefore(rail,field);
 }
 placeBattleShortcuts();
+/* fix13o: the battle field's own proportion (height/width against the 412 x 483 design) sizes the actors and their plates. */
+function fitFieldScale(){
+ const b=$('battle');if(!b?.getBoundingClientRect||!b.style?.setProperty)return;
+ const r=b.getBoundingClientRect();if(!r.width||!r.height)return;
+ const k=Math.max(.74,Math.min(1,(r.height/r.width)/(483/412)));
+ b.style.setProperty('--field-k',k.toFixed(3));
+}
+fitFieldScale();
+if(typeof ResizeObserver==='function'&&$('battle')?.nodeType===1)new ResizeObserver(fitFieldScale).observe($('battle'));
+else if(typeof addEventListener==='function')addEventListener('resize',fitFieldScale,{passive:true});
 playerJourneyPopup=function(){const g=guidance();return `<section class="simple-guide"><h3>첫 모험 안내</h3><p>장비 제작부터 재료 던전까지 일곱 단계를 따라가세요. 첫 완료 보상은 다이아 150개입니다.</p><button class="gold-button" onclick="startPlayerJourney()">${g.status==='done'?'처음부터 다시 보기':g.status==='paused'?'이어하기':'안내 시작'}</button></section>`};
 EXTRA_POPUPS.playerJourney=['첫 모험',playerJourneyPopup];
 EXTRA_POPUPS.firstAdventureComplete=['첫 모험 완료',()=>'<section class="simple-guide"><p>'+ (tab==='reward'?'일곱 단계를 마쳤습니다. 다이아 150개를 받았습니다.':'일곱 단계를 다시 마쳤습니다.')+'</p>'+button('확인','closeMenu()')+'</section>'];

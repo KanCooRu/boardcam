@@ -1,4 +1,27 @@
-<!doctype html><html lang="ko" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta id="browserTheme" name="theme-color" content="#191623"><meta name="description" content="성운의 모루 · 전투와 성장을 즐기는 모바일 판타지 RPG"><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="성운의 모루"><link rel="apple-touch-icon" href="./app-icon-192.png"><link rel="icon" type="image/png" href="./app-icon-192.png"><title>성운의 모루 · 천공의 대장간</title><style>
+<!doctype html><html lang="ko" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>
+/* fix13o: one proportion for every phone. A screen shorter than 860px gets a wider page that the browser shrinks to fit
+   (e.g. an iPhone SE lays out at 457px and shows it at 0.82x), so every screen, window and menu keeps the layout it has on
+   a large phone. Desktop browsers ignore this; there data-fit="zoom" shrinks the frame around the battle instead. */
+(function(){
+ var meta=document.querySelector('meta[name=viewport]'),root=document.documentElement;if(!meta)return;
+ var BASE='width=device-width,initial-scale=1,viewport-fit=cover',DESIGN_H=860,MIN=.82,k=1,asked=0;
+ function fit(){
+  var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return; // the keyboard is not a smaller phone
+  var honored=k<1&&Math.abs(window.innerWidth-asked)<=2,scale=honored?k:1;
+  var w=window.innerWidth*scale,h=window.innerHeight*scale;if(!w||!h)return;
+  var next=Math.round(Math.max(MIN,Math.min(1,h/DESIGN_H))*100)/100;
+  // A landscape window (a PC, a tablet on its side) keeps its page; only the frame around the battle shrinks there.
+  if(w>h){if(k<1&&root.dataset.fit==='page')meta.setAttribute('content',BASE);k=1;asked=0;root.style.setProperty('--ui-k',String(next));root.dataset.fit=next<1?'zoom':'';return}
+  if(k<1&&!honored&&next<1){root.style.setProperty('--ui-k',String(next));root.dataset.fit='zoom';k=next;return}
+  if(next===k&&(honored||k===1))return;
+  k=next;asked=Math.round(w/k);
+  meta.setAttribute('content',k>=1?BASE:'width='+asked+',initial-scale='+k+',minimum-scale='+k+',maximum-scale='+k+',user-scalable=no,viewport-fit=cover');
+  root.style.setProperty('--ui-k',String(k));root.dataset.fit=k<1?'page':'';
+  if(k<1)setTimeout(function(){if(Math.abs(window.innerWidth-asked)>2)root.dataset.fit='zoom'},120);
+ }
+ fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,250)});
+})();
+</script><meta id="browserTheme" name="theme-color" content="#191623"><meta name="description" content="성운의 모루 · 전투와 성장을 즐기는 모바일 판타지 RPG"><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="성운의 모루"><link rel="apple-touch-icon" href="./app-icon-192.png"><link rel="icon" type="image/png" href="./app-icon-192.png"><title>성운의 모루 · 천공의 대장간</title><style>
 #gameBoot{position:fixed;inset:0;z-index:10010;display:grid;place-items:center;margin:auto;max-width:540px;background:radial-gradient(ellipse at 50% 42%,#342a42 0,#1b1725 48%,#14121c 80%);color:#f8eddc;text-align:center;font-family:system-ui,sans-serif}
 #gameBoot [hidden]{display:none}#gameBoot h1{font:700 clamp(26px,7vw,38px)/1.25 system-ui,sans-serif;letter-spacing:.03em;margin:0 0 12px}#gameBoot p{font-size:14px;line-height:1.5;color:#ded5e4;margin:0}
 #gameBoot .boot-line{width:124px;height:3px;overflow:hidden;margin:20px auto 0;border-radius:3px;background:#655361}#gameBoot .boot-line::after{content:"";display:block;width:55%;height:100%;border-radius:inherit;background:#e9c589;animation:bootTravel 1.4s ease-in-out infinite alternate}
@@ -4849,7 +4872,7 @@ function exchangeHavenItem(id){return onlineAct('townExchange',{id})}
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-80e8302ba179e67a.css"><script src="./game-bundle-ef3c27cd1ad194d9.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-456702606fafea90.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b2c03337f3124134.js"></script><link rel="stylesheet" href="./game-bundle-81c5184cc628f0f4.css"><script src="./game-bundle-913c6873f62febed.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-456702606fafea90.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
