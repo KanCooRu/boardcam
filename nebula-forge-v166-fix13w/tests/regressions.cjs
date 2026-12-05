@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict');const {run}=require('./harness.cjs');
+require('./arena-account.cjs');
+let passed=0;function test(name,code){assert.equal(run(code),true,name);passed++;console.log('PASS',name)}
+function reset(){run(`s=starter();s.classId='warrior';s.costumes=[0];s.wear=0;unlockClassSkills();dungeonRun=null;forgeBusy=false;s.onlineTest=null;`)}
+reset();test('shop insufficient funds do not change balances',`(()=>{s.maxStage=41;let o=onlineState(),before=s.ore;let r=OnlineService.command('townExchange',{id:'guild-ore'});return !r.ok&&s.ore===before&&o.guildCoins===0})()`);
+for(const kind of ['guild','arena','worldBoss']){reset();test(kind+' exact cost and daily cap',`(()=>{s.maxStage=41;let o=onlineState(),c=HAVEN_COINS['${kind}'];o[c.key]=10000;const item=TOWN_SHOP_ITEMS.find(i=>i.kind==='${kind}'),key=Object.keys(item.reward)[0],before=s[key];for(let i=0;i<item.limit;i++){if(!OnlineService.command('townExchange',{id:item.id}).ok)return false}const r=OnlineService.command('townExchange',{id:item.id});return !r.ok&&o[c.key]===10000-item.cost*item.limit&&s[key]===before+item.reward[key]*item.limit})()`)}
+reset();test('raid coin exchanges deduct the distinct wallet and grant once',`(()=>{s.maxStage=41;const o=onlineState();o.raidCoins=120;const ore=s.ore;return OnlineService.command('townExchange',{id:'raid-ore'}).ok&&!OnlineService.command('townExchange',{id:'raid-ore'}).ok&&o.raidCoins===60&&s.ore===ore+100})()`);
+reset();test('world boss automatically restores a missing reward once',`(()=>{onlineState().daily.raid=1;let before=s.stones;OnlineService.snapshot();OnlineService.snapshot();return s.stones===before+40&&onlineState().daily.raidClaimed.includes(1)})()`);
+reset();test('arena daily cap',`(()=>{s.maxStage=41;for(let i=0;i<5;i++)if(!OnlineService.command('arena',{id:'peer-arena_b'}).ok)return false;const before=s.gold;return !OnlineService.command('arena',{id:'peer-arena_b'}).ok&&s.gold===before&&onlineState().daily.arena===5})()`);
+reset();test('arena is a seeded real-time duel: no coin toss, the stronger knight usually wins and each result matches its timeline',`(()=>{s.maxStage=60;for(const k of classSkillIds())s.skills[k]=1;
+ const a=arenaSheet(presetSlots(1)),scaled=k=>({...a,fighter:{...a.fighter,attack:a.fighter.attack*k,hp:Math.floor(a.fighter.hp*k),armor:Math.floor(a.fighter.armor*k)},skills:a.skills.map(q=>({...q,hit:q.hit*k}))});
+ if(!a.skills.length||JSON.stringify(simulateArena(a,scaled(1.05),7))!==JSON.stringify(simulateArena(a,scaled(1.05),7)))return false;
+ let casts=0;const rate=(k,n=120)=>{let w=0;for(let i=0;i<n;i++){const r=simulateArena(a,scaled(k),i*7919+k*1e6),hp=r.events.findLast(e=>e[2]!=='a'),left=hp[2]==='h'?hp.slice(6,8):hp.slice(5,7);
+  if(r.duration>ARENA_RULES.limit||r.events.some((e,j)=>j&&e[0]<r.events[j-1][0])||r.won!==(left[1]<=0&&left[0]>0||(left[0]<=0)===(left[1]<=0)&&left[0]/r.playerMax>left[1]/r.enemyMax))throw Error('result contradicts timeline');
+  casts+=r.events.filter(e=>e[2]==='a'&&e[3]>=0).length;w+=r.won}return w/n};
+ const even=rate(1);return even>.35&&even<.65&&rate(.75)>.95&&rate(1.25)<.05&&casts>0})()`);
+reset();test('arena plays its battle before the result and ignores a second start meanwhile',`(()=>{s.maxStage=41;view='online';tab='arena';const gold=s.gold;
+ if(!enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold<=gold||!arenaDuel.busy()||view!=='online')return false;
+ const paid=s.gold;if(enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold!==paid)return false;
+ arenaDuel.skip();return !arenaDuel.busy()&&view==='onlineResult'&&onlineState().lastResult.events.length>0})()`);
+reset();test('guild donation exact and once daily',`(()=>{s.maxStage=41;s.gold=1000;OnlineService.command('join',{name:'starlight'});return OnlineService.command('donate').ok&&!OnlineService.command('donate').ok&&s.gold===500&&onlineState().guildCoins===20})()`);
+reset();test('new day resets limits and retains currencies',`(()=>{let o=onlineState();o.guildCoins=123;o.arenaCoins=45;o.daily.arena=5;o.daily.shopPurchases['guild-ore']=1;o.day='2000-01-01';o=onlineState();return o.guildCoins===123&&o.arenaCoins===45&&o.daily.arena===0&&o.daily.shopPurchases['guild-ore']===0})()`);
+reset();test('roulette insufficient funds and invalid counts',`(()=>{s.maxStage=21;s.gems=299;return !rollCostume(1,false)&&s.gems===299&&!rollCostume(2,false)})()`);
+reset();test('event wheel charges the selected wallet exactly',`(()=>{s.maxStage=51;Math.random=()=>.99;s.gems=500;s.rouletteCoins=10;recordWheelGoal('kills',160);return rollRoyalEvent(1,false)&&s.gems===0&&!rollRoyalEvent(1,true)&&claimWheelMission('kills')&&!claimWheelMission('kills')&&rollRoyalEvent(1,true)&&!rollRoyalEvent(1,true)&&s.rouletteCoins===10})()`);
+reset();test('dungeon reward at most once',`(()=>{dungeonRun={mode:'daily',i:0,n:1};let before=s.gold,expected=dailyDungeonGold(1);finishDungeon(true);finishDungeon(true);return s.gold===before+expected&&dungeonRun===null})()`);
+reset();test('malformed guild records are recoverable',`(()=>{let o=onlineState();o.guild='test';o.guildProfile={name:'test',logs:null,xp:'bad',role:'leader'};try{onlineGuildUI(o);OnlineService.command('donate');return true}catch(e){return false}})()`);
+console.log(JSON.stringify({passed}));
+reset();test('event ten draw charges 4500 exactly',`(()=>{s.maxStage=51;Math.random=()=>.99;s.gems=4499;if(rollRoyalEvent(10,false)||s.gems!==4499)return false;s.gems=4500;return rollRoyalEvent(10,false)&&s.gems===0})()`);

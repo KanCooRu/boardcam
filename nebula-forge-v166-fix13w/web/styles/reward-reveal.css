@@ -1,0 +1,24 @@
+/* Shared, finite reveal for every reward receipt. */
+.result-surface .loot-card{animation:resultReveal 280ms ease-out both!important;animation-delay:var(--result-delay,0ms)!important;animation-iteration-count:1!important}
+.result-surface .loot-card *,.result-surface .loot-card:before,.result-surface .loot-card:after{animation:none!important}
+.result-surface .loot-grid{margin:12px 0 18px;align-items:stretch}
+.result-surface .loot-card{min-width:0;overflow:hidden;padding:10px 5px}
+.result-surface .loot-card b{overflow-wrap:anywhere;line-height:1.4}
+.result-surface .summary-strip{margin:0 0 12px}
+.result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 0 4px}
+.draw-balance-row{display:flex;align-items:center;margin:8px 0 5px}
+.draw-balance{display:inline-flex;align-items:center;gap:6px;font-size:14px;line-height:1.35;font-weight:600}
+.draw-balance b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.draw-balance :is(.art,.event-token-art){flex:0 0 24px;width:24px;height:24px}
+.result-actions>.draw-balance-row{flex:0 0 100%;margin:0 0 2px}
+.wheel-funds:has(.draw-balance){flex-wrap:wrap}
+.result-actions button{flex:1;min-width:115px;min-height:42px}
+.result-settled .loot-card{animation:none!important}
+.result-activity{position:fixed;z-index:150;top:42%;left:50%;transform:translate(-50%,-50%);padding:18px 24px;border:1px solid #edc88c;border-radius:14px;color:#fff3d9;background:#21172cf5;box-shadow:0 8px 38px #0009;pointer-events:none;text-align:center;white-space:nowrap}
+.result-activity:before{content:'';display:block;color:#ffd37e;font-size:28px;margin-bottom:8px;animation:resultPrepare 500ms ease-in-out both;display:inline-block;width:1em;height:1em;background-color:currentColor;-webkit-mask:var(--ui-spark) center/contain no-repeat;mask:var(--ui-spark) center/contain no-repeat;display:block;margin-inline:auto}
+.result-busy .result-actions button,.result-busy button[data-result-action]{pointer-events:none;opacity:.55}
+.result-busy .result-surface button{pointer-events:none}
+@keyframes resultReveal{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes resultPrepare{0%{opacity:.4;transform:scale(.7)}70%{opacity:1;transform:scale(1.15)}100%{transform:scale(1)}}
+.low-motion .result-surface .loot-card,.power-saving .result-surface .loot-card,.low-motion .result-activity:before,.power-saving .result-activity:before{animation:none!important}
+@media(prefers-reduced-motion:reduce){.result-surface .loot-card,.result-activity:before{animation:none!important}}

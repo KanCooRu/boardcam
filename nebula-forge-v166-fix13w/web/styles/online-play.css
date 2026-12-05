@@ -1,0 +1,50 @@
+.online-play{min-width:0;color:#f7eada}
+.online-header{display:flex;gap:14px;align-items:center;padding:14px 10px;background:radial-gradient(ellipse at right,#65476c66,transparent);border-bottom:1px solid #b49461}
+.online-header>.art{width:80px;height:80px;border:1px solid #b49768;border-radius:14px;flex-shrink:0}
+.online-header h3{font-size:24px;color:#ffe2a8;margin:5px 0 10px}.online-header small{font-size:var(--min-label,13px);letter-spacing:1px;color:#dcc4e3}
+.online-test-badge{display:inline-block;font-size:var(--min-label,13px);color:#ffe3a3;border:1px solid #ac854d;background:#4c343a;padding:4px 9px;border-radius:12px}
+.online-note{font-size:var(--min-label,13px);line-height:1.6;color:#e0d1e9;word-break:keep-all;margin:12px 0}
+.online-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0}
+.online-tabs button{border:1px solid #745a82;background:#281d35;border-radius:8px;min-height:42px;font-size:13px;color:#e7d5ed}.online-tabs button.active{background:linear-gradient(#805440,#4c303e);border-color:#d3ad6e;color:#ffe9bd}
+.online-card{padding:14px;margin:13px 0;border:1px solid #8e7093;border-radius:12px;background:linear-gradient(135deg,#382940,#211a2e)}
+.online-card h3{margin:0 0 10px;color:#f8dba3;font-size:18px}.online-card p{font-size:13px;line-height:1.6;color:#e4d7eb}.online-card p b{color:#ffe8b2}
+.online-create{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:18px}.online-create label{grid-column:1/-1;font-size:13px}.online-create input{min-width:0;width:100%;border:1px solid #ac89b6;background:#191223;color:#fff1dc;min-height:42px;border-radius:8px;padding:8px;font-size:14px}
+.online-task{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #6d557866;font-size:14px}.online-task small{font-size:var(--min-label,13px);color:#ddcce7}.online-task>b{font-size:var(--min-label,13px);color:#f1d6a1}.online-task .gold-button{font-size:var(--min-label,13px);flex-shrink:0}
+.online-score{padding:16px;text-align:center;background:linear-gradient(120deg,#493043,#322244);border:1px solid #b2925e;border-radius:10px}.online-score strong{font-size:20px;color:#f7d491}.online-score span{display:block;font-size:13px;margin-top:8px;color:#e7d4e9}
+.online-opponent{display:grid;grid-template-columns:45px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 8px;border-bottom:1px solid #86648d}.online-opponent>.art{height:45px;width:45px;border-radius:10px}.online-opponent h3{font-size:16px;color:#ffe1ab;margin:4px 0}.online-opponent small{font-size:var(--min-label,13px);color:#d1bddb}.online-opponent p{font-size:var(--min-label,13px);line-height:1.5;margin:0;color:#eee1f2}
+.raid-target{text-align:center}.raid-target>.art{width:110px;height:110px;border-radius:12px;margin-bottom:10px}.raid-target .bar{height:8px;margin:12px 0}.raid-target .bar i{background:linear-gradient(90deg,#b03d50,#f6aa73)}
+.online-result-header{text-align:center;padding:12px;border-bottom:1px solid #98744f}.online-result-header h3{font-size:30px;margin:8px;color:#ffe3a4}.online-result-header small{font-size:var(--min-label,13px);letter-spacing:2px;color:#cdb6d8}.online-result-header strong{font-size:16px;color:#ffe3a4}
+.online-battle-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:15px 0}.online-battle-log>div{display:flex;gap:8px;background:#1c1429;padding:10px 8px;border-radius:8px;animation:screenIn .3s both;animation-delay:calc(var(--turn)*35ms);font-size:13px}.online-battle-log small{font-size:var(--min-label,13px);color:#d8c4e3;line-height:1.5}.online-battle-log b{color:#f9d19a}
+@media(max-width:350px){.online-header>.art{width:64px;height:64px}.online-header h3{font-size:21px}.online-card{padding:11px}.online-opponent{gap:7px;grid-template-columns:34px minmax(0,1fr) auto}.online-opponent>.art{width:34px;height:34px}.online-battle-log{grid-template-columns:minmax(0,1fr)}}
+/* Arena battle scene: the two knights face each other while the settled rounds play out. */
+.arena-duel{box-sizing:border-box;inset:0;margin:auto;padding:0;width:min(100%,480px);max-width:100%;height:fit-content;max-height:100dvh;border:1px solid #b49461;border-radius:14px;background:#1b1426;color:#f7eada;overflow:hidden;box-shadow:0 12px 60px #110e15a1}
+.arena-duel[open]{display:flex;flex-direction:column}.arena-duel::backdrop{background:#120d1bd9}
+.arena-duel-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:12px 12px 10px;background:linear-gradient(#2c1f36,#1f1729);border-bottom:1px solid #98744f}
+.arena-duel-side{display:grid;gap:4px;min-width:0}.arena-duel-side.enemy{text-align:right}
+.arena-duel-side b{font-size:15px;color:#ffe2a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arena-duel-side small{font-size:var(--min-label,13px);color:#e0d1e9;font-variant-numeric:tabular-nums}
+/* Arena HP: the boss gauge design (gold spear-tip frame, painted fill, % inside), blue for you and red for the rival. */
+.arena-gauge{position:relative;display:block;margin:5px 16px 5px 6px}.arena-duel-side.enemy .arena-gauge{margin:5px 6px 5px 16px}
+.ag-bar{position:relative;display:block;height:15px;border-radius:3px;overflow:hidden;background:linear-gradient(#1c0609,#320c11);box-shadow:inset 0 2px 4px #000c}
+.ag-bar>i{position:absolute;left:0;top:0;bottom:0;display:block;width:100%}.arena-duel-side.enemy .ag-bar>i{left:auto;right:0}
+.ag-trail{background:linear-gradient(#ffe6d6,#e9b7a4);opacity:.85;transition:width .55s cubic-bezier(.4,0,.2,1) .28s}
+.ag-fill{background:url('./assets/battle-ui/gauge-fill.webp') repeat-x 0 0/auto 100%;transition:width .15s linear;filter:hue-rotate(215deg) saturate(1.15) brightness(1.1)}
+.arena-duel-side.enemy .ag-fill{filter:none}
+.arena-duel-side .ag-pct{position:absolute;inset:0;z-index:2;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff8ee;letter-spacing:.04em;line-height:1;font-variant-numeric:tabular-nums;text-shadow:1px 0 0 #14060a,-1px 0 0 #14060a,0 1px 0 #14060a,0 -1px 0 #14060a,0 0 5px #000b}
+.ag-frame{position:absolute;inset:-5.5px -18px;border:solid transparent;border-width:5.5px 18px;border-image:url('./assets/battle-ui/gauge-frame.webp') 12 36/5.5px 18px stretch;pointer-events:none}
+.arena-duel-side.enemy .ag-frame{scale:-1 1}
+.arena-duel-head>strong{font-size:var(--min-label,13px);color:#ffe3a4;white-space:nowrap;text-align:center}
+.arena-duel-stage{position:relative;flex:none;height:clamp(240px,72vw,380px);overflow:hidden;isolation:isolate;container-type:size;background-image:linear-gradient(180deg,#170b18a6,transparent 45%,#26111380),url('./assets/arena/colosseum.webp');background-size:cover;background-position:50% 78%}
+.arena-fx,.arena-fighters,.arena-duel-numbers{position:absolute;inset:0;pointer-events:none}
+.arena-fx.rear{z-index:1}.arena-fighters{z-index:2;display:block;width:100%;height:100%}.arena-fx.front{z-index:3}.arena-duel-numbers{z-index:4;overflow:hidden}
+.arena-fx.side1{transform:scaleX(-1)}
+.arena-cast{position:absolute;top:9%;translate:-50% 0;padding:3px 10px;border:1px solid #d3ad6e;border-radius:9px;background:#2b1b22e0;font-size:var(--min-label,13px);font-weight:800;color:#ffe3a4;white-space:nowrap;animation:arena-cast 1.2s ease-out both}
+.arena-cast.side1{top:19%;border-color:#c8746a;color:#ffd2c4}
+@keyframes arena-cast{0%{opacity:0;translate:-50% 6px}12%,75%{opacity:1;translate:-50% 0}100%{opacity:0;translate:-50% -6px}}
+.arena-duel-num{position:absolute;translate:-50% 0;font-size:22px;font-weight:900;color:#fff4dd;text-shadow:0 2px 3px #190a12;white-space:nowrap;animation:arena-num .7s ease-out both}.arena-duel-num.critical{color:#ffd45c;font-size:26px}.arena-duel-num.dot{font-size:17px;color:#d9a3ff}.arena-duel-num.heal{font-size:19px;color:#9fe08a}
+@keyframes arena-num{0%{opacity:0;translate:-50% 8px}15%{opacity:1;translate:-50% 0}100%{opacity:0;translate:-50% -26px}}
+.arena-duel-banner{position:absolute;z-index:5;left:50%;top:38%;translate:-50% -50%;padding:8px 28px;border:1px solid #d3ad6e;border-radius:12px;background:#2b1b22e6;font-size:clamp(30px,10cqw,44px);font-weight:900;color:#ffe3a4;text-shadow:0 2px 4px #190a12}
+.arena-duel-banner.lost{color:#d8c4e3;border-color:#8e7093}
+.arena-duel-foot{padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;border-top:1px solid #98744f;background:#1f1729}
+.arena-duel-foot>button{min-width:140px;min-height:42px}
+@media (prefers-reduced-motion:reduce){.arena-cast,.arena-duel-num{animation:none}.ag-trail,.ag-fill{transition:none}}
