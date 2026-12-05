@@ -21,7 +21,7 @@ const partyRaid=(()=>{
   if(!Number.isSafeInteger(p.clears))p.clears=Math.floor(bounded(p.tier||0,0,Number.MAX_SAFE_INTEGER));
   if(!Number.isFinite(p.best))p.best=0;delete p.tier;return p;
  }
- function payout(){return {raidCoins:30,gold:800,stones:15}}
+ function payout(){return {...PARTY_RAID_PRIZE}}
  function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span aria-label="'+name+' '+num(n)+'" title="'+name+'">'+icon+num(n)+'</span>').join('')+'</div>'}
  function lobby(){
   return '<section class="party-lobby"><div class="party-cover"><div class="party-cover-monster"></div><header><small>월식의 천문대</small><h2>'+bossName+'</h2><span>60초 · 무한 체력</span></header><button class="party-info" aria-label="레이드 안내" onclick="openMenu(\'partyRaidHelp\')"><ui-mark data-shape=bang aria-hidden=true></ui-mark></button></div>'+
@@ -216,8 +216,10 @@ const partyRaid=(()=>{
  }
  function settle(r){
   if(r.owner!==s||r.result!=='done'||r.settled)return null;
-  const p=progress(),reward=payout();r.settled=true;p.clears++;p.best=Math.max(p.best,r.damage);
-  onlineState().raidCoins+=reward.raidCoins;grant({gold:reward.gold,stones:reward.stones});save();return reward;
+  const p=progress(),reward=payout();r.settled=true;p.best=Math.max(p.best,r.damage);
+  // With a server save the raid's coins, gold and stones are paid by the server's 'partyRaid' rule.
+  if(saveGuard.usesServer?.()){save();claimAccountReward('partyRaid','clear',true);return reward}
+  p.clears++;onlineState().raidCoins+=reward.raidCoins;grant({gold:reward.gold,stones:reward.stones});save();return reward;
  }
  function command(mode){
   if(!run||run.phase!=='battle'||!dialog||leaving||run.result||document.hidden||Date.now()>=run.deadline)return false;

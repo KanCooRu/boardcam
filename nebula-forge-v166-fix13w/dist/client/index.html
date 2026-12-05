@@ -179,8 +179,8 @@ function economyForgeRule(state,input,random,now,meta={}){
  w.skin=weaponAppearanceTier(w.plus);
  w.misses=0;
  if(manual)state.forgeManualTries=(state.forgeManualTries||0)+1;
- recordPlayerActivity('weaponForge',1,state);
- if(timing==='perfect')recordPlayerActivity('perfectHit',1,state);
+ recordPlayerActivity('weaponForge',1,state);settleActivity(state,'weaponForge');
+ if(timing==='perfect'){recordPlayerActivity('perfectHit',1,state);settleActivity(state,'perfectHit')}
  const awakened=outcome==='success'&&w.skin>weaponAppearanceTier(at);
  return {ok:outcome==='success',outcome,protected:protectedWeapon,awakened,at,skin,cost,timing,debris};
 }
@@ -300,7 +300,7 @@ function economyDrawRule(state,input,random,now,meta={}){
    if(kind==='pet'&&state.activePet<0)state.activePet=id;
   }
  }
- if(kind==='skill'||kind==='pet')recordPlayerActivity(kind+'Draw',count,state);
+ if(kind==='skill'||kind==='pet'){recordPlayerActivity(kind+'Draw',count,state);settleActivity(state,kind+'Draw',count)}
  return {kind,count,payment:quote.payment,cost:quote.cost,items};
 }
 
@@ -325,6 +325,20 @@ function economyShopRule(state,input,random,now){
  const pass=Object.values(ENTRY_PASSES).find(item=>item.shopId===id);
  const fast=id==='fast-battle';
  const coinOffer=PASS_COIN_OFFERS.find(([key,amount])=>passCoinOfferId(key,amount)===id);
+ const town=id.startsWith('town-')?TOWN_SHOP_ITEMS.find(item=>'town-'+item.id===id):null;
+ if(town){
+  // The haven coin shops: the wallet, the price and the daily limit (the server's own day) are settled here.
+  if(!featureOpen('havenShop'))throw Error(featureLockText('havenShop'));
+  const o=onlineState(),currency=HAVEN_COINS[town.kind],book=economyPeriod(initializeEconomyClaims(state),'town',onlineDay());
+  const bought=Math.max(Number.isSafeInteger(book[town.id])?book[town.id]:0,entryCount(o.daily.shopPurchases[town.id]));
+  if(bought>=town.limit)throw Error('오늘 교환 횟수를 모두 사용했습니다.');
+  if(!Number.isSafeInteger(o[currency.key])||o[currency.key]<town.cost)throw Error(currency.name+'이 부족합니다.');
+  o[currency.key]-=town.cost;book[town.id]=o.daily.shopPurchases[town.id]=bought+1;
+  if(town.id==='guild-ore')o.daily.shop=true;
+  recordWheelGoal('haven');settleActivity(state,'haven');
+  for(const [key,amount] of Object.entries(town.reward))state[key]=(state[key]||0)+amount;
+  return {itemId:id,cost:town.cost,currency:currency.key,rewards:{...town.reward}};
+ }
  if(id==='debris-guard'){
   if(!Number.isSafeInteger(state.forgeDebris)||state.forgeDebris<FORGE_DEBRIS_PER_GUARD)throw Error('무기 잔해가 부족합니다.');
   state.forgeDebris-=FORGE_DEBRIS_PER_GUARD;state.forgeGuards=(state.forgeGuards||0)+1;
@@ -444,6 +458,73 @@ function economyPeriod(ledger,kind,period){
  if(ledger[kind]?.period!==period)ledger[kind]={period,claims:{}};
  return ledger[kind].claims;
 }
+// Activity the server counted itself. What its own rules settle (forging, draws, duels, donations, world boss,
+// exchanges, paid orders) is counted in the ledger by Korean day. Play it only sees in uploads is counted by the
+// upload check and arrives as meta.activity. Without a server (local test play) the device's counts stand.
+const ACTIVITY_DAYS=40;
+// The pace's reach rule: a stage counts as within a character's reach while one enemy takes no longer than this.
+const PACE_REACH_SECONDS=600;
+function settleActivity(state,key,amount=1){
+ const counts=initializeEconomyClaims(state).counts||={},row=counts[today()]||={};
+ row[key]=(row[key]||0)+amount;
+ const oldest=attendanceDay(koreaDayNumber()-ACTIVITY_DAYS);
+ for(const date of Object.keys(counts))if(date<oldest)delete counts[date];
+}
+function verifiedActivity(state,meta,kind){
+ if(meta?.server!==true)return ()=>Infinity;
+ const facts=meta.activity||{},ledger=initializeEconomyClaims(state),day=today();
+ const from=kind==='daily'?day:kind==='weekly'?weekKey():kind==='recent'?attendanceDay(koreaDayNumber()-1):'';
+ // The day and week already in progress when the server began counting keep the device's counts.
+ if(facts.first&&(kind==='daily'?facts.first.day===day:kind!=='recent'&&facts.first.week===weekKey()))return ()=>Infinity;
+ const seen={n:0},settled={};
+ const total=(into,rows)=>{
+  for(const [date,row] of Object.entries(rows||{})){
+   if(date<from||date>day||!row||typeof row!=='object')continue;
+   into.n=(into.n||0)+1;
+   for(const [key,n] of Object.entries(row))if(Number.isFinite(n)&&n>0)into[key]=(into[key]||0)+n;
+  }
+ };
+ total(seen,facts.days);total(settled,ledger.counts);
+ const kills=seen.k||0,busy=3*kills+2*(seen.t||0);
+ return key=>{
+  switch(key){
+   case 'kills':case 'waves':case 'guard':case 'healer':case 'bosses':return kills;
+   case 'fieldOre':return kills*40;
+   case 'skill':case 'volley':case 'bossHits':return busy;
+   case 'crafted':return seen.c||0;
+   // Three free entries a day in each of the three dungeons, new tiers and spent passes.
+   case 'dungeon':case 'dungeons':return seen.n*9+(seen.d||0);
+   case 'upgrades':return (seen.u||0)+(settled.weaponForge||0);
+   case 'salvage':case 'shelf':case 'slotLevels':case 'skillLevels':case 'petCollection':case 'relicDepth':return Infinity;
+   default:return settled[key]||0;
+  }
+ };
+}
+const orderTierFor=stage=>stage>=600?2:stage>=100?1:0;
+// A discovery is paid when the account could have made it: its rarity can come out of the anvil at this level
+// (or, for the weapon, the grade the server-recorded enhancement reached), and no more kinds than items made.
+function plausibleDiscoveries(state,part){
+ const odds=forgeProb(Math.max(1,Math.min(FORGE_MAX_LEVEL,Math.floor(Number(state.forgeLevel)||1))));
+ const grade=Math.max(0,...Object.values(state.weapons||{}).map(w=>weaponGrade(Math.max(Number(w?.peakPlus)||0,Number(w?.plus)||0))));
+ const kinds=Object.values(state.unlocked||{}).filter(Boolean).length;
+ if(kinds>(Number(state.crafted)||0)+RAR.length+PARTS.length)return [];
+ return discoveryKeys(part,state).filter(key=>{const r=Number(key.split('_')[1]);return odds[r]>0||part===0&&r<=Math.min(10,grade)});
+}
+// The stored character must be able to defeat the tour's last boss.
+function nightmareTourBeatable(state){
+ const tour=state.nightmareTour,step=tour.step,at=state.stage;
+ tour.step=9;const last=nightmareTourTarget();tour.step=step;
+ if(!(last>0))return false;
+ state.stage=Math.max(1,Math.min(CAMPAIGN_LIMIT,last));
+ const seconds=maxHp()/Math.max(1,combatPower());
+ state.stage=at;
+ return seconds<=PACE_REACH_SECONDS;
+}
+// A rewarded ad: the server starts it (a nonce and its own clock) and pays only after the shortest ad has run.
+// meta.adProof is the hook for an ad network's server-side verification: false withholds the reward.
+const SHOP_AD_MIN_MS=2500,SHOP_AD_SECONDS=3,PARTY_RAID_MIN_MS=45000;
+const PARTY_RAID_PRIZE={raidCoins:30,gold:800,stones:15};
+const GUILD_MISSION_PRIZE={guildCoins:20,contribution:20,rewards:{ore:20,stones:20}};
 function rejectEconomyClaim(){
  throw Object.assign(Error('이미 받았거나 받을 수 없는 보상입니다.'),{status:409,code:'already_claimed'});
 }
@@ -511,18 +592,30 @@ function economyClaimRule(state,input,random,now,meta={}){
    const kind=source.endsWith('Daily')?'daily':'weekly',period=kind==='daily'?day:week;
    const page=adventureBook()[kind],book=economyPeriod(ledger,kind,period);
    if(page.period!==period)throw Error('임무 기간이 변경되었습니다.');
+   const server=meta.server===true;
+   // The goal tier is the server's: the stage it had on record when the period began, never below it.
+   if(server){
+    const top=orderTierFor(state.maxStage),recorded=meta.activity?.tier?.[kind];
+    const floor=Number.isInteger(recorded)?Math.max(0,Math.min(top,recorded)):top;
+    page.tier=Math.max(floor,Math.min(page.tier,top));
+   }
+   // Activity is the orders this ledger paid, never the device's own marks.
+   const paidActivity=()=>Math.min(100,adventureCatalogue[kind].filter(([key])=>book['order/'+key]).length*activityPerOrder[kind]);
    if(source.startsWith('chest')){
     const reward=requireRow(numeric&&orderChests[kind][number]);
-    requireEarned(page.chests[number]||book['chest/'+number]||adventureActivity(kind)>=activityMilestones[number]);
-    take(book,'chest/'+number,page.chests[number]);
+    if(page.chests[number]||book['chest/'+number])rejectEconomyClaim();
+    requireEarned((server?paidActivity():adventureActivity(kind))>=activityMilestones[number]);
+    take(book,'chest/'+number);
     page.chests[number]=true;add(reward);
    }else{
     const row=requireRow(orderRows(kind).find(r=>r.id===id));
-    requireEarned(row.claimed||book['order/'+id]||row.ready);
-    take(book,'order/'+id,page.claimed[id]);page.claimed[id]=true;add(row.reward);
+    if(page.claimed[id]||book['order/'+id])rejectEconomyClaim();
+    requireEarned(row.ready&&verifiedActivity(state,meta,kind)(row.key)>=row.goal);
+    take(book,'order/'+id);page.claimed[id]=true;add(row.reward);
     if(kind==='daily'){
-     recordWheelGoal('orders');
-     if(!page.dispatchCredited&&adventureActivity(kind)===100){page.dispatchCredited=true;trackOrderEvent('dispatchDays')}
+     recordWheelGoal('orders');settleActivity(state,'orders');
+     const full=server?!book.dispatch&&paidActivity()>=100:!page.dispatchCredited&&adventureActivity(kind)===100;
+     if(full){book.dispatch=true;page.dispatchCredited=true;trackOrderEvent('dispatchDays');settleActivity(state,'dispatchDays')}
     }
    }
    break;
@@ -572,7 +665,7 @@ function economyClaimRule(state,input,random,now,meta={}){
    if(!count)rejectEconomyClaim();break;
   }
   case 'collection':{
-   requireRow(numeric&&number<PARTS.length);const keys=discoveryKeys(number,state);
+   requireRow(numeric&&number<PARTS.length);const keys=meta.server===true?plausibleDiscoveries(state,number):discoveryKeys(number,state);
    for(const key of keys)if(!state.discoveryClaimed[key]&&!ledger.paid['discovery/'+key]){
     take(ledger.paid,'discovery/'+key);state.discoveryClaimed[key]=true;add({gems:20});
    }
@@ -580,16 +673,22 @@ function economyClaimRule(state,input,random,now,meta={}){
   }
   case 'achievement':{
    const row=requireRow(numeric&&ACTIVE_ACHIEVEMENT_IDS.includes(number)&&ACHIEVEMENTS[number]);
-   requireEarned(state.achievements[number]||ledger.paid[source+'/'+id]||achieveValue(row[0])>=row[2]);
-   once(state.achievements[number]);state.achievements[number]=true;
+   if(state.achievements[number]||ledger.paid[source+'/'+id])rejectEconomyClaim();
+   // Kinds discovered are counted only as far as items were made.
+   const reached=row[0]==='collection'&&meta.server===true?Math.min(achieveValue('collection'),(Number(state.crafted)||0)+RAR.length+PARTS.length):achieveValue(row[0]);
+   requireEarned(reached>=row[2]);
+   once(false);state.achievements[number]=true;
    awardTitle('achievement-'+number,true);add({gems:row[3]});break;
   }
   case 'newbie':{
    requireRow(numeric&&NEWBIE_MISSIONS[number]);
-   requireEarned(state.eventClaims['newbieGift'+number]||ledger.paid[source+'/'+id]||state.eventClaims['newbie'+number]||NEWBIE_MISSIONS[number][1]()>=NEWBIE_MISSIONS[number][2]);
-   once(state.eventClaims['newbieGift'+number]);add(newbieReward(number));
+   if(state.eventClaims['newbieGift'+number]||ledger.paid[source+'/'+id])rejectEconomyClaim();
+   // The device's own completion marks prove nothing to the server; attendance is the server's count of paid days.
+   const authoritative=meta.server===true,progress=authoritative&&number===6?ledger.attendance:NEWBIE_MISSIONS[number][1]();
+   requireEarned(!authoritative&&state.eventClaims['newbie'+number]||progress>=NEWBIE_MISSIONS[number][2]);
+   once(false);add(newbieReward(number));
    state.eventClaims['newbie'+number]=true;state.eventClaims['newbieGift'+number]=number===6?NEWBIE_MISSIONS[number][3].gems:true;
-   if(!state.eventClaims.newbieFinal&&NEWBIE_MISSIONS.every((_,i)=>state.eventClaims['newbie'+i])){
+   if(!state.eventClaims.newbieFinal&&NEWBIE_MISSIONS.every((_,i)=>authoritative?ledger.paid['newbie/'+i]:state.eventClaims['newbie'+i])){
     state.eventClaims.newbieFinal=true;addCostume(classIndex(state.classId)*OUTFIT_STRIDE+2);
    }
    break;
@@ -601,11 +700,22 @@ function economyClaimRule(state,input,random,now,meta={}){
   }
   // Minigames: the furnace is rolled here, and a board formation is replayed here before it pays.
   case 'furnace':{const out=furnaceRule(state,String(id),random,day);add(out.rewards);extra={furnace:out.furnace};count=1;break}
-  case 'petBoard':{const out=boardRule(state,id,day);add(out.rewards);extra={board:out.board};count=1;break}
+  case 'petBoard':{const out=boardRule(state,id,day,meta.server===true);add(out.rewards);extra={board:out.board};count=1;break}
+  // The day's deal: the server draws the number that seeds the recruiting hands, once a day.
+  case 'petBoardDeal':{
+   requireRow(id===day);
+   if(!minigameOpen('petBoard',state))throw Error(minigameLockText('petBoard'));
+   const book=minigameBook(state,'petBoard',day);
+   if(!/^[0-9a-z]{1,3}$/.test(book.salt||''))book.salt=Math.floor(random()*46656).toString(36);
+   extra={salt:book.salt};count=1;break;
+  }
   case 'nightmare':{
    requireRow(numeric&&number>0);const tour=state.nightmareTour;
    if(!tour||!nightmareTourOpen(state)||tour.step!==10||number!==Math.max(ledger.nightmare,tour.rounds)+1)rejectEconomyClaim();
    if(ledger.nightmareDay===day||tour.day===day)throw Error('악몽 순례 보상은 하루에 한 번 받을 수 있습니다.');
+   // The tour is ten boss fights: besides the cleared Nightmare on record, the stored character must be able to
+   // defeat those bosses, and the server must have counted kills since yesterday.
+   if(meta.server===true)requireEarned(nightmareTourBeatable(state)&&verifiedActivity(state,meta,'recent')('kills')>=10);
    tour.step=0;tour.rounds=ledger.nightmare=number;tour.day=ledger.nightmareDay=day;count=1;add({gems:NIGHTMARE_TOUR_GEMS});break;
   }
   case 'mail':{
@@ -624,7 +734,7 @@ function economyClaimRule(state,input,random,now,meta={}){
    if(!guardFeature('roulette')||!state.classId||!royalEventActive(now)||!royalEventState(state,activeOutfitEventId(now))?.missions)throw Error('한정 룰렛 기간이 아닙니다.');
    const season=activeOutfitEventId(now),row=requireRow(wheelMissionRows().find(r=>r.id===id));
    const book=economyPeriod(ledger,'wheel',season);
-   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready);
+   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready&&verifiedActivity(state,meta,'season')(id)>=row.goal);
    const journal=wheelJournal();journal.count[id]=row.goal;journal.claimed.push(id);extra={wheel:id,coins:1};break;
   }
   case 'guildDonate':{
@@ -634,19 +744,88 @@ function economyClaimRule(state,input,random,now,meta={}){
    if((state.gold||0)<GUILD_DONATION.gold)throw Error('골드가 부족합니다.');
    take(book,'guildDonate/'+n);state.gold-=GUILD_DONATION.gold;
    const o=onlineState();o.guildCoins+=GUILD_DONATION.coins;o.contribution+=GUILD_DONATION.contribution;
+   recordPlayerActivity('guild',1,state);settleActivity(state,'guild');
    add(GUILD_DONATION.rewards);extra={guildCoins:GUILD_DONATION.coins,contribution:GUILD_DONATION.contribution,donation:n};break;
   }
-  case 'shopDaily':case 'shopAd':{
+  case 'shopDaily':case 'shopAd':case 'shopAdStart':{
    const book=economyPeriod(ledger,'daily',day);
    if(state.day!==day)throw Error('오늘의 선물 기간이 변경되었습니다.');
    if(source==='shopDaily'){
     requireRow(id==='gems');take(book,'shopDaily/gems',state.daily.shopGift);state.daily.shopGift=true;
    }else{
     requireRow(/^gems:[12]$/.test(id));const n=Number(id.slice(-1)),ads=state.daily.giftAds||={};
-    if(!state.daily.shopGift||n!==(ads.gems||0)+1)rejectEconomyClaim();
+    // The ledger's own count of paid ads decides the order; the device's counter is display data.
+    const paid=[1,2].filter(i=>book['shopAd/gems:'+i]).length;
+    if(!book['shopDaily/gems']&&!state.daily.shopGift||n!==paid+1||book['shopAd/'+id])rejectEconomyClaim();
+    if(source==='shopAdStart'){
+     // Starting again replaces the unfinished ad and restarts its clock.
+     const nonce=Array.from({length:4},()=>Math.floor(random()*4294967296).toString(16).padStart(8,'0')).join('');
+     ledger.adStart={day,id,at:now,nonce};
+     return {source,id,rewards:{},count:1,ad:{nonce,seconds:SHOP_AD_SECONDS}};
+    }
+    if(meta.server===true){
+     const started=ledger.adStart;
+     if(started?.day!==day||started.id!==id)throw Error('광고를 처음부터 다시 시청해 주세요.');
+     if(now-started.at<SHOP_AD_MIN_MS)throw Error('광고 시청이 끝난 뒤 받을 수 있습니다.');
+     if(meta.adProof===false)throw Error('광고 시청 확인을 기다리는 중입니다. 잠시 후 다시 시도해 주세요.');
+     delete ledger.adStart;
+    }
     take(book,'shopAd/'+id);ads.gems=n;
    }
    add({gems:30});break;
+  }
+  // Season missions: the points and pass coins are paid here, once a period, from counts the server verified.
+  case 'passMission':{
+   const [kind,key]=String(id).split(':');requireRow(['daily','weekly'].includes(kind)&&String(id)===kind+':'+key);
+   const row=requireRow(seasonMissionRows(kind).find(r=>r.key===key));
+   const book=economyPeriod(ledger,kind,kind==='daily'?day:week);
+   if(row.claimed||book['passMission/'+key])rejectEconomyClaim();
+   requireEarned(row.value>=row.goal&&verifiedActivity(state,meta,kind)(key)>=row.goal);
+   take(book,'passMission/'+key);row.ledger.claimed[key]=true;
+   state.season.points=(state.season.points||0)+row.points;state.passCoins=(state.passCoins||0)+row.coins;
+   extra={points:row.points,coins:row.coins};break;
+  }
+  // Expeditions run on the server's clock: it records the departure and pays after the full journey.
+  case 'expeditionSend':case 'expedition':{
+   const trip=requireRow(numeric&&EXPEDITIONS[number]);
+   if(!featureOpen('explore'))throw Error(featureLockText('explore'));
+   // Journeys a device recorded before the server kept them are honoured once, when the ledger opens.
+   const trips=ledger.expeditions||=meta.server===true&&!meta.activity?.first?{}:Object.fromEntries((Array.isArray(state.expeditions)?state.expeditions:state.expeditions=[]).map((e,i)=>[i,e&&Number.isFinite(e.end)&&EXPEDITIONS[i]?{start:Math.min(now,Number(e.start)||now),end:Math.max(e.end,(Number(e.start)||now)+EXPEDITIONS[i][1]*3600000),hours:EXPEDITIONS[i][1]}:null]).filter(([,e])=>e));
+   if(source==='expeditionSend'){
+    if(trips[number])rejectEconomyClaim();
+    // Opening days follow the Korean calendar; a device a day apart (another time zone) is not turned away.
+    const weekday=new Date(now+9*3600000).getUTCDay();
+    if(![weekday,(weekday+1)%7,(weekday+6)%7].some(d=>trip[2].includes(d)))throw Error('해당 탐험이 열리는 요일에 파견하세요.');
+    trips[number]={start:now,end:now+trip[1]*3600000,hours:trip[1]};
+    state.expeditions[number]={region:number,...trips[number]};
+    return {source,id,rewards:{},count:1,expedition:{...trips[number]}};
+   }
+   const out=trips[number];
+   if(!out)rejectEconomyClaim();
+   if(now<out.end)throw Error('탐험이 아직 끝나지 않았습니다.');
+   delete trips[number];state.expeditions[number]=null;add(expeditionRewards(out.hours));count=1;break;
+  }
+  // A party raid lasts a minute; the server pays one at most every PARTY_RAID_MIN_MS of its own clock.
+  case 'partyRaid':{
+   requireRow(id==='clear');
+   if(!featureOpen('partyRaid'))throw Error(featureLockText('partyRaid'));
+   if(now-(Number(ledger.partyRaidAt)||0)<PARTY_RAID_MIN_MS)throw Error('레이드를 마친 뒤 받을 수 있습니다.');
+   ledger.partyRaidAt=now;
+   const {raidCoins,...prize}=PARTY_RAID_PRIZE,o=onlineState();
+   o.raidCoins+=raidCoins;add(prize);settleActivity(state,'raid');
+   if(state.partyRaid&&typeof state.partyRaid==='object')state.partyRaid.clears=(Number.isSafeInteger(state.partyRaid.clears)?state.partyRaid.clears:0)+1;
+   extra={raidCoins};count=1;break;
+  }
+  // The guild's daily mission: once a server day for a member (meta.guildMember), with three orders done.
+  case 'guildMission':{
+   requireRow(id==='daily');
+   if(meta.server===true&&meta.guildMember!==true)throw Error('길드에 가입한 뒤 받을 수 있습니다.');
+   const o=onlineState(),book=economyPeriod(ledger,'guildMission',onlineDay()),counted=verifiedActivity(state,meta,'daily');
+   if(book.paid||o.daily.mission)rejectEconomyClaim();
+   requireEarned(guildOrderRows(o).filter(row=>row.ready&&counted(row.key)>=row.goal).length>=3||meta.server!==true&&guildOrdersDone(o)>=3);
+   book.paid=true;o.daily.mission=true;
+   o.guildCoins+=GUILD_MISSION_PRIZE.guildCoins;o.contribution+=GUILD_MISSION_PRIZE.contribution;
+   add(GUILD_MISSION_PRIZE.rewards);extra={guildCoins:GUILD_MISSION_PRIZE.guildCoins};count=1;break;
   }
   // Repeatable expeditions have a persisted receipt with an ordinal and a capped game-derived payout.
   case 'rushEntry':{
@@ -689,15 +868,22 @@ function economyClaimRule(state,input,random,now,meta={}){
     const replayed=Number.isSafeInteger(meta.rushBosses)&&meta.rushBosses>=0?meta.rushBosses+RUSH_REPLAY_MARGIN:0;
     const bosses=Math.min(10,replayed,Math.max(0,Math.floor(Number(row.bosses)||0)));
     add({gems:10+bosses*3,summonTickets:bosses>=10?2:1});
+    if(bosses>0)settleActivity(state,'rush',bosses);
    }else{
     // Damage is capped by the server's certified replay (meta.worldDamage, the best replayed world boss run).
     const certified=Number.isSafeInteger(meta.worldDamage)&&meta.worldDamage>0?meta.worldDamage:0;
-    requireRow(row.attempt<=3);const earned=worldBoss.rewardForReceipt(row.attempt,Math.min(certified,Math.max(0,Number(row.damage)||0)));
+    requireRow(row.attempt<=3);const loot=worldBoss.lootForReceipt(row.attempt,Math.min(certified,Math.max(0,Number(row.damage)||0))),earned=loot.rewards;
     const old=ledger.worldLegacy;
     if(row.day===old?.day&&row.attempt<=old.completed&&Object.hasOwn(old.paid,row.attempt))rejectEconomyClaim();
     const earlier=row.day===old?.day?old.paid[row.attempt]||0:0;
     add({gems:Math.max(0,earned.gems-earlier)});
     if(advance)old.paid[row.attempt]=earned.gems;
+    // Materials, summon tickets and world boss coins are paid here as well (a device can no longer add them).
+    if(!advance){
+     const {gems,...materials}=earned;add(materials);
+     onlineState().worldBossCoins+=loot.coins;extra={worldBossCoins:loot.coins};
+     settleActivity(state,'worldBoss');
+    }
    }
    if(!advance){
     record.additional[row.attempt]=true;
@@ -1830,9 +2016,14 @@ function mineHit(){const run=s.mineRun;if(!run||Date.now()>=run.end||Date.now()-
 function mineReward(){const r=s.mineRun;if(!r)return 0;return 30+Math.floor(r.hits*.45)+Math.floor(Math.log10(Math.max(10,power()))*5)}
 function claimMine(){const r=s.mineRun;if(!r||Date.now()<r.end)return;const ore=mineReward();s.ore+=ore;s.stones+=Math.floor(ore/5);s.starIron+=Math.floor(ore/10);mineScene.cleanup();s.mineRun=null;paint();save();notice('채굴 완료 · 성운석 '+ore+' · 강화석 '+Math.floor(ore/5))}
 function updateMineDOM(){mineScene.refresh()}
-function sendExpedition(i){if(!guardFeature('explore')||!EXPEDITIONS[i]||s.expeditions[i])return;const e=EXPEDITIONS[i];if(!e[2].includes(new Date().getDay())){notice('해당 탐험이 열리는 요일에 파견하세요');return}const now=Date.now();s.expeditions[i]={region:i,start:now,end:now+e[1]*3600000,hours:e[1]};save();renderScreen()}
+function sendExpedition(i){if(!guardFeature('explore')||!EXPEDITIONS[i]||s.expeditions[i])return;const e=EXPEDITIONS[i];if(!e[2].includes(new Date().getDay())){notice('해당 탐험이 열리는 요일에 파견하세요');return}
+ // With a server save the journey runs on the server's clock ('expeditionSend' and 'expedition').
+ if(saveGuard.usesServer?.())return claimServerReward('expeditionSend',i,()=>{});
+ const now=Date.now();s.expeditions[i]={region:i,start:now,end:now+e[1]*3600000,hours:e[1]};save();renderScreen()}
 function expeditionRewards(hours){const coins=Math.floor(hours/8)-1,reward={relicShards:20*hours/8,stones:50*hours/8};if(coins>0)reward.rouletteCoins=coins;return reward}
-function claimExpedition(i){const e=s.expeditions[i];if(!e||Date.now()<e.end)return;const reward=expeditionRewards(e.hours);s.expeditions[i]=null;grant(reward);paint();save();notice('탐험 완료 · 유물 조각 '+reward.relicShards+' · 강화석 '+reward.stones+(reward.rouletteCoins?' · 일반 룰렛 코인 '+reward.rouletteCoins:''))}
+function claimExpedition(i){const e=s.expeditions[i];if(!e||Date.now()<e.end)return;
+ if(saveGuard.usesServer?.())return claimServerReward('expedition',i,result=>rewardNotice(result.rewards||{},'탐험 완료'));
+ const reward=expeditionRewards(e.hours);s.expeditions[i]=null;grant(reward);paint();save();notice('탐험 완료 · 유물 조각 '+reward.relicShards+' · 강화석 '+reward.stones+(reward.rouletteCoins?' · 일반 룰렛 코인 '+reward.rouletteCoins:''))}
 
 
 
@@ -3368,6 +3559,8 @@ function claimPassMission(kind,key){
  resetDay();
  const row=seasonMissionRows(kind).find(r=>r.key===key);
  if(!row||row.claimed||row.value<row.goal)return false;
+ // With a server save the points and pass coins are paid by the server's 'passMission' rule.
+ if(saveGuard.usesServer?.())return claimServerReward('passMission',kind+':'+key,result=>notice('시즌 포인트 +'+(result.points||0)+(result.coins?' · 패스 코인 +'+result.coins:'')));
  row.ledger.claimed[key]=true;
  s.season.points+=row.points;s.passCoins+=row.coins;
  save();paint();notice('시즌 포인트 +'+row.points+(row.coins?' · 패스 코인 +'+row.coins:''));return true;
@@ -4539,6 +4732,7 @@ function economyArenaRule(state,input){
  record.rating=Math.max(0,record.rating+prize.rating);record[duel.won?'wins':'losses']++;
  o.rating=record.rating;o.wins=record.wins;o.losses=record.losses;o.arenaCoins+=prize.coins;
  for(const [key,amount] of Object.entries(prize.rewards))state[key]=(state[key]||0)+amount;
+ recordPlayerActivity('arena',1,state);settleActivity(state,'arena');
  o.lastResult={kind:'arena',name:foe.name,job:foe.job,outfit:foe.outfit,weapon:foe.weapon,
   mine:{job:state.classId,outfit:String(outfitRigRank()),weapon:state.weapons?.[state.classId]?.skin||0},won:duel.won,duration:duel.duration,
   moves:duel.moves,events:duel.events,stats:duel.stats,playerMax:duel.playerMax,enemyMax:duel.enemyMax,rewards:prize.rewards,coinRewards:{arena:prize.coins},at:Date.now()};
@@ -5345,11 +5539,18 @@ function havenShopPopup(){
  return `<article class="nebula-shop-item">${art(item.art)}<div><h3>${item.name} ×${item.quantity}</h3><small>하루 ${item.limit}회 · 오늘 ${Math.max(0,item.limit-count)}회 남음</small></div><button class="gold-button purple" onclick="exchangeHavenItem('${item.id}')" ${sold||short?'disabled':''}>${sold?'오늘 교환 완료':havenCoin(kind)+c.name+' '+item.cost+' · '+(short?'코인 부족':'교환')}</button></article>`;
  }).join('')}</div>`;
 }
-function exchangeHavenItem(id){return onlineAct('townExchange',{id})}
+// The haven coin shops are settled by the shop rule ('town-' items): on the server with a server save.
+function exchangeHavenItem(id){
+ const item=TOWN_SHOP_ITEMS.find(row=>row.id===id);
+ if(!item||!guardFeature('havenShop')||dungeonRun||forgeBusy)return false;
+ const done=ok=>{if(ok)playSound('reward');return ok};
+ const result=buyListedShopItem('town-'+id);
+ return result&&typeof result.then==='function'?result.then(done):done(result);
+}
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b5a7f2b4eaf07455.js"></script><link rel="stylesheet" href="./game-bundle-b56bddd9372ae98b.css"><script src="./game-bundle-78a4d8a80319068d.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-c101fbeb8dd3144b.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b5a7f2b4eaf07455.js"></script><link rel="stylesheet" href="./game-bundle-b56bddd9372ae98b.css"><script src="./game-bundle-2e8429ba69529526.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-8e25449dbfe7df75.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
@@ -6768,7 +6969,7 @@ function boardInheritedTeam(state,stage){
  }catch{return []}
 }
 // A claim is written as day/stage/salt/recruiting/placement/turns.
-function boardRule(state,id,day){
+function boardRule(state,id,day,server=false){
  if(!minigameOpen('petBoard',state))throw Error(minigameLockText('petBoard'));
  const [stamp,number,salt,recruits,layout,record]=String(id).split('/'),n=Number(number);
  if(stamp!==day)throw Error('날짜가 바뀌었습니다. 오늘의 배치전을 다시 여세요.');
@@ -6776,6 +6977,8 @@ function boardRule(state,id,day){
  const book=minigameBook(state,'petBoard',day);
  if(!boardStageUnlocked(n,book.cleared))throw Error(boardStageLockText(n,book.cleared));
  if(book.cleared.includes(n))rejectEconomyClaim();
+ // The recruiting hands are seeded by the number the server dealt for the day ('petBoardDeal'), never by one a device picked.
+ if(server&&salt!==book.salt)throw Error('오늘의 배치전을 다시 열어 주세요.');
  const stage=boardStage(day,n),team=boardInheritedTeam(state,stage);
  const units=boardDraftRun(stage,salt,recruits,team).units,places=boardPlace(stage,units,layout);
  const result=boardReplay(stage,units,places,record);
@@ -7010,10 +7213,24 @@ function boardLegacySetupCells(stage,team,draft,saved){
  return cells;
 }
 // The log recreates sold cards, coins, recruits and merges. Only their final board cells need saving separately.
+// With a server save the day's recruiting hands are seeded by the number the server deals ('petBoardDeal').
+let boardDealAsked='';
+function requestBoardDeal(day){
+ if(boardDealAsked===day)return;
+ boardDealAsked=day;
+ saveGuard.command('claim',{source:'petBoardDeal',id:day}).then(result=>{
+  if(!result?.salt||boardDraft.day!==day||!boardDraft.provisional)return;
+  stopBoardBattle();boardDraft.draft=null;if(miniView==='petBoard')miniRefresh();
+ },()=>{}).finally(()=>setTimeout(()=>{if(boardDealAsked===day)boardDealAsked=''},5000));
+}
 function restoreBoardDraft(stage){
- const saved=s.boardSetups?.day===stage.day?s.boardSetups.stages?.[stage.n]:null;
+ const server=!!saveGuard.usesServer?.(),dealt=server?minigamePeek('petBoard',s,stage.day).salt:null;
+ let saved=s.boardSetups?.day===stage.day?s.boardSetups.stages?.[stage.n]:null;
+ // A draft begun before the server dealt is practice: the dealt number replaces it.
+ if(server&&dealt&&saved&&saved.salt!==dealt)saved=null;
+ if(server&&!dealt)requestBoardDeal(stage.day);
  const team=boardInheritedTeam(s,stage);
- const salt=(boardSeed(String(s.nickname||s.classId||'guest'))%46656).toString(36);
+ const salt=dealt||(boardSeed(String(s.nickname||s.classId||'guest'))%46656).toString(36);
  let draft,cells;
  if(saved){
   try{
@@ -7026,8 +7243,8 @@ function restoreBoardDraft(stage){
  if(fresh){draft=boardDraftOpen(stage,salt,team);cells=team.map(unit=>unit.cell)}
  const place=new Map();
  boardSavedCells(stage,draft.units,cells).forEach((cell,i)=>{if(cell>=0)place.set(draft.units[i].id,cell)});
- Object.assign(boardDraft,{draft,place,pick:-1,note:''});
- if(fresh||!saved.carryVersion)rememberBoardDraft();
+ Object.assign(boardDraft,{draft,place,pick:-1,note:'',provisional:server&&!dealt});
+ if(!boardDraft.provisional&&(fresh||!saved.carryVersion))rememberBoardDraft();
 }
 function rememberBoardDraft(){
  if(s.boardSetups?.day!==boardDraft.day||!Array.isArray(s.boardSetups.stages))s.boardSetups={day:boardDraft.day,stages:[]};

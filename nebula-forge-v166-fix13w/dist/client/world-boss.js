@@ -96,17 +96,17 @@ const worldBoss = (() => {
   return {damage,early,...loot};
  }
  function payWorldReceipt(o,n,row,rewards){
-  const {gems,...materials}=rewards;onlinePay(materials);
-  if(gems>0){
-   const advance=row.early===true,id=o.day+'/'+n+(advance?'/advance':'');
-   rememberEarnedRun('worldBoss',id,{day:o.day,attempt:n,advance,damage:Math.max(0,row.damage||0)});
-   scheduleEarnedClaims();
-  }
+  // The server pays the whole chest (materials, summon tickets, coins and diamonds) when it settles the receipt.
+  // Only the upgrade of a pre-update early kill still pays its materials here.
+  const advance=row.early===true,id=o.day+'/'+n+(advance?'/advance':''),{gems,...materials}=rewards;
+  if(advance){onlinePay(materials);if(!(gems>0))return}
+  rememberEarnedRun('worldBoss',id,{day:o.day,attempt:n,advance,damage:Math.max(0,row.damage||0)});
+  scheduleEarnedClaims();
  }
  function pay(o,n,row) {
   ledger(o)[n]=row;
   if(!o.daily.raidClaimed.includes(n))o.daily.raidClaimed.push(n);
-  o.worldBossCoins+=row.coins;
+  if(!saveGuard.usesServer()||row.early===true)o.worldBossCoins+=row.coins;
   return {ok:true,rewards:row.rewards,message:n+'회차 보상 · 월드보스 코인 +'+num(row.coins)};
  }
  // Pay any earned chests still present in an older save before its daily record rolls over.
@@ -470,7 +470,7 @@ const worldBoss = (() => {
   syncMusic();paint();if(view==='online'&&tab==='raid')document.querySelector('.wb-actions .wb-primary:not(:disabled),.wb-links button')?.focus();
  }
  function rewardTab(n){tab=String(n);render();}
- return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,captureForTrial,replayTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
+ return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,lootForReceipt:(attempt,damage)=>bundle(attempt,damage),captureForTrial,replayTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
 })();
 
 const priorWorldBossPopup=onlinePopup;

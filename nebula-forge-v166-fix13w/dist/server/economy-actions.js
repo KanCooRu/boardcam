@@ -1,11 +1,12 @@
 import {readPlayerSave,compareAndSwapPlayerSave,validateSaveData,hashSaveData,accountTag} from './save-store.js';
 import {limitedUpload} from './economy-protection.js';
-import {readLimitMemory,commandAllowance} from './progress-limits.js';
+import {readLimitMemory,commandAllowance,touchActivity,activityFacts} from './progress-limits.js';
+import {adProof} from './ad-verification.js';
 import {readVisits} from './attendance.js';
 import {resolveTrialRun} from './trial-runs.js';
 import {resolveTrialClaim} from './trial-ranking.js';
 import {rankedAction} from './rank-simulation.js';
-import {resolveGuildDonate} from './guild.js';
+import {resolveGuildDonate,memberOf} from './guild.js';
 import {resolveArenaDuel} from './community.js';
 
 const routes=new Map([
@@ -156,10 +157,16 @@ export async function economyRoute(request,db,path,options={}){
  return settle(db,owner,kind,command,save,options);
 }
 // Facts only the server knows, passed to the reward rules: its own attendance days, the certified
-// world boss damage, a replay of the boss rush, and (only where enabled) the test reward codes.
+// world boss damage, a replay of the boss rush, guild membership, an ad network's proof of a viewed ad,
+// and (only where enabled) the test reward codes.
 async function serverFacts(db,owner,kind,body,state,now,options){
  if(kind!=='claim')return {};
  switch(body.source){
+  case 'guildMission':return {guildMember:!!(await memberOf(db,owner))?.key};
+  case 'shopAd':{
+   const proof=await adProof(db,owner,state.economyClaims?.adStart,now);
+   return proof===undefined?{}:{adProof:proof===true};
+  }
   case 'attendance':case 'monthlyAttendance':return {attendance:await readVisits(db,owner,now)};
   case 'worldBoss':{
    const best=await db.prepare('SELECT damage FROM world_boss_bests WHERE owner=?').bind(owner).first();
@@ -195,8 +202,18 @@ async function settle(db,owner,kind,command,save,options={}){
   if(checked)checked.memory={...checked.memory,commands:allowance.next};
  }
  if(checked===null)return reply(409,save);
- const {data,memory:limitMemory}=checked;
+ const {data}=checked;
+ let limitMemory=checked.memory;
  const record={state:JSON.parse(data)};
+ // Reward rules read the activity the server counted itself (and the mission tier it recorded for the period).
+ let activity=null;
+ if(kind==='claim'){
+  if(!limitMemory){
+   const stored=(await readLimitMemory(db,owner)).memory;
+   limitMemory={...(stored||{}),activity:touchActivity(stored,record.state,null,now,0,!stored?.activity)};
+  }
+  activity=activityFacts(limitMemory.activity,now);
+ }
  let resolved;
  try{
   if(kind==='trialClaim')resolved=await resolveTrialClaim(db,owner,record.state,command.body,now);
@@ -205,7 +222,7 @@ async function settle(db,owner,kind,command,save,options={}){
   else if(kind==='trialStart'||kind==='trialFinish')resolved=await resolveTrialRun(db,owner,record.state,kind,command.body,now);
   else{
    const facts=await serverFacts(db,owner,kind,command.body,record.state,now,options);
-   resolved=rankedAction(record,{action:'economy',kind,input:command.body,meta:{...command.meta,...facts}},now);
+   resolved=rankedAction(record,{action:'economy',kind,input:command.body,meta:{...command.meta,...facts,server:true,...(activity?{activity}:{})}},now);
   }
  }catch(error){
   if(error.status===409)return reply(409,{...save,code:error.code||'already_claimed',error:error.message});

@@ -28,9 +28,15 @@ async function upload(owner,edit){
 }
 try{
  await name('honest','정직한기사');await name('forger','조작한기사');
- const honest=newGame('mage');Object.assign(honest,{stage:52,maxStage:52,campaignCleared:51,kills:2,gold:honest.gold+900,nickname:'정직한기사'});
+ const honest=newGame('mage');Object.assign(honest,{stage:4,maxStage:4,campaignCleared:3,kills:2,gold:honest.gold+900,nickname:'정직한기사'});
  const first=await expectStatus(200,post('honest',0,honest));
  assert.equal(first.body.data,JSON.stringify(honest));
+ // A stage far beyond the character's reach is not a new game's first record: it stops where one enemy still falls in time.
+ await name('sprinter','달려온기사');
+ const sprint=JSON.parse((await expectStatus(200,post('sprinter',0,{...newGame('mage'),stage:1,maxStage:700,campaignCleared:699}))).body.data);
+ assert.ok(sprint.maxStage>=20&&sprint.maxStage<=40&&sprint.campaignCleared<=sprint.maxStage,'reach '+sprint.maxStage);
+ // The rest follows an established account: the same character with the campaign's middle content open.
+ db.prepare('UPDATE player_saves SET data=? WHERE owner=?').run(JSON.stringify({...honest,stage:52,maxStage:52,campaignCleared:51}),'honest');
  const forged=newGame('archer');
  Object.assign(forged,{gems:9999999,forgeGuards:999,summonTickets:500,nickname:'조작한기사',soundVolume:20});
  for(const weapon of Object.values(forged.weapons))Object.assign(weapon,{plus:25,peakPlus:25});
@@ -46,15 +52,16 @@ try{
  const tampered=await upload('honest',s=>{s.petTickets+=10;s.petShards+=500;s.summonTickets+=500;s.rouletteCoins+=300;s.starIron+=100000;s.gold+=5e8;s.level+=900;s.maxStage+=600});
  const got=tampered.saved;
  assert.equal(got.petTickets,base.petTickets);assert.equal(got.petShards,base.petShards);
- assert.equal(got.summonTickets,base.summonTickets+22);assert.equal(got.rouletteCoins,base.rouletteCoins+4);
+ // Summon tickets and roulette coins are paid by the server alone (world boss, boss rush, expeditions, missions).
+ assert.equal(got.summonTickets,base.summonTickets);assert.equal(got.rouletteCoins,base.rouletteCoins);
  assert.ok(got.starIron>base.starIron&&got.starIron-base.starIron<2000,'starIron '+(got.starIron-base.starIron));
  assert.ok(got.gold>base.gold&&got.gold-base.gold<1e7,'gold '+(got.gold-base.gold));
- assert.ok(got.level-base.level<60&&got.maxStage>base.maxStage&&got.maxStage-base.maxStage<=100);
+ assert.ok(got.level-base.level<60&&got.maxStage===base.maxStage,'a stage beyond the reach of this character is not stored');
  const again=await upload('honest',s=>{s.summonTickets+=500;s.starIron+=100000});
  assert.equal(again.saved.summonTickets,got.summonTickets);assert.ok(again.saved.starIron-got.starIron<=1);
  now+=24*HOUR;
  const nextDay=await upload('honest',s=>{s.summonTickets+=500});
- assert.equal(nextDay.saved.summonTickets,again.saved.summonTickets+22);
+ assert.equal(nextDay.saved.summonTickets,again.saved.summonTickets);
  const play=await upload('honest',s=>{s.gold+=5000;s.ore+=40;s.stones+=12;s.kills+=3;s.xp=(s.xp||0)+90});
  assert.deepEqual(play.saved,play.sent);
  // Dismantling gear pays stones and star iron for the items made, and winning new dungeon tiers pays their prizes.
@@ -89,13 +96,22 @@ try{
  console.log('PASS tickets, coins and materials stop at their allowance, refill with time, and ordinary play, dismantling and spent entries pass unchanged');
  // Dungeon tiers are won back to back without entries. A long run of new tiers is stored as played,
  // and the gold mine and the armory never store a level past their last one (301 = level 300 cleared).
- const climbFrom=stored('honest').dungeonLevel;
- const climb=await upload('honest',s=>{s.dungeonLevel=[climbFrom[0]+150,climbFrom[1]+120,climbFrom[2]+200]});
+ // A new character's power reaches only the first tiers; a grown one's run is stored as played.
+ const weak=await upload('honest',s=>{s.dungeonLevel=s.dungeonLevel.map(n=>n+150)});
+ assert.ok(weak.saved.dungeonLevel.every(n=>n<=5),'tiers '+weak.saved.dungeonLevel);
+ await name('veteran','오래된기사');
+ const grown=newGame('warrior');
+ Object.assign(grown,{stage:52,maxStage:52,campaignCleared:51,level:300,stats:[601,251,201,301,121],relics:grown.relics.map(()=>50),gearSlotLevels:[0,15,15,15,15,15,15],nickname:'오래된기사'});
+ grown.gear.forEach(g=>{g.r=10;g.plus=15});for(const k of Object.keys(grown.skills))grown.skills[k]=100;
+ for(const w of Object.values(grown.weapons))Object.assign(w,{plus:25,peakPlus:25,grade:10,basic:false});
+ db.prepare('INSERT INTO player_saves(owner,revision,data,updated_at) VALUES(?,?,?,?)').run('veteran',1,JSON.stringify(grown),now-10000);
+ const climbFrom=stored('veteran').dungeonLevel;
+ const climb=await upload('veteran',s=>{s.dungeonLevel=[climbFrom[0]+150,climbFrom[1]+120,climbFrom[2]+200]});
  assert.deepEqual(climb.saved.dungeonLevel,climb.sent.dungeonLevel);
  now+=HOUR;
- const capped=await upload('honest',s=>{s.dungeonLevel=[380,412,climbFrom[2]+260]});
+ const capped=await upload('veteran',s=>{s.dungeonLevel=[380,412,climbFrom[2]+260]});
  assert.deepEqual(capped.saved.dungeonLevel,[301,301,climbFrom[2]+260]);
- console.log('PASS long runs of new dungeon tiers are stored as played; the gold mine and armory stop at level 300');
+ console.log('PASS new dungeon tiers are stored as far as the character\'s power reaches; the gold mine and armory stop at level 300');
 
  // Rewards need their condition in the stored record.
  for(const [source,id] of [['quest',0],['achievement',1],['newbie',0],['orderDaily','patrol'],['chestDaily',4],['orderWeekly','temper']]){

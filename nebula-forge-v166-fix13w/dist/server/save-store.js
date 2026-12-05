@@ -1,4 +1,4 @@
-import {limitedUpload} from './economy-protection.js';
+import {limitedUpload,promotedSnapshot} from './economy-protection.js';
 import {readLimitMemory,limitMemoryStatement} from './progress-limits.js';
 import {queueAdventureRecord} from './rank-records.js';
 // One authoritative revision per account. Device snapshots never select an older revision.
@@ -25,15 +25,21 @@ export async function readPlayerSave(db,owner){
  // Keep that record readable. The first request after registration promotes it.
  const registered=await db.prepare('SELECT 1 AS registered FROM nicknames WHERE owner=?').bind(owner).first();
  if(!registered)return legacy;
+ // The backup store accepted whatever a device sent. A snapshot becomes the account's record only through the
+ // first-upload check: goods the server never issued start again from a new game (settings and name kept).
+ let data;
+ // (The old store allowed larger files than an upload; the size of a record already held is not a reason to drop it.)
+ try{data=wellFormed(legacy.data)?promotedSnapshot(legacy.data,Date.now()):null}catch(error){console.error('[saves] legacy snapshot refused:',error?.message);data=null}
+ if(data===null)return null;
  await db.batch([
-  db.prepare(`INSERT OR IGNORE INTO player_saves(owner,revision,data,updated_at)
-   SELECT owner,revision,snapshot,updated_at FROM account_backups WHERE owner=? ORDER BY revision DESC LIMIT 1`).bind(owner),
+  db.prepare(`INSERT OR IGNORE INTO player_saves(owner,revision,data,updated_at) VALUES(?,?,?,?)`).bind(owner,legacy.revision,data,legacy.updatedAt),
+  // The recovery history keeps the device's snapshots as they were sent; nothing serves them back to a device.
   db.prepare(`INSERT OR IGNORE INTO player_save_history(owner,revision,data,saved_at)
    SELECT b.owner,b.revision,b.snapshot,b.updated_at FROM account_backups b
    JOIN player_saves s ON s.owner=b.owner WHERE b.owner=? AND b.revision<=s.revision`).bind(owner),
   pruneHistory(db,owner)
  ]);
- return await current()||legacy;
+ return await current();
 }
 
 // The caller supplies the full serialized state and the revision it was based on.
@@ -90,13 +96,16 @@ function wellTyped(game){
  }
  return true;
 }
+function wellFormed(data){
+ try{
+  const game=JSON.parse(data);
+  return !!game&&typeof game==='object'&&!Array.isArray(game)&&!game.testOnly&&wellTyped(game);
+ }catch{return false}
+}
 export function validateSaveData(data){
  if(typeof data!=='string')return 400;
  if(encoder.encode(data).length>SAVE_BYTES)return 413;
- try{
-  const game=JSON.parse(data);
-  return game&&typeof game==='object'&&!Array.isArray(game)&&!game.testOnly&&wellTyped(game)?200:400;
- }catch{return 400}
+ return wellFormed(data)?200:400;
 }
 export async function hashSaveData(text){
  const digest=await crypto.subtle.digest('SHA-256',encoder.encode(text));

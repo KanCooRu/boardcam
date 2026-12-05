@@ -3195,7 +3195,18 @@ function finishGiftAd(ad){
 function startGiftAd(kind){
  resetDay();const g=dailyGifts[kind];if(!g||!s.daily[g.flag]||giftAds(kind)>=2||pendingGiftAd)return false;
  const ad={kind,owner:s,day:s.day,amount:g.amount(),ends:Date.now()+3000};pendingGiftAd=ad;openMenu('rewardAd');
- ad.timer=setTimeout(()=>{if(pendingGiftAd===ad&&view==='rewardAd')render()},3020);return true;
+ const arm=()=>{ad.timer=setTimeout(()=>{if(pendingGiftAd===ad&&view==='rewardAd')render()},Math.max(0,ad.ends-Date.now())+20)};
+ if(kind==='gems'&&saveGuard.usesServer()){
+  // The server starts the ad: its clock decides when the reward opens, and its nonce (ad.nonce) is what an
+  // ad network's server-side verification will be asked about.
+  ad.ends=Infinity;
+  claimAccountReward('shopAdStart','gems:'+(giftAds('gems')+1),true).then(receipt=>{
+   if(pendingGiftAd!==ad)return;
+   if(!receipt){if(view==='rewardAd')dismissPopup();else cancelGiftAd();return}
+   ad.nonce=receipt.ad?.nonce;ad.ends=Date.now()+(receipt.ad?.seconds||3)*1000;arm();if(view==='rewardAd')render();
+  });
+ }else arm();
+ return true;
 }
 function collectTestAd(){const ad=pendingGiftAd;if(!ad||view!=='rewardAd'||document.hidden||Date.now()<ad.ends)return false;return finishGiftAd(ad)}
 function cancelGiftAd(){if(pendingGiftAd)clearTimeout(pendingGiftAd.timer);pendingGiftAd=null}

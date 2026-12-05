@@ -101,9 +101,14 @@ function guildRosterUI(o){
 function guildMissionsUI(o){
  const completed=guildOrdersDone(o),claimed=o.daily.mission;
  return `<div class="objective-heading"><h3>길드 임무 3개 달성</h3><span>매일 9시 · 한국</span></div>
- <div class="guild-bounty">${progressGauge('길드 임무 달성',completed,3)}<div><span>길드 코인 20 · 성운석 20 · 강화석 20</span>${button(claimed?'수령 완료':'보상 받기',"onlineAct('mission')",claimed||completed<3)}</div></div>
+ <div class="guild-bounty">${progressGauge('길드 임무 달성',completed,3)}<div><span>길드 코인 20 · 성운석 20 · 강화석 20</span>${button(claimed?'수령 완료':'보상 받기',"claimGuildMission()",claimed||completed<3)}</div></div>
  ${o.daily.legacyGuildReady&&!claimed?'<p>이전 임무 달성 보상을 받을 수 있습니다.</p>':''}${guildOrderRows(o).map(row=>renderOrder(row,'',guildOrderAction)).join('')}`;
 };
+// With a server save the guild's daily mission is paid by the server's 'guildMission' rule.
+function claimGuildMission(){
+ if(saveGuard.usesServer?.())return claimServerReward('guildMission','daily',result=>rewardNotice(result.rewards||{},'길드 임무 완료 · 길드 코인 +'+(result.guildCoins||0)));
+ return onlineAct('mission');
+}
 function setGuildSection(key){
  if(!['overview','missions','members'].includes(key))return;
  guildSection=key;render();$('content').scrollTop=0;

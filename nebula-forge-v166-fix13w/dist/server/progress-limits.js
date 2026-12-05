@@ -40,43 +40,102 @@ export function limitMemoryStatement(db,owner,memory,now){
 // Level groups whose rises must be paid for with the named resources (see upgradeSpend in run.js).
 const UPGRADE_FIELDS={stats:['stats'],relics:['relics'],skills:['skills'],pets:['pets'],constellation:['constellation','anvilAwakening']};
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
+const DAY=86400000,KST=9*3600000,ACTIVITY_DAYS=40;
+const dateOf=number=>new Date(number*DAY).toISOString().slice(0,10);
+// The game's own day and week (Korea, weeks from Monday), by the server's clock.
+export function serverPeriods(now){
+ const day=Math.floor((now+KST)/DAY);
+ return {day:dateOf(day),week:dateOf(day-(day+3)%7)};
+}
+const orderTier=stage=>stage>=600?2:stage>=100?1:0;
+const rise=(a,b)=>Math.max(0,Math.floor((Number(b)||0)-(Number(a)||0)));
+const levels=value=>Array.isArray(value)?value:value&&typeof value==='object'?Object.values(value):[];
+function rises(before,after){
+ const from=before&&typeof before==='object'?before:{},to=after&&typeof after==='object'?after:{};
+ let total=0;
+ for(const key of Object.keys(to))total+=rise(from[key],to[key]);
+ return total;
+}
+// What the server itself saw of play, kept with the allowances (never sent to the device) and read by the
+// reward rules as meta.activity: per Korean day, the accepted kills (k), items made (c), level rises (u),
+// dungeon tiers won and passes spent (d) and the seconds between uploads (t, at most fifteen minutes each).
+// It also records the mission tier of each period from the stage on record when the period began.
+// An account that was already playing when counting began keeps its device counts for that day and week (first).
+export function touchActivity(memory,before,after,now,since=0,legacy=false){
+ const periods=serverPeriods(now),known=memory?.activity;
+ const activity=known&&typeof known==='object'&&!Array.isArray(known)?structuredClone(known):{days:{},...(legacy?{first:periods}:{})};
+ activity.days=activity.days&&typeof activity.days==='object'?activity.days:{};
+ const stage=Number(before?.maxStage)||1,tier=activity.tier&&typeof activity.tier==='object'?activity.tier:{};
+ for(const [kind,period] of [['daily',periods.day],['weekly',periods.week]])if(tier[kind]?.period!==period)tier[kind]={period,tier:orderTier(stage)};
+ activity.tier=tier;
+ const row=activity.days[periods.day]||={};
+ if(before&&after){
+  const add=(key,n)=>{if(n>0)row[key]=(row[key]||0)+n};
+  add('k',rise(before.kills,after.kills));add('c',rise(before.crafted,after.crafted));
+  add('u',rises(before.stats,after.stats)+rises(before.relics,after.relics)+rises(before.skills,after.skills)+rises(before.pets,after.pets)+rises(before.gearSlotLevels,after.gearSlotLevels));
+  add('d',rises(before.dungeonLevel,after.dungeonLevel)+['goldPass','armoryPass','libraryPass'].reduce((n,key)=>n+rise(after[key],before[key]),0));
+  add('t',Math.floor(Math.min(900000,Math.max(0,since))/1000));
+ }
+ const oldest=dateOf(Math.floor((now+KST)/DAY)-ACTIVITY_DAYS);
+ for(const date of Object.keys(activity.days))if(date<oldest)delete activity.days[date];
+ return activity;
+}
+// The facts a reward rule reads: the counted days and the tier of the current day and week.
+export function activityFacts(activity,now){
+ const periods=serverPeriods(now),tier={};
+ for(const [kind,period] of [['daily',periods.day],['weekly',periods.week]])if(activity?.tier?.[kind]?.period===period)tier[kind]=activity.tier[kind].tier;
+ return {days:activity?.days||{},tier,...(activity?.first?{first:activity.first}:{})};
+}
 // Returns {trimmed,memory}, or null when the allowances cannot be computed (the upload is refused).
-export function limitUpload(before,proposed,memory,lastAt,now){
- let pace,upgrades;
- try{
-  pace=rankedAction({state:before},{action:'progressPace',next:{dungeonLevel:proposed.dungeonLevel,crafted:proposed.crafted,gear:Array.isArray(proposed.gear)?proposed.gear.length:0,
-   gearIds:Array.isArray(proposed.gear)?proposed.gear.map(g=>g?.id):[]}},now);
-  upgrades=rankedAction({state:before},{action:'upgradeSpend',next:{stats:proposed.stats,relics:proposed.relics,skills:proposed.skills,pets:proposed.pets,
-   constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening,campaignCleared:proposed.campaignCleared}},now);
- }catch(error){
-  console.error('[limits] pace failed:',error?.message);
-  return null;
- }
+export function limitUpload(before,proposed,memory,lastAt,now,known=true){
  const since=Math.max(0,now-(memory?.at??lastAt??now));
- const stock={},trimmed=[],closed=[],room={};
- // First pass: what each allowance holds now, and the largest value each resource could reach.
- for(const [name,{path,hourly,hold,credit=0,had:known}] of Object.entries(pace)){
-  if(!hold)closed.push(name);
-  const had=Number(known??read(before,path))||0;
-  // A value sent as text, null or another type is stored as the server's previous value.
-  const wants=read(proposed,path);
-  if(wants!==undefined&&!finite(wants)){write(proposed,path,had);trimmed.push(name)}
-  const saved=memory?.closed?.includes(name)?hold:memory?.stock?.[name];
-  const kept=Math.max(0,Math.min(hold,(Number.isFinite(saved)?saved:hold)+hourly*since/HOUR));
-  room[name]={had,kept,credit,most:had+kept+credit};
+ const elapsed=Math.max(0,now-(lastAt??now))/1000;
+ const trimmed=[];
+ let pace,upgrades,stock,closed,room,spend;
+ // A level rise the upload cannot pay for is returned to the stored level, and the allowances are then
+ // worked out again for the character that remains: yields follow the character that was really paid for.
+ for(let pass=0;;pass++){
+  try{
+   pace=rankedAction({state:before},{action:'progressPace',next:proposed,elapsed},now);
+   upgrades=rankedAction({state:before},{action:'upgradeSpend',next:{stats:proposed.stats,relics:proposed.relics,skills:proposed.skills,pets:proposed.pets,
+    constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening,campaignCleared:proposed.campaignCleared}},now);
+  }catch(error){
+   console.error('[limits] pace failed:',error?.message);
+   return null;
+  }
+  stock={};closed=[];room={};spend={};
+  // First pass: what each allowance holds now, and the largest value each resource could reach.
+  for(const [name,{path,hourly,hold,credit=0,had:known}] of Object.entries(pace)){
+   if(!hold)closed.push(name);
+   const had=Number(known??read(before,path))||0;
+   // A value sent as text, null or another type is stored as the server's previous value.
+   const wants=read(proposed,path);
+   if(wants!==undefined&&!finite(wants)){write(proposed,path,had);trimmed.push(name)}
+   const saved=memory?.closed?.includes(name)?hold:memory?.stock?.[name];
+   const kept=Math.max(0,Math.min(hold,(Number.isFinite(saved)?saved:hold)+hourly*since/HOUR));
+   room[name]={had,kept,credit,most:had+kept+credit};
+  }
+  // Level rises are paid for: a rise whose price the resource cannot cover within its allowance
+  // (or a level outside the game's limits) is returned to the stored level.
+  let reverted=false;
+  for(const [group,row] of Object.entries(upgrades)){
+   let ok=row.ok;
+   for(const [resource,amount] of Object.entries(row.spend))
+    if(ok&&room[resource]&&(Number(read(proposed,pace[resource].path))||0)+(spend[resource]||0)+amount>room[resource].most)ok=false;
+   if(ok){for(const [resource,amount] of Object.entries(row.spend))spend[resource]=(spend[resource]||0)+amount;continue}
+   const [field,...also]=UPGRADE_FIELDS[group];
+   proposed[field]=structuredClone(row.from[field]??row.from);
+   for(const key of also)delete proposed[key];
+   trimmed.push('spend.'+group);reverted=true;
+  }
+  if(!reverted||pass>=Object.keys(UPGRADE_FIELDS).length)break;
  }
- // Level rises are paid for: a rise whose price the resource cannot cover within its allowance
- // (or a level outside the game's limits) is returned to the stored level.
- const spend={};
- for(const [group,row] of Object.entries(upgrades)){
-  let ok=row.ok;
-  for(const [resource,amount] of Object.entries(row.spend))
-   if(ok&&room[resource]&&(Number(read(proposed,pace[resource].path))||0)+(spend[resource]||0)+amount>room[resource].most)ok=false;
-  if(ok){for(const [resource,amount] of Object.entries(row.spend))spend[resource]=(spend[resource]||0)+amount;continue}
-  const [field,...also]=UPGRADE_FIELDS[group];
-  proposed[field]=structuredClone(row.from[field]??row.from);
-  for(const key of also)delete proposed[key];
-  trimmed.push('spend.'+group);
+ // One ore makes one item: items made are paid for with ore like any other rise.
+ const made=Math.floor((Number(proposed.crafted)||0)-(Number(before.crafted)||0));
+ if(made>0&&room.ore){
+  const fits=Math.max(0,Math.min(made,Math.floor(room.ore.most-(Number(read(proposed,pace.ore.path))||0)-(spend.ore||0))));
+  if(fits<made){proposed.crafted=(Number(before.crafted)||0)+fits;trimmed.push('crafted')}
+  spend.ore=(spend.ore||0)+fits;
  }
  for(const [name,{path,most}] of Object.entries(pace)){
   const {had,kept,credit}=room[name];
@@ -99,5 +158,7 @@ export function limitUpload(before,proposed,memory,lastAt,now){
    if(Number.isFinite(count)&&!(claimed[key]>=count)){claimed[key]=count;trimmed.push('admissions.'+key)}
   }
  }
- return {trimmed,memory:{at:now,stock,closed,commands:memory?.commands}};
+ // An account stored before the server counted activity keeps its device counts for the day and week in progress.
+ const activity=touchActivity(memory,before,proposed,now,since,known&&!memory?.activity);
+ return {trimmed,memory:{at:now,stock,closed,commands:memory?.commands,activity}};
 }

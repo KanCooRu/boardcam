@@ -1111,9 +1111,14 @@ function guildRosterUI(o){
 function guildMissionsUI(o){
  const completed=guildOrdersDone(o),claimed=o.daily.mission;
  return `<div class="objective-heading"><h3>길드 임무 3개 달성</h3><span>매일 9시 · 한국</span></div>
- <div class="guild-bounty">${progressGauge('길드 임무 달성',completed,3)}<div><span>길드 코인 20 · 성운석 20 · 강화석 20</span>${button(claimed?'수령 완료':'보상 받기',"onlineAct('mission')",claimed||completed<3)}</div></div>
+ <div class="guild-bounty">${progressGauge('길드 임무 달성',completed,3)}<div><span>길드 코인 20 · 성운석 20 · 강화석 20</span>${button(claimed?'수령 완료':'보상 받기',"claimGuildMission()",claimed||completed<3)}</div></div>
  ${o.daily.legacyGuildReady&&!claimed?'<p>이전 임무 달성 보상을 받을 수 있습니다.</p>':''}${guildOrderRows(o).map(row=>renderOrder(row,'',guildOrderAction)).join('')}`;
 };
+// With a server save the guild's daily mission is paid by the server's 'guildMission' rule.
+function claimGuildMission(){
+ if(saveGuard.usesServer?.())return claimServerReward('guildMission','daily',result=>rewardNotice(result.rewards||{},'길드 임무 완료 · 길드 코인 +'+(result.guildCoins||0)));
+ return onlineAct('mission');
+}
 function setGuildSection(key){
  if(!['overview','missions','members'].includes(key))return;
  guildSection=key;render();$('content').scrollTop=0;
@@ -1286,7 +1291,7 @@ const guildHall=(()=>{
    saveGuard.command('guildDonate',{id:String(donatedToday()+1)}).then(result=>{
     busy=false;
     // fix13s: a server donation counts for the daily/weekly '길드 기부' missions and the limited-roulette goal, like practice play did.
-    if(result){try{recordWheelGoal('guild');recordPlayerActivity('guild');save()}catch(e){}rewardNotice(result.rewards||{},'길드 기부 완료 · 길드 코인 +'+(result.guildCoins||GUILD_DONATION.coins));playSound?.('reward');refresh()}
+    if(result){rewardNotice(result.rewards||{},'길드 기부 완료 · 길드 코인 +'+(result.guildCoins||GUILD_DONATION.coins));playSound?.('reward');refresh()}
     else redraw();
    }).catch(e=>{busy=false;notice(e?.message||'기부하지 못했습니다.');redraw()});
   }
@@ -1961,17 +1966,17 @@ const worldBoss = (() => {
   return {damage,early,...loot};
  }
  function payWorldReceipt(o,n,row,rewards){
-  const {gems,...materials}=rewards;onlinePay(materials);
-  if(gems>0){
-   const advance=row.early===true,id=o.day+'/'+n+(advance?'/advance':'');
-   rememberEarnedRun('worldBoss',id,{day:o.day,attempt:n,advance,damage:Math.max(0,row.damage||0)});
-   scheduleEarnedClaims();
-  }
+  // The server pays the whole chest (materials, summon tickets, coins and diamonds) when it settles the receipt.
+  // Only the upgrade of a pre-update early kill still pays its materials here.
+  const advance=row.early===true,id=o.day+'/'+n+(advance?'/advance':''),{gems,...materials}=rewards;
+  if(advance){onlinePay(materials);if(!(gems>0))return}
+  rememberEarnedRun('worldBoss',id,{day:o.day,attempt:n,advance,damage:Math.max(0,row.damage||0)});
+  scheduleEarnedClaims();
  }
  function pay(o,n,row) {
   ledger(o)[n]=row;
   if(!o.daily.raidClaimed.includes(n))o.daily.raidClaimed.push(n);
-  o.worldBossCoins+=row.coins;
+  if(!saveGuard.usesServer()||row.early===true)o.worldBossCoins+=row.coins;
   return {ok:true,rewards:row.rewards,message:n+'회차 보상 · 월드보스 코인 +'+num(row.coins)};
  }
  // Pay any earned chests still present in an older save before its daily record rolls over.
@@ -2335,7 +2340,7 @@ const worldBoss = (() => {
   syncMusic();paint();if(view==='online'&&tab==='raid')document.querySelector('.wb-actions .wb-primary:not(:disabled),.wb-links button')?.focus();
  }
  function rewardTab(n){tab=String(n);render();}
- return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,captureForTrial,replayTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
+ return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,lootForReceipt:(attempt,damage)=>bundle(attempt,damage),captureForTrial,replayTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
 })();
 
 const priorWorldBossPopup=onlinePopup;
@@ -4100,7 +4105,7 @@ const partyRaid=(()=>{
   if(!Number.isSafeInteger(p.clears))p.clears=Math.floor(bounded(p.tier||0,0,Number.MAX_SAFE_INTEGER));
   if(!Number.isFinite(p.best))p.best=0;delete p.tier;return p;
  }
- function payout(){return {raidCoins:30,gold:800,stones:15}}
+ function payout(){return {...PARTY_RAID_PRIZE}}
  function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span aria-label="'+name+' '+num(n)+'" title="'+name+'">'+icon+num(n)+'</span>').join('')+'</div>'}
  function lobby(){
   return '<section class="party-lobby"><div class="party-cover"><div class="party-cover-monster"></div><header><small>월식의 천문대</small><h2>'+bossName+'</h2><span>60초 · 무한 체력</span></header><button class="party-info" aria-label="레이드 안내" onclick="openMenu(\'partyRaidHelp\')"><ui-mark data-shape=bang aria-hidden=true></ui-mark></button></div>'+
@@ -4295,8 +4300,10 @@ const partyRaid=(()=>{
  }
  function settle(r){
   if(r.owner!==s||r.result!=='done'||r.settled)return null;
-  const p=progress(),reward=payout();r.settled=true;p.clears++;p.best=Math.max(p.best,r.damage);
-  onlineState().raidCoins+=reward.raidCoins;grant({gold:reward.gold,stones:reward.stones});save();return reward;
+  const p=progress(),reward=payout();r.settled=true;p.best=Math.max(p.best,r.damage);
+  // With a server save the raid's coins, gold and stones are paid by the server's 'partyRaid' rule.
+  if(saveGuard.usesServer?.()){save();claimAccountReward('partyRaid','clear',true);return reward}
+  p.clears++;onlineState().raidCoins+=reward.raidCoins;grant({gold:reward.gold,stones:reward.stones});save();return reward;
  }
  function command(mode){
   if(!run||run.phase!=='battle'||!dialog||leaving||run.result||document.hidden||Date.now()>=run.deadline)return false;

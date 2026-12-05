@@ -1,78 +1,119 @@
- // The most each device-earned value can rise through uninterrupted play, from the game's own formulas.
+ // The most each device-earned value can rise through play, from the game's own formulas.
  // hourly refills an allowance up to hold; credit is added for this upload alone.
- function progressPace(next){
-  // Attack cadence allows about three kills a second on waves, and seven on the final boss once it falls in one hit.
-  const stage=Math.max(1,Math.min(CAMPAIGN_LIMIT,Math.floor(Number(s.maxStage)||1)+20));
-  const KILLS=stage>=CAMPAIGN_LIMIT?26500:12000,RUNS=9;
-  const stack=campaignMaterialStack(stage),away=offlineGains(86400);
+ // Kills are counted at the attack cadence, but what they pay follows the character: a stage pays at the rate
+ // its enemies can fall to this character (PACE_KILL_MARGIN times its expected damage, which covers skills,
+ // critical bursts and double speed), and a stage counts as reached only while one enemy takes no longer than
+ // PACE_REACH_SECONDS. Tickets, coins, season points and entry passes are paid by the server alone.
+ const PACE_KILL_MARGIN=10,PACE_DUNGEON_MARGIN=2.5;
+ const paceCount=value=>Number.isFinite(value)?Math.max(0,Math.floor(value)):0;
+ const paceCadence=stage=>stage>=CAMPAIGN_LIMIT?26500:12000;
+ // What the character now in s can do: the stage it reaches from `from` (no further than `wanted`), the best
+ // hourly yields over the stages up to there, the dungeon tier within its power and the offline yields.
+ function paceSheet(from,wanted,tierWanted,elapsed){
+  const dps=Math.max(1,combatPower()),at=s.stage;
+  const need=n=>{s.stage=n;return maxHp()/dps};
+  let reach=from;
+  for(let n=from+1;n<=wanted;n++){if(n%10&&need(n)>PACE_REACH_SECONDS)break;reach=n}
+  const top=Math.min(CAMPAIGN_LIMIT,reach+20),stages=new Set([1,top]);
+  for(let i=1;i<48;i++)stages.add(Math.max(1,Math.round(top*i/48)));
+  for(let n=Math.max(1,top-24);n<=top;n++)stages.add(n);
+  const best={gold:0,stack:0,relic:0,xp:0};
+  for(const n of stages){
+   const rate=Math.min(paceCadence(n),3600*PACE_KILL_MARGIN/Math.max(.001,need(n))),stack=campaignMaterialStack(n);
+   const xpKill=4+Math.floor(campaignEconomyStage(n)/4);
+   best.gold=Math.max(best.gold,rate*campaignKillGold(n));best.stack=Math.max(best.stack,rate*stack);
+   best.relic=Math.max(best.relic,rate*(stack+2));best.xp=Math.max(best.xp,rate*(xpKill+Math.round(xpKill/9)));
+  }
+  s.stage=at;
+  const strength=power()*PACE_DUNGEON_MARGIN;
+  let tier=1;
+  while(tier<tierWanted&&recommendedPower(tier)<=strength)tier++;
+  const mineOre=30+Math.floor(800*.45)+Math.floor(Math.log10(Math.max(10,power()))*5);
+  return {reach,top,...best,tier,mineOre,away:offlineGains(elapsed)};
+ }
+ function progressPace(next,sheet,elapsed){
+  const RUNS=9,stack=campaignMaterialStack(sheet.top);
   const tier=i=>materialTier(s.dungeonLevel?.[i]);
   const prize=(i,n)=>materialDungeonLoot(i,n);
   const best=i=>prize(i,tier(i)+5);
-  const count=value=>Number.isFinite(value)?Math.max(0,Math.floor(value)):0;
+  const count=paceCount;
   const daily=amount=>({hourly:amount/24,hold:amount});
-  // A source counts once its content is open.
-  const open=key=>s.maxStage>featureStage(key),none={hourly:0,hold:0};
+  const none={hourly:0,hold:0};
   const steady=(hourly,extra=0)=>({hourly,hold:hourly*2+extra});
   // New dungeon tiers are won back to back without entries, one a second at most (the guardian
-  // can fall to the first strike). A burst may cover a capped dungeon's whole range.
+  // can fall to the first strike). A burst may cover a capped dungeon's whole range, as far as the
+  // character's power reaches (sheet.tier).
   const CLIMB_HOLD=MATERIAL_MAX_LEVEL;
+  const climbTop=i=>Math.max(tier(i),Math.min(materialLevelCap(i)+1,sheet.tier));
   // Winning a new dungeon tier pays once without an entry. Credit exactly those first wins.
   const first={};
   for(let i=0;i<3;i++){
-   const top=Math.min(tier(i)+CLIMB_HOLD,materialLevelCap(i)+1,materialTier(next?.dungeonLevel?.[i]));
+   const top=Math.min(tier(i)+CLIMB_HOLD,climbTop(i),materialTier(next?.dungeonLevel?.[i]));
    for(let n=tier(i);n<top;n++)for(const [key,amount] of Object.entries(prize(i,n)))first[key]=(first[key]||0)+amount;
   }
   // A sixty-second mine run registers one strike every 120ms at most, plus the automatic strikes.
-  const mineOre=30+Math.floor(800*.45)+Math.floor(Math.log10(Math.max(10,power()))*5);
-  const trips=EXPEDITIONS.length*3;
-  // Field ore: one roll a kill, doubled at weekends. Offline hunting and the mine add the rest.
-  const oreHour=KILLS*Math.min(.9,.45*(1+count(s.legacyGrowth?.[2])*.05))*stack*2+90*(15+2*stack)+mineOre*RUNS/24+60;
-  const ore=steady(oreHour,away.ore*1.5+mineOre*RUNS+700);
+  const mineOre=sheet.mineOre;
+  // Time away is credited from the server's clock: what the stored bank held, plus what the time since the
+  // last stored record can have added, less what the upload still keeps in the bank.
+  const bank=s.offlineRewards||{},banked=next?.offlineRewards||{},away={};
+  for(const key of ['seconds','gold','ore','xp']){
+   const allowed=key==='seconds'?Math.ceil(elapsed)+60:Math.ceil(sheet.away[key]*1.1)+(key==='gold'?0:2);
+   away[key]={allowed,spent:Math.max(0,count(bank[key])+allowed-Math.min(count(banked[key]),count(bank[key])+allowed))};
+  }
+  // Field ore: one roll a kill, doubled at weekends. The mine adds the rest.
+  const oreHour=sheet.stack*Math.min(.9,.45*(1+count(s.legacyGrowth?.[2])*.05))*2+90*(15+2*stack)+mineOre*RUNS/24+60;
+  const ore={...steady(oreHour,mineOre*RUNS+700),credit:away.ore.spent};
   // One ore makes one item and an item is dismantled once. Dismantled items are those
   // the bag held or this upload made that the uploaded bag no longer holds.
-  const made=Math.max(0,Math.min(count(next?.crafted)-count(s.crafted),count(s.ore)+ore.hold));
+  const made=Math.max(0,Math.min(count(next?.crafted)-count(s.crafted),count(s.ore)+ore.hold+ore.credit));
   // Items that left the stored bag pay their exact value. Items made and dismantled within
   // this upload pay twice the forge's average for its level, which covers a lucky batch.
-  const stored=Array.isArray(s.gear)?s.gear:[],kept=new Set(Array.isArray(next?.gearIds)?next.gearIds:[]);
+  const stored=Array.isArray(s.gear)?s.gear:[],kept=new Set(Array.isArray(next?.gear)?next.gear.map(g=>g?.id):[]);
   const left=stored.filter(g=>g&&!kept.has(g.id));
-  const fresh=Math.max(0,count(next?.gear)-(stored.length-left.length));
+  const fresh=Math.max(0,kept.size-(stored.length-left.length));
   const melted=Math.max(0,made-fresh);
   const odds=forgeProb(Math.min(FORGE_MAX_LEVEL,count(s.forgeLevel)+2));
   const average=value=>odds.reduce((sum,chance,r)=>sum+chance/100*value({r,plus:0}),0);
   const salvaged=value=>left.reduce((sum,g)=>sum+(Number(value(g))||0),0)+(melted?Math.ceil(melted*average(value)*2)+value({r:10,plus:0}):0);
-  const xpKill=4+Math.floor(campaignEconomyStage(stage)/4);
-  const xpHour=(xpKill+Math.round(xpKill/9))*KILLS+720;
+  const xpHour=sheet.xp+720;
   const climb=xp=>{
    let level=Math.max(1,count(s.level)),gained=0;
    while(level<9999&&gained<5000&&xp>=playerXpGoal(level)){xp-=playerXpGoal(level);level++;gained++}
    return gained+(level<9999?xp/playerXpGoal(level):0);
   };
-  const goldHour=campaignKillGold(stage)*KILLS+best(0).gold*RUNS/24+60000;
+  const goldHour=sheet.gold+best(0).gold*RUNS/24+60000;
   const pace={
-   gold:{path:['gold'],hourly:goldHour,hold:Math.max(goldHour*2,away.gold*1.5)+best(0).gold*RUNS+150000},
+   gold:{path:['gold'],hourly:goldHour,hold:goldHour*2+best(0).gold*RUNS+150000,credit:away.gold.spent},
    ore:{path:['ore'],...ore},
-   stones:{path:['stones'],...steady(KILLS*2*stack+3000+(best(1).stones+mineOre/5)*RUNS/24,(best(1).stones+mineOre/5)*RUNS+50*trips+1000),
+   stones:{path:['stones'],...steady(sheet.stack*2+3000+(best(1).stones+mineOre/5)*RUNS/24,(best(1).stones+mineOre/5)*RUNS+1000),
     credit:salvaged(salvageStones)},
    starIron:{path:['starIron'],...daily((best(1).starIron+Math.floor(mineOre/10))*RUNS),
     credit:salvaged(salvageIron)},
-   shards:{path:['shards'],...steady(KILLS/90*2*stack+200+best(2).shards*RUNS/24,best(2).shards*RUNS+500)},
-   relicShards:{path:['relicShards'],...steady(KILLS/90*(stack+2)+50,20*trips+150)},
-   // Tickets, coins and companion shards come from the server. The device adds only
-   // the world boss's summon tickets, the long expeditions' coins and the daily mission pass coins.
-   petShards:{path:['petShards'],hourly:0,hold:0},
-   costumeShards:{path:['costumeShards'],hourly:0,hold:0},
-   petTickets:{path:['petTickets'],hourly:0,hold:0},
-   summonTickets:{path:['summonTickets'],...(open('worldBoss')?daily(22):none)},
-   rouletteCoins:{path:['rouletteCoins'],...(open('explore')?daily(4):none)},
-   passCoins:{path:['passCoins'],...daily(40)},
-   // Arena coins are paid only by the server's duel settlement.
-   arenaCoins:{path:['onlineTest','arenaCoins'],hourly:0,hold:0},
-   seasonPoints:{path:['season','points'],...daily(300)},
-   level:{path:['level'],hourly:climb(xpHour),hold:Math.max(3,climb(xpHour*2+away.xp*1.5))},
-   kills:{path:['kills'],hourly:KILLS*1.2,hold:KILLS/4},
-   // Nine kills a stage: at best a stage every two seconds.
-   maxStage:{path:['maxStage'],hourly:1800,hold:100},
-   campaignCleared:{path:['campaignCleared'],hourly:1800,hold:100}
+   shards:{path:['shards'],...steady(sheet.stack/90*2+200+best(2).shards*RUNS/24,best(2).shards*RUNS+500)},
+   relicShards:{path:['relicShards'],...steady(sheet.relic/90+50,150)},
+   // Tickets, coins, companion shards, season points and the haven wallets come from the server alone:
+   // the world boss, expeditions, season missions, the party raid, donations and the coin shops are settled there.
+   petShards:{path:['petShards'],...none},
+   costumeShards:{path:['costumeShards'],...none},
+   petTickets:{path:['petTickets'],...none},
+   summonTickets:{path:['summonTickets'],...none},
+   rouletteCoins:{path:['rouletteCoins'],...none},
+   passCoins:{path:['passCoins'],...none},
+   arenaCoins:{path:['onlineTest','arenaCoins'],...none},
+   guildCoins:{path:['onlineTest','guildCoins'],...none},
+   worldBossCoins:{path:['onlineTest','worldBossCoins'],...none},
+   raidCoins:{path:['onlineTest','raidCoins'],...none},
+   seasonPoints:{path:['season','points'],...none},
+   offlineSeconds:{path:['offlineRewards','seconds'],...none,credit:away.seconds.allowed},
+   offlineGold:{path:['offlineRewards','gold'],...none,credit:away.gold.allowed},
+   offlineOre:{path:['offlineRewards','ore'],...none,credit:away.ore.allowed},
+   offlineXp:{path:['offlineRewards','xp'],...none,credit:away.xp.allowed},
+   level:{path:['level'],hourly:climb(xpHour),hold:Math.max(3,climb(xpHour*2)),credit:away.xp.spent?climb(away.xp.spent):0},
+   // Half an hour of play may arrive in one upload (a tunnel, a flight mode): kills and stages hold that much.
+   kills:{path:['kills'],hourly:paceCadence(sheet.top)*1.2,hold:paceCadence(sheet.top)/2},
+   // Nine kills a stage: at best a stage every two seconds, and no further than the character's reach.
+   maxStage:{path:['maxStage'],hourly:1800,hold:900,most:Math.max(count(s.maxStage),sheet.reach)},
+   campaignCleared:{path:['campaignCleared'],hourly:1800,hold:900,most:Math.max(count(s.campaignCleared),sheet.reach)}
   };
   // Constellation stars are bought with star iron and one starlight each. Starlight refills one a day
   // up to a stock of sixty, so a rise is never beyond that stock plus a day's refill, and never beyond
@@ -83,9 +124,9 @@
    {path:['constellation'],had:constellationLevel(s),hourly:Math.min(ironDay/starCost,CONSTELLATION.daily)/24,hold:Math.min(ironRise,CONSTELLATION.bank+CONSTELLATION.daily)}:
    {path:['constellation'],had:constellationLevel(s),...none};
   // most: a stored level above the cap means the last level is cleared (see materialLevelCap).
-  for(let i=0;i<3;i++)pace['dungeon'+i]={path:['dungeonLevel',i],hourly:3600,hold:CLIMB_HOLD,most:materialLevelCap(i)+1};
-  // The three free daily entries are counted apart. Stored passes come from the coin shops, three a day each.
-  for(const {resource} of Object.values(ENTRY_PASSES))pace[resource]={path:[resource],...(open('havenShop')?daily(4):none)};
+  for(let i=0;i<3;i++)pace['dungeon'+i]={path:['dungeonLevel',i],hourly:3600,hold:CLIMB_HOLD,most:climbTop(i)};
+  // Entry passes are sold by the server (diamonds and the haven coin shops).
+  for(const {resource} of Object.values(ENTRY_PASSES))pace[resource]={path:[resource],...none};
   for(const [key,amount] of Object.entries(first))if(pace[key])pace[key].credit=(pace[key].credit||0)+amount;
   // Retired or server-only levels never rise on the device. The first constellation release stored its level as
   // anvilAwakening (now read through constellationLevel); the retired legacy growth tree is a fixed bonus.
@@ -153,8 +194,25 @@
  if(command.action==='progressPace'){
   // Always read the stored record through the game's migration, so a record missing or mistyping
   // an older field is paced from normalized values instead of failing the pace (which rejects the upload).
-  s=migrate(structuredClone(record.state));
-  return progressPace(command.next);
+  const next=command.next&&typeof command.next==='object'?command.next:{};
+  const elapsed=Math.max(0,Math.min(86400,Number(command.elapsed)||0));
+  const stored=migrate(structuredClone(record.state));
+  const from=Math.max(1,paceCount(stored.maxStage)),wanted=Math.min(CAMPAIGN_LIMIT,Math.max(from,paceCount(next.maxStage),paceCount(next.campaignCleared)));
+  const tierWanted=Math.min(20000,Math.max(1,...[0,1,2].map(i=>materialTier(next.dungeonLevel?.[i]))));
+  // The uploaded character's rises are paid for (see upgradeSpend), so yields follow the stronger of the stored
+  // and the uploaded character: play between two uploads is done by something in between.
+  s=stored;const sheet=paceSheet(from,wanted,tierWanted,elapsed);
+  if(Object.keys(next).length){
+   // An upload the game's own migration cannot read is paced by the stored character alone.
+   let fresh=null;
+   try{s=migrate(structuredClone(next));fresh=paceSheet(from,wanted,tierWanted,elapsed)}catch{fresh=null}
+   if(fresh){
+    for(const key of ['reach','top','gold','stack','relic','xp','tier','mineOre'])if(Number.isFinite(fresh[key]))sheet[key]=Math.max(sheet[key],fresh[key]);
+    for(const key of ['seconds','gold','ore','xp'])if(Number.isFinite(fresh.away[key]))sheet.away[key]=Math.max(sheet.away[key],fresh.away[key]);
+   }
+  }
+  s=stored;
+  return progressPace(next,sheet,elapsed);
  }
  if(command.action==='upgradeSpend'){
   // The resources the level rises from the stored record to an upload cost at the game's own prices.

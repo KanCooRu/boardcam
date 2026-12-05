@@ -207,9 +207,14 @@ function mineHit(){const run=s.mineRun;if(!run||Date.now()>=run.end||Date.now()-
 function mineReward(){const r=s.mineRun;if(!r)return 0;return 30+Math.floor(r.hits*.45)+Math.floor(Math.log10(Math.max(10,power()))*5)}
 function claimMine(){const r=s.mineRun;if(!r||Date.now()<r.end)return;const ore=mineReward();s.ore+=ore;s.stones+=Math.floor(ore/5);s.starIron+=Math.floor(ore/10);mineScene.cleanup();s.mineRun=null;paint();save();notice('채굴 완료 · 성운석 '+ore+' · 강화석 '+Math.floor(ore/5))}
 function updateMineDOM(){mineScene.refresh()}
-function sendExpedition(i){if(!guardFeature('explore')||!EXPEDITIONS[i]||s.expeditions[i])return;const e=EXPEDITIONS[i];if(!e[2].includes(new Date().getDay())){notice('해당 탐험이 열리는 요일에 파견하세요');return}const now=Date.now();s.expeditions[i]={region:i,start:now,end:now+e[1]*3600000,hours:e[1]};save();renderScreen()}
+function sendExpedition(i){if(!guardFeature('explore')||!EXPEDITIONS[i]||s.expeditions[i])return;const e=EXPEDITIONS[i];if(!e[2].includes(new Date().getDay())){notice('해당 탐험이 열리는 요일에 파견하세요');return}
+ // With a server save the journey runs on the server's clock ('expeditionSend' and 'expedition').
+ if(saveGuard.usesServer?.())return claimServerReward('expeditionSend',i,()=>{});
+ const now=Date.now();s.expeditions[i]={region:i,start:now,end:now+e[1]*3600000,hours:e[1]};save();renderScreen()}
 function expeditionRewards(hours){const coins=Math.floor(hours/8)-1,reward={relicShards:20*hours/8,stones:50*hours/8};if(coins>0)reward.rouletteCoins=coins;return reward}
-function claimExpedition(i){const e=s.expeditions[i];if(!e||Date.now()<e.end)return;const reward=expeditionRewards(e.hours);s.expeditions[i]=null;grant(reward);paint();save();notice('탐험 완료 · 유물 조각 '+reward.relicShards+' · 강화석 '+reward.stones+(reward.rouletteCoins?' · 일반 룰렛 코인 '+reward.rouletteCoins:''))}
+function claimExpedition(i){const e=s.expeditions[i];if(!e||Date.now()<e.end)return;
+ if(saveGuard.usesServer?.())return claimServerReward('expedition',i,result=>rewardNotice(result.rewards||{},'탐험 완료'));
+ const reward=expeditionRewards(e.hours);s.expeditions[i]=null;grant(reward);paint();save();notice('탐험 완료 · 유물 조각 '+reward.relicShards+' · 강화석 '+reward.stones+(reward.rouletteCoins?' · 일반 룰렛 코인 '+reward.rouletteCoins:''))}
 
 
 

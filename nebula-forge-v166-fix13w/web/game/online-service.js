@@ -61,6 +61,7 @@ function economyArenaRule(state,input){
  record.rating=Math.max(0,record.rating+prize.rating);record[duel.won?'wins':'losses']++;
  o.rating=record.rating;o.wins=record.wins;o.losses=record.losses;o.arenaCoins+=prize.coins;
  for(const [key,amount] of Object.entries(prize.rewards))state[key]=(state[key]||0)+amount;
+ recordPlayerActivity('arena',1,state);settleActivity(state,'arena');
  o.lastResult={kind:'arena',name:foe.name,job:foe.job,outfit:foe.outfit,weapon:foe.weapon,
   mine:{job:state.classId,outfit:String(outfitRigRank()),weapon:state.weapons?.[state.classId]?.skin||0},won:duel.won,duration:duel.duration,
   moves:duel.moves,events:duel.events,stats:duel.stats,playerMax:duel.playerMax,enemyMax:duel.enemyMax,rewards:prize.rewards,coinRewards:{arena:prize.coins},at:Date.now()};

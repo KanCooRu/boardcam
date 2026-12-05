@@ -114,6 +114,14 @@ function inspectUpload(existing,data,now){
  }
  return {data:JSON.stringify(proposed),before,proposed};
 }
+// A snapshot from the retired backup store is promoted to an account's first record under the same rule as a
+// first upload: goods the server never issued start again. Returns the record to store.
+export function promotedSnapshot(snapshot,now){
+ let proposed;
+ try{proposed=JSON.parse(snapshot)}catch{proposed=null}
+ if(!proposed||typeof proposed!=='object'||Array.isArray(proposed))proposed={};
+ return firstUpload(proposed,snapshot,now).data;
+}
 // Returns the record to store, or null when the upload changes a value only the server issues.
 export function protectedUpload(existing,data,now){
  return inspectUpload(existing,data,now)?.data??null;
@@ -124,7 +132,7 @@ export function limitedUpload(existing,data,now,limits){
  if(!limits?.stored)throw Error('Upload allowances are unavailable.');
  const checked=inspectUpload(existing,data,now);
  if(!checked)return null;
- const limited=limitUpload(checked.before,checked.proposed,limits.memory,existing?.updatedAt,now);
+ const limited=limitUpload(checked.before,checked.proposed,limits.memory,existing?.updatedAt,now,!!existing);
  if(!limited)return null;
  const {trimmed,memory}=limited;
  return {data:trimmed.length?JSON.stringify(checked.proposed):checked.data,memory};
