@@ -7,6 +7,8 @@ import {trialRankingRoute} from './trial-ranking.js';
 import {economyRoute,economyPath} from './economy-actions.js';
 import {guildRoute,joinGuild,createGuild,leaveGuild,guildLevel} from './guild.js';
 import {recordVisit} from './attendance.js';
+import {guardRequest,withApiHeaders} from './request-guard.js';
+import {cleanText,normalName,nameProblem,nameSkeleton,SKELETON_SQL} from './text-rules.js';
 // The server's own attendance calendar. A failure here never fails the request itself.
 async function noteVisit(request,db){
  const owner=request.headers.get('oai-authenticated-user-id');
@@ -26,25 +28,38 @@ async function nickname(request,env){
  if(request.headers.get('Origin')&&request.headers.get('Origin')!==new URL(request.url).origin)return reply(403,{error:'게임에서 다시 시도해 주세요.'});
  if(!request.headers.get('content-type')?.startsWith('application/json'))return reply(415,{error:'입력 형식을 확인해 주세요.'});
  const body=await request.json().catch(()=>null);
- const name=typeof body?.name==='string'?body.name.normalize('NFKC').trim().replace(/\s+/gu,' '):'';
- // A returning account can resume its own previously registered one-character name.
- if(body?.action==='claim'&&Array.from(name).length===1&&(await current())?.name===name)return reply(200,{name});
- if(!/^[\p{L}\p{N} _-]{2,12}$/u.test(name)||!['claim','rename','check'].includes(body?.action))return reply(400,{error:'이름을 2~12자로 입력해 주세요.'});
+ const name=normalName(body?.name),action=body?.action;
+ if(!['claim','rename','check'].includes(action))return reply(400,{error:'이름을 2~12자로 입력해 주세요.'});
+ const mine=await current();
+ // A returning account keeps the name it registered earlier, whatever today's naming rules say.
+ if(mine&&mine.name===name&&name)return reply(200,{name});
+ const problem=nameProblem(name);
+ if(problem)return reply(400,{error:problem==='reserved'?'사용할 수 없는 이름입니다.':'이름을 2~12자로 입력해 주세요.'});
+ if(action==='claim'&&mine)return reply(200,{name:mine.name});
  const key=name.toLowerCase();
  const conflict=()=>reply(409,{error:'이미 사용 중인 이름입니다.'});
- if(body.action==='check'){
-  const existing=await db.prepare('SELECT owner FROM nicknames WHERE name_key=?').bind(key).first();
-  return existing&&existing.owner!==owner?conflict():reply(200,{name});
- }
- const policy=body.action==='rename'?'DO UPDATE SET name=excluded.name,name_key=excluded.name_key':'DO NOTHING';
+ // Two names that differ only by capitals, spaces, _ or - read as the same knight.
+ const taken=await db.prepare(`SELECT owner FROM nicknames WHERE (name_key=? OR ${SKELETON_SQL}=?) AND owner<>? LIMIT 1`).bind(key,nameSkeleton(name),owner).first();
+ if(taken)return conflict();
+ if(action==='check')return reply(200,{name});
  try{
-  await db.prepare('INSERT INTO nicknames(owner,name_key,name) VALUES (?,?,?) ON CONFLICT(owner) '+policy).bind(owner,key,name).run();
+  if(mine){
+   // A name can be changed RENAMES_A_DAY times in 24 hours, so a name cannot be swapped back and forth to pose as others.
+   const now=Date.now(),since=now-86400000;
+   const counted=await db.prepare(`INSERT INTO nickname_changes(owner,window_at,changes) VALUES(?,?,1) ON CONFLICT(owner) DO UPDATE SET
+    changes=CASE WHEN nickname_changes.window_at<=? THEN 1 ELSE nickname_changes.changes+1 END,
+    window_at=CASE WHEN nickname_changes.window_at<=? THEN excluded.window_at ELSE nickname_changes.window_at END
+    WHERE nickname_changes.window_at<=? OR nickname_changes.changes<? RETURNING changes`).bind(owner,now,since,since,since,RENAMES_A_DAY).first();
+   if(!counted)return reply(429,{error:'이름은 하루에 '+RENAMES_A_DAY+'번까지 바꿀 수 있습니다.'});
+   await db.prepare('UPDATE nicknames SET name=?,name_key=? WHERE owner=?').bind(name,key,owner).run();
+  }else await db.prepare('INSERT INTO nicknames(owner,name_key,name) VALUES (?,?,?) ON CONFLICT(owner) DO NOTHING').bind(owner,key,name).run();
  }catch(error){
   if(/unique constraint|SQLITE_CONSTRAINT_UNIQUE/i.test(String(error?.cause||error)))return conflict();
   throw error;
  }
  return reply(200,{name:(await current()).name});
 }
+const RENAMES_A_DAY=3;
 const raidJobs=new Set(['warrior','shadow','paladin','mage','archer']);
 const raidOutfits=new Set(['0','1','2','3','4','5','event','season2']);
 // A ranked knight's public card: only what the rankings, raids and guild lists already show to everyone.
@@ -55,7 +70,7 @@ async function rankPlayer(request,db){
  const owner=request.headers.get('oai-authenticated-user-id');
  if(!owner)return reply(401,{error:'로그인 후 이용해 주세요.'});
  if(request.method!=='GET')return reply(405,{error:'지원하지 않는 요청입니다.'});
- const name=String(new URL(request.url).searchParams.get('name')||'').normalize('NFKC').trim().replace(/\s+/gu,' ');
+ const name=normalName(new URL(request.url).searchParams.get('name')||'');
  if(!/^[\p{L}\p{N} _-]{1,12}$/u.test(name))return reply(400,{error:'기사 이름을 확인해 주세요.'});
  const row=await db.prepare(`SELECT n.owner AS who,n.name,p.job,p.power,p.current_power,p.stage,p.tower,p.revision,p.sheet,
    r.level,r.job AS raid_job,r.outfit,r.weapon,r.portrait,g.name AS guild,g.xp AS guild_xp,w.damage AS boss,ps.data AS save,ps.revision AS save_revision
@@ -100,8 +115,10 @@ async function raidProfile(request,env,recruit){
   !Number.isInteger(row.weapon)||row.weapon<0||row.weapon>6||!Number.isInteger(row.portrait)||row.portrait< -1||row.portrait>=20)
   return reply(400,{error:'기사 기록을 확인해 주세요.'});
  // The listed level is the server save's, never the device's (a new account without a save is level 1).
- const saved=await env.DB.prepare(`SELECT json_extract(data,'$.level') AS level FROM player_saves WHERE owner=?`).bind(owner).first();
- row.level=Number.isSafeInteger(saved?.level)&&saved.level>=1?Math.min(saved.level,9999):1;
+ const saved=await env.DB.prepare('SELECT data FROM player_saves WHERE owner=?').bind(owner).first();
+ let level=1;
+ try{level=saved?JSON.parse(saved.data)?.level:1}catch{level=1}
+ row.level=Number.isSafeInteger(level)&&level>=1?Math.min(level,9999):1;
  // Membership is tied to an authenticated, registered player. Nickname changes are read at recruitment.
  await env.DB.prepare(`INSERT INTO raid_profiles (owner,level,job,outfit,weapon,portrait)
    SELECT owner,?,?,?,?,? FROM nicknames WHERE owner=?
@@ -113,9 +130,7 @@ async function raidProfile(request,env,recruit){
     ORDER BY RANDOM() LIMIT 4`).bind(Math.max(1,row.level-10),row.level+10,owner).all();
  return reply(200,{members:batch.results});
 }
-export default {
- async fetch(request,env){
-  const path=new URL(request.url).pathname;
+async function route(request,env,path){
   if(path==='/api/chat/moderation'||path.startsWith('/api/community/')){
    try{return await community(request,env,path)}catch{return reply(503,{error:'서버에서 기록을 불러오지 못했습니다.'})}
   }
@@ -167,14 +182,28 @@ export default {
    const body=packed.body&&request.method==='GET'?packed.body.pipeThrough(new DecompressionStream('gzip')):null;
    return new Response(body,{headers:{'Content-Type':code?'application/wasm':'application/octet-stream','Cache-Control':'public, max-age=3600'}});
   }
-  if(path!=='/api/nickname')return env.ASSETS.fetch(request);
+  if(path!=='/api/nickname')return path.startsWith('/api/')?reply(404,{error:'요청을 찾을 수 없습니다.'}):env.ASSETS.fetch(request);
   try{return await nickname(request,env)}
   catch{return reply(503,{error:'이름 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'})}
+}
+export default {
+ async fetch(request,env){
+  const path=new URL(request.url).pathname;
+  if(!path.startsWith('/api/'))return route(request,env,path);
+  // Every API request is checked first (method, sending site, body size, per-account budget), and no
+  // failure leaves the server as anything but a plain message.
+  try{
+   const guarded=await guardRequest(request,env,path);
+   return withApiHeaders(guarded.response||await route(guarded.request,env,path));
+  }catch(error){
+   console.error('[api] request failed:',path,error?.message);
+   return withApiHeaders(reply(503,{error:'서버에 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.'}));
+  }
  }
 };
 
 const chatChannels=new Set(['world','guild','whisper']);
-const normalizedName=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/gu,' '):'';
+const normalizedName=normalName;
 const guildState=(db,owner)=>db.prepare(`SELECT g.name,m.role
  FROM chat_members m LEFT JOIN chat_guilds g ON g.guild_key=m.guild_key WHERE m.owner=? AND m.guild_key IS NOT NULL`).bind(owner).first();
 
@@ -196,6 +225,20 @@ async function chatGuild(db,owner,data){
  return reply(200,{guild:updated||{name:null}});
 }
 
+// One sender: a message a second at most, CHAT_A_MINUTE in a minute, CHAT_AN_HOUR in an hour,
+// and the same line no more than CHAT_REPEATS times a minute.
+const CHAT_A_MINUTE=30,CHAT_AN_HOUR=400,CHAT_REPEATS=3;
+// Chat is kept for CHAT_KEEP_DAYS. Old messages are removed a few hundred at a time, at most every ten
+// minutes per server process; a reported message stays until its report is handled.
+const CHAT_KEEP_DAYS=30;let chatTidiedAt=0;
+async function tidyChat(db,now){
+ if(now-chatTidiedAt<600000)return;
+ chatTidiedAt=now;
+ try{
+  await db.prepare(`DELETE FROM chat_messages WHERE id IN (SELECT m.id FROM chat_messages m WHERE m.sent_at<?
+   AND NOT EXISTS(SELECT 1 FROM chat_reports r WHERE r.message_id=m.id) ORDER BY m.sent_at LIMIT 500)`).bind(now-CHAT_KEEP_DAYS*86400000).run();
+ }catch(error){console.error('[chat] old messages not removed:',error?.message)}
+}
 async function gameChat(request,env,isGuild){
  const owner=request.headers.get('oai-authenticated-user-id'),db=env.DB;
  if(!owner)return reply(401,{error:'로그인 후 채팅을 이용해 주세요.'});
@@ -229,8 +272,9 @@ async function gameChat(request,env,isGuild){
     ORDER BY m.id ${after?'ASC':'DESC'} LIMIT ?`).bind(owner,channel,...scopes,after,owner,limit).all();
   return reply(200,{room,messages:after?results:results.reverse()});
  }
- const body=typeof data.text==='string'?data.text.trim():'',nonce=data.nonce;
- if(!body||Array.from(body).length>200||/[\u0000-\u001f\u007f]/u.test(body)||typeof nonce!=='string'||!/^[\w-]{12,64}$/.test(nonce))
+ // Hidden and text-reordering characters are dropped before the message is stored.
+ const body=cleanText(data.text)||'',nonce=data.nonce;
+ if(!body||Array.from(body).length>200||typeof nonce!=='string'||!/^[\w-]{12,64}$/.test(nonce))
   return reply(400,{error:'메시지를 1~200자로 입력해 주세요.'});
  if(await db.prepare('SELECT id FROM chat_messages WHERE sender=? AND nonce=?').bind(owner,nonce).first())return reply(200,{ok:true});
  if(prohibitedChat(body))return reply(422,{error:'금칙어가 포함되어 전송할 수 없습니다.'});
@@ -244,8 +288,14 @@ async function gameChat(request,env,isGuild){
    SELECT ?,?,?,scope,?,?,?,? FROM (SELECT CASE WHEN ?='guild' THEN (SELECT guild_key FROM chat_members WHERE owner=?) END AS scope)
    WHERE (?<>'guild' OR scope=?) AND NOT EXISTS
    (SELECT 1 FROM chat_blocks WHERE (owner=? AND blocked=?) OR (owner=? AND blocked=?)) AND NOT EXISTS
-   (SELECT 1 FROM chat_messages WHERE sender=? AND sent_at>?) ON CONFLICT(sender,nonce) DO NOTHING RETURNING id`)
-   .bind(channel,owner,target?.owner||null,nonce,body,portrait,now,channel,owner,channel,room?.toLowerCase()||null,target?.owner||null,owner,owner,target?.owner||null,owner,now-1000).first();
+   (SELECT 1 FROM chat_messages WHERE sender=? AND sent_at>?)
+   AND (SELECT COUNT(*) FROM chat_messages WHERE sender=? AND sent_at>?)<?
+   AND (SELECT COUNT(*) FROM chat_messages WHERE sender=? AND sent_at>?)<?
+   AND (SELECT COUNT(*) FROM chat_messages WHERE sender=? AND sent_at>? AND body=?)<?
+   ON CONFLICT(sender,nonce) DO NOTHING RETURNING id`)
+   .bind(channel,owner,target?.owner||null,nonce,body,portrait,now,channel,owner,channel,room?.toLowerCase()||null,target?.owner||null,owner,owner,target?.owner||null,owner,now-1000,
+    owner,now-60000,CHAT_A_MINUTE,owner,now-3600000,CHAT_AN_HOUR,owner,now-60000,body,CHAT_REPEATS).first();
+ void tidyChat(db,now);
  if(!wrote&&!await db.prepare('SELECT id FROM chat_messages WHERE sender=? AND nonce=?').bind(owner,nonce).first())
   return reply(429,{error:'잠시 후 다시 전송해 주세요.'});
  return reply(200,{ok:true});

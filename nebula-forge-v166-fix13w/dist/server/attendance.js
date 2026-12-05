@@ -8,8 +8,9 @@ export async function recordVisit(db,owner,now=Date.now()){
  if(!owner||recorded.get(owner)===day)return;
  const oldest=koreaDay(now-KEEP_DAYS*86400000);
  await db.batch([
+  // Written as a number: PostgreSQL does not store a true/false answer in a number column.
   db.prepare(`INSERT OR IGNORE INTO player_visit_origin(owner,first_day,legacy) SELECT ?,?,
-   EXISTS(SELECT 1 FROM player_saves WHERE owner=?) OR EXISTS(SELECT 1 FROM account_backups WHERE owner=?)`).bind(owner,day,owner,owner),
+   CASE WHEN EXISTS(SELECT 1 FROM player_saves WHERE owner=?) OR EXISTS(SELECT 1 FROM account_backups WHERE owner=?) THEN 1 ELSE 0 END`).bind(owner,day,owner,owner),
   db.prepare('INSERT OR IGNORE INTO player_visits(owner,day) VALUES(?,?)').bind(owner,day),
   db.prepare('DELETE FROM player_visits WHERE owner=? AND day<?').bind(owner,oldest)
  ]);

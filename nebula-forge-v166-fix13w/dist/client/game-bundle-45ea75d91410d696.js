@@ -1191,7 +1191,9 @@ const guildHall=(()=>{
   armed=key;clearTimeout(armedTimer);armedTimer=setTimeout(()=>{armed='';redraw()},3000);redraw();
  }
  const esc=v=>safeText(String(v??''));
- const jsq=v=>esc(v).replace(/'/g,'&#39;');
+ // A value placed inside a quoted string of an inline handler. HTML entities are decoded before the script
+ // runs, so quotes and backslashes are written as JavaScript escapes, which survive that decoding.
+ const jsq=v=>esc(String(v??'').replace(/[\\'"<>&\n\r\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')));
  function waitText(until){const mins=Math.ceil(Math.max(0,until-Date.now())/60000),h=Math.floor(mins/60),m=mins%60;return h?h+'시간 '+(m?m+'분':''):m+'분'}
  function perkText(p){const out=[];if(p.attack)out.push('공격력 +'+Math.round(p.attack*100)+'%');if(p.hp)out.push('체력 +'+Math.round(p.hp*100)+'%');if(p.gold)out.push('골드 +'+Math.round(p.gold*100)+'%');return out.join(' · ')||'혜택 없음'}
  function donatedToday(){const book=s?.economyClaims?.guildDonate;return book&&book.period===today()?Object.keys(book.claims||{}).length:0}

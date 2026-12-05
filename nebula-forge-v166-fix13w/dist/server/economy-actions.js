@@ -8,6 +8,7 @@ import {resolveTrialClaim} from './trial-ranking.js';
 import {rankedAction} from './rank-simulation.js';
 import {resolveGuildDonate,memberOf} from './guild.js';
 import {resolveArenaDuel} from './community.js';
+import {charge,tooMany} from './request-guard.js';
 
 const routes=new Map([
  ['/api/forge/enhance','forge'],['/api/draw','draw'],['/api/shop/buy','shop'],['/api/reward/claim','claim'],
@@ -145,6 +146,8 @@ export async function economyRoute(request,db,path,options={}){
  if(status)return reply(status,{error:status===413?'저장 요청이 너무 큽니다.':'요청 형식을 확인해 주세요.'});
  const kind=routes.get(path),command=parseCommand(kind,input,request.headers);
  if(!command)return invalid();
+ // A boss rush claim makes the server replay the rush; it draws on the same budget as the other replays.
+ if(kind==='claim'&&command.body.source==='rush'){const wait=charge(owner,'heavy');if(wait)return tooMany(wait)}
  if(command.progress){
   const status=validateSaveData(command.progress.data);
   if(status!==200)return reply(status,{error:status===413?'저장 파일은 512KB 이하만 가능합니다.':'정상적인 본 플레이 기록이 필요합니다.'});

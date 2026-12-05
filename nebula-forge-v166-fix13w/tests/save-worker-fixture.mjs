@@ -26,7 +26,9 @@ export function saveRequests(db,env={}){
    headers['Content-Type']=opts.type??'application/json; charset=utf-8';
   }
   const body=payload===undefined?undefined:opts.raw?payload:JSON.stringify(payload);
-  const res=await worker.fetch(new Request(site+(opts.path||'/api/save'),{method,headers,body}),{DB:storage,...env,...opts.env});
+  // The per-account request budgets are switched off here: these tests send a day of play in a moment.
+  // tests/security-api.mjs checks the budgets themselves.
+  const res=await worker.fetch(new Request(site+(opts.path||'/api/save'),{method,headers,body}),{DB:storage,RATE_LIMIT:'off',...env,...opts.env});
   return {status:res.status,body:await res.json(),headers:res.headers};
  }
 }

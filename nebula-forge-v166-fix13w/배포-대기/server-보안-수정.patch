@@ -1,0 +1,1789 @@
+diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+index 060cc4f..75628ba 100644
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -2,6 +2,11 @@
+ # Needs two repository secrets:
+ #   DEPLOY_SSH_KEY   a private key whose public half is in /home/app/.ssh/authorized_keys on every server
+ #   DEPLOY_SERVERS   server addresses separated by spaces, the one to update first coming first
++# Recommended third secret:
++#   DEPLOY_KNOWN_HOSTS   the servers' SSH host keys, one line each: the output of
++#                        "ssh-keyscan -t ed25519 <address>" for every server, checked once against the server.
++#                        With it, the deploy refuses a machine that only poses as a server. Without it the
++#                        first machine that answers is trusted (and a warning is printed).
+ name: Deploy game server
+ on:
+   push:
+@@ -9,6 +14,8 @@ on:
+     paths: ["server/**", "nebula-forge-*/**", ".github/workflows/deploy.yml"]
+   workflow_dispatch: {}
+ concurrency: { group: deploy, cancel-in-progress: false }
++# The job only reads the repository; its token can change nothing in it.
++permissions: { contents: read }
+ jobs:
+   deploy:
+     runs-on: ubuntu-latest
+@@ -19,11 +26,20 @@ jobs:
+         run: |
+           cd server/host && npm ci --no-audit --no-fund && cd ..
+           node --check host/main.mjs
++          node test/auth.test.mjs
+       - name: Set up SSH
+         run: |
+           install -d -m 700 ~/.ssh
+           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+           chmod 600 ~/.ssh/id_ed25519
++          if [ -n "$KNOWN_HOSTS" ]; then
++            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
++            echo "SSH_STRICT=yes" >> "$GITHUB_ENV"
++          else
++            echo "::warning::DEPLOY_KNOWN_HOSTS is not set: the servers' identity is not checked on first contact."
++          fi
++        env:
++          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+       - name: Rolling deploy
+         env:
+           SERVERS: ${{ secrets.DEPLOY_SERVERS }}
+diff --git a/server/.env.example b/server/.env.example
+index 65c5ab8..bd7c27e 100644
+--- a/server/.env.example
++++ b/server/.env.example
+@@ -4,38 +4,78 @@
+ # --- How the server is reached ---
+ # ":80" behind the load balancer or for testing by IP; a domain name to let Caddy handle HTTPS by itself.
+ SITE_ADDRESS=:80
+-# The address players use, with https. Leave empty while testing by IP address.
++# The address players use, with https (no path, no trailing slash). Required with AUTH_MODE=firebase.
++# Leave empty only while testing by IP address.
+ PUBLIC_ORIGIN=
++# Whose word Caddy takes for a player's address. Leave this line out to use the list in the Caddyfile
++# (private addresses = the load balancer, plus Cloudflare's ranges). Set it only when something else is in
++# front; an empty value means "nobody", and limits per address are then switched off.
++# More than one entry goes in quotes: TRUSTED_PROXIES="private_ranges 203.0.113.0/24"
++# TRUSTED_PROXIES=private_ranges
+ 
+ # --- Database ---
+-# Managed PostgreSQL (production):  postgres://game_app:PASSWORD@ENDPOINT:5432/game?sslmode=require
++# Managed PostgreSQL (production):
++#   postgres://game_app:PASSWORD@ENDPOINT:5432/game?sslmode=verify-full   with DB_CA_FILE below (recommended)
++#   postgres://game_app:PASSWORD@ENDPOINT:5432/game?sslmode=require       encrypted, but the database is not verified
+ # Container database (test server, with --profile localdb):  postgres://game_app:PASSWORD@postgres:5432/game
++# There is no default password. Make one (openssl rand -hex 16) and put the same one in both lines.
+ DATABASE_URL=postgres://game_app:change-me@postgres:5432/game
+ LOCAL_DB_PASSWORD=change-me
++# The database provider's certificate bundle, as a path inside the container. For Lightsail/RDS download
++# https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem to server/certs/ and mount that folder
++# (see README, "DB 연결 검증").
++# Example: DB_CA_FILE=/app/certs/global-bundle.pem
++DB_CA_FILE=
+ # Connections each process keeps open: DB_POOL for queries and DB_LOCK_POOL for per-player ordering.
+ # processes x servers x (DB_POOL + DB_LOCK_POOL) must stay under the database's connection limit.
+ DB_POOL=12
+ DB_LOCK_POOL=8
+ 
+ # --- Sign-in ---
+-# guest: a signed cookie per browser (testing). firebase: players sign in; the server checks the ID token.
++# guest: a signed cookie per browser, no sign-in (TESTING ONLY - anyone who opens the address gets an account).
++# firebase: players sign in; the server checks the ID token. Use this for the public game.
+ AUTH_MODE=guest
+ # 32+ random characters. Make one with:  openssl rand -base64 32
++# Changing it later signs every guest out for good (their saves can no longer be reached).
+ GUEST_SECRET=
+ FIREBASE_PROJECT_ID=
+ FIREBASE_WEB_API_KEY=
+ FIREBASE_AUTH_DOMAIN=
+ 
++# --- Limits (the defaults suit normal play; raise them on a test server before a load test) ---
++# One player: requests per second, and how many may come at once.
++RATE_PER_SECOND=8
++RATE_BURST=40
++# One address (a household, a school, a mobile carrier can share one).
++RATE_IP_PER_SECOND=60
++RATE_IP_BURST=300
++# New guest accounts one address may start in an hour (AUTH_MODE=guest).
++GUEST_PER_HOUR=30
++
++# --- What is served ---
++# Development pages in the game's files (test pages named _*.html, review sheets, the Unity project download)
++# answer 404. "serve" makes them public again - on a test server only.
++INTERNAL_FILES=
++# The page's content policy: enforce (default), report (browsers only report what they would block; use this
++# for a day if sign-in stops working after an update), off.
++CSP_MODE=enforce
++
+ # --- Capacity ---
+ # How old a power or stage ranking may be, in seconds. 0 asks the database on every request.
+ RANK_CACHE_SECONDS=30
+ # Processes per server. Empty means one per CPU.
+ WORKERS=
+ 
+-# --- Backups and alerts (scripts/backup-db.sh, scripts/disk-check.sh) ---
++# --- Backups and alerts (scripts/backup-db.sh, scripts/restore-db.sh, scripts/disk-check.sh) ---
+ S3_BUCKET=
+ AWS_REGION=ap-northeast-2
+ SNS_TOPIC_ARN=
++# Keep dumps on this server as well (or instead, on a test server). Example: /home/app/backups
++BACKUP_DIR=
++BACKUP_KEEP_DAYS=14
++# A file with a long passphrase (openssl rand -base64 48 > /home/app/backup.key; chmod 600). The dump is then
++# encrypted before it leaves the server. Keep a copy of the file elsewhere: without it the dumps cannot be read.
++BACKUP_PASSPHRASE_FILE=
+ 
+-# --- Redis (only with --profile redis) ---
++# --- Redis (only with --profile redis; it does not start without a password) ---
+ REDIS_PASSWORD=
+diff --git a/server/.gitignore b/server/.gitignore
+index ad21cdd..87789fe 100644
+--- a/server/.gitignore
++++ b/server/.gitignore
+@@ -2,3 +2,4 @@
+ .env.*
+ !.env.example
+ host/node_modules/
++certs/
+diff --git a/server/Caddyfile b/server/Caddyfile
+index a7ea0f4..cb9f1c2 100644
+--- a/server/Caddyfile
++++ b/server/Caddyfile
+@@ -1,8 +1,29 @@
+ # Front door of one server. SITE_ADDRESS in .env decides how it listens:
+ #   :80                  behind the Lightsail load balancer (the balancer holds the certificate), or by IP for testing
+ #   game.example.com     standing alone: Caddy gets and renews the HTTPS certificate by itself
++{
++	servers {
++		# Whose word is taken for a player's address (the X-Forwarded-For header): the load balancer and
++		# Cloudflare. Everybody else is counted by the address they connect from. TRUSTED_PROXIES in .env
++		# replaces the list; the default is private addresses (the balancer) plus Cloudflare's published ranges
++		# (https://www.cloudflare.com/ips/).
++		trusted_proxies static {$TRUSTED_PROXIES:private_ranges 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32}
++		trusted_proxies_strict
++		# A connection that sends its request too slowly is closed.
++		timeouts {
++			read_header 15s
++			read_body 30s
++			idle 2m
++		}
++		max_header_size 16KB
++	}
++}
+ {$SITE_ADDRESS} {
+ 	encode zstd gzip
++	# The largest request the game sends is a save (well under 1 MB).
++	request_body {
++		max_size 2MB
++	}
+ 	# The balancer and the uptime monitor ask this; it is not logged.
+ 	@health path /health
+ 	handle @health {
+@@ -10,14 +31,17 @@
+ 	}
+ 	handle {
+ 		reverse_proxy api:3000 {
+-			header_up X-Real-IP {remote_host}
++			# The player's address, for the limits per address.
++			header_up X-Real-IP {client_ip}
++			# Who the player is is decided by the game server alone; a client's own claim does not pass.
++			header_up -oai-authenticated-user-id
+ 			# A server that is restarting drops out for a few seconds; wait for it instead of failing at once.
+ 			lb_try_duration 5s
+ 		}
+ 	}
+ 	header {
+ 		X-Content-Type-Options nosniff
+-		Referrer-Policy strict-origin-when-cross-origin
++		?Referrer-Policy strict-origin-when-cross-origin
+ 		-Server
+ 	}
+ 	log {
+diff --git a/server/README.md b/server/README.md
+index c976522..aaa3434 100644
+--- a/server/README.md
++++ b/server/README.md
+@@ -7,13 +7,15 @@
+ | 경로 | 내용 |
+ |---|---|
+ | `host/` | 운영용 실행기(Node 24). `/health`, CPU 수만큼 프로세스, 로그인 검증, Postgres 연결, 순위표 스냅샷 |
+-| `pg/migrations/` | Postgres용 스키마(게임의 SQLite 스키마 14개를 옮긴 것 + 실행기용 1개). 서버가 켜질 때 자동 적용 |
++| `pg/migrations/` | Postgres용 스키마(게임의 `drizzle/` 파일과 같은 번호로 하나씩 + 실행기용 `9xxx`). 서버가 켜질 때 자동 적용. **게임에 `drizzle/` 파일이 새로 생기면 같은 이름의 Postgres 파일을 여기에 꼭 추가해야 합니다** |
+ | `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `.env.example` | 가이드 4장의 구성. 두 서버에서 같은 파일을 씁니다 |
+ | `scripts/setup-server.sh` | 가이드 5장 ②~⑤(패키지, 자동 보안 업데이트, 스왑, app 계정, SSH, 방화벽, fail2ban) |
+ | `scripts/deploy.sh`, `../.github/workflows/deploy.yml` | 가이드 9장의 롤링 배포 |
+ | `scripts/backup-db.sh`, `scripts/disk-check.sh` | 가이드 7·8장의 S3 백업과 디스크 알림 |
+ | `loadtest/` | 부하 시험(k6용, Node만으로 도는 것) |
+-| `test/` | Postgres 계층과 로그인 검증 시험 |
++| `host/account.mjs` | 운영자용 계정 명령(찾기·내보내기·정지·삭제·저장 되돌리기) |
++| `scripts/restore-db.sh` | 백업을 빈 DB에 복원하고 들어온 내용을 보여 줌 |
++| `test/` | Postgres 계층, 로그인 검증, 실행기 보안, 계정 명령 시험 |
+ 
+ 어떤 게임 버전을 올릴지는 `docker-compose.yml`의 `api` → `args` 한 곳에서 정합니다(지금: **v166**, 릴리스 `test1`의 압축을 그대로 씁니다).
+ 
+@@ -30,7 +32,7 @@
+ 
+ ## 아직 안 된 것 (가이드에는 있지만 이 묶음에 없는 것)
+ 
+-- 영수증 검증(결제), 관리 명령(`gm ban` 등), 점검 모드, 휴면 유저 보관, 재화 변동 로그
++- 영수증 검증(결제. 아래 "결제를 붙이기 전에 반드시 만들 것"), 점검 모드, 휴면 유저 보관, 재화 변동 로그
+ - Redis: 게임이 아직 쓰지 않습니다. Compose에 자리는 있고(`--profile redis`) 기본으로는 켜지 않습니다
+ - 로그인 없이 시작한 계정을 나중에 Google 계정에 잇는 설정 화면(연결 함수 `hostAccount.linkGoogle`만 있음)
+ - 구글 플레이용 앱 포장
+@@ -138,10 +140,11 @@ docker compose ps
+ 
+ ### 8. 출시 전 확인
+ 
+-- `https://<게임 도메인>/health`가 `{"ok":true,...}`
++- `https://<게임 도메인>/health`가 `{"ok":true}`
++- 아래 "보안 → 출시 전에 직접 해야 하는 일"의 8가지
+ - 한 대를 끄고(`docker compose stop api`) 게임이 계속 되는지 확인한 뒤 다시 켜기
+ - 부하 시험(아래)
+-- 최신 백업을 개발용 DB에 복원해 보기
++- 최신 백업을 개발용 DB에 복원해 보기(`scripts/restore-db.sh`, 아래 "백업 복원 연습")
+ 
+ ---
+ 
+@@ -198,6 +201,107 @@ node server/loadtest/node-load.mjs <게임 폴더> --url http://<시험 주소>
+ 
+ 95%가 200ms 안에 응답하고 실패가 없으면 통과입니다.
+ 
++## 보안
++
++2026년 12월 출시 전 점검에서 넣은 것들입니다. 설정은 모두 `.env`에서 하고, 각 줄의 뜻은 `.env.example`에 적혀 있습니다.
++
++### 서버가 스스로 하는 것
++
++- **신원**: 게임 서버 모듈은 요청 헤더 하나(`oai-authenticated-user-id`)로 플레이어를 구분합니다. 이 헤더는 실행기만 채웁니다. 클라이언트가 보낸 값은 Caddy와 실행기에서 두 번 버립니다.
++- **Firebase 토큰**: 서명·대상·발급자·만료·발급 시각을 확인합니다. 시간이 숫자가 아니거나, 수명이 1시간을 넘거나, 4KB를 넘는 토큰은 거부합니다. Google이 키를 바꾸면 재시작 없이 따라갑니다. `FIREBASE_CERTS_URL`(시험용 키 주소)은 운영 이미지에서 켜지지 않습니다.
++- **요청 한도**: 플레이어 한 명(`RATE_*`), 주소 하나(`RATE_IP_*`), 주소 하나가 한 시간에 만드는 게스트 계정 수(`GUEST_PER_HOUR`). 한 서버의 모든 프로세스가 같은 숫자를 봅니다. 서버 두 대를 합친 한도는 Cloudflare 규칙(설치 6번)이 맡습니다.
++- **크기와 시간**: 요청 본문 1MB(Caddy 2MB), 헤더 16KB, 헤더 15초·요청 전체 30초, DB 문장 20초.
++- **다른 사이트에서 온 쓰기 요청 거부**: `Origin`/`Sec-Fetch-Site`가 게임 주소가 아니면 403.
++- **페이지 보안 헤더**: CSP(다른 사이트의 스크립트·프레임·연결 차단, 다른 사이트가 게임을 프레임에 넣지 못함), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, https일 때 HSTS.
++- **개발용 파일 비공개**: `_`로 시작하는 시험 페이지, 검토용 표·영상, Unity 프로젝트 압축 파일, `.map`·`.sql`·`.zip` 등은 404입니다. 시험 서버에서 보려면 `INTERNAL_FILES=serve`.
++- **`/health`**: `{"ok":true}`만 답합니다(설정을 드러내지 않음).
++- **컨테이너**: 게임 서버는 쓰기 금지 파일 시스템, 권한 없음(root 아님, capability 0개). DB와 Redis는 포트를 밖으로 열지 않고, 비밀번호 없이는 켜지지 않습니다.
++- **설정 실수 막기**: `GUEST_SECRET`이 짧거나 예시값일 때, Firebase 모드인데 `PUBLIC_ORIGIN`이 https가 아닐 때, 외부 DB 주소에 예시 비밀번호(`change-me`)가 남아 있을 때는 서버가 켜지지 않고 이유를 로그에 적습니다.
++
++### 출시 전에 직접 해야 하는 일
++
++1. `.env`: `AUTH_MODE=firebase`, `PUBLIC_ORIGIN=https://<게임 도메인>`, 실제 비밀번호. `AUTH_MODE=guest`는 주소를 아는 누구나 계정을 만들 수 있는 **시험용**입니다.
++2. DB 연결 검증(아래 "DB 연결 검증").
++3. Lightsail 방화벽: SSH(22)는 내 IP만. DB는 퍼블릭 모드 OFF.
++4. Cloudflare: SSL 모드 Full(strict), Always Use HTTPS, 레이트 리밋 규칙(설치 6번).
++5. Firebase 콘솔: 승인된 도메인에 게임 도메인만 남기기(`localhost` 삭제), Google·익명 로그인만 켜기. 그 뒤 **실제 도메인에서 로그인이 되는지** 확인합니다. 이 서버의 로그인 화면은 실제 Firebase 프로젝트로 시험한 적이 없습니다. CSP 때문에 로그인 창이 막히면 `CSP_MODE=report`로 바꾸고 브라우저 콘솔의 차단 기록을 알려 주세요.
++6. 백업: S3 버킷 암호화·버저닝 켜기, `BACKUP_PASSPHRASE_FILE` 설정(파일 사본은 서버 밖에 보관), **복원 연습 한 번**(아래).
++7. GitHub: 배포 브랜치 보호(직접 푸시 금지, 2단계 인증). `auto-update.sh`를 쓰면 그 브랜치에 올릴 수 있는 사람이 곧 서버를 바꿀 수 있는 사람입니다. Actions 배포를 쓰면 `DEPLOY_KNOWN_HOSTS` 시크릿 추가.
++8. 운영 안내 페이지(`operating-info.html`)에 운영자 연락처, 개인정보 보관 기간, 계정 삭제 요청 방법 적기.
++
++### 계정 관리 명령
++
++서버 한 대에서 실행합니다. `<owner>`는 서버가 쓰는 계정 번호(`fb:...` 또는 `guest:...`)이고 `find`가 알려 줍니다.
++
++```
++docker compose exec api node account.mjs find <닉네임>
++docker compose exec api node account.mjs show <owner>            # 요약
++docker compose exec api node account.mjs export <owner>          # 저장된 것 전부(JSON) - 본인 정보 열람 요청
++docker compose exec api node account.mjs ban <owner> <사유>      # 1분 안에 모든 요청이 403
++docker compose exec api node account.mjs unban <owner>
++docker compose exec api node account.mjs saves <owner>           # 보관 중인 저장 목록
++docker compose exec api node account.mjs restore-save <owner> <revision> --yes
++docker compose exec api node account.mjs delete <owner> --yes    # 계정과 그 계정이 쓴 것 전부 삭제
++```
++
++- 저장은 최근 5개와, 최근 3일의 날짜별 마지막 저장이 보관됩니다. 계정을 도용당해 저장이 덮였을 때 `restore-save`로 되돌립니다(플레이어는 게임을 닫은 상태여야 합니다).
++- `delete`는 Firebase 쪽 로그인 계정은 지우지 않습니다. Firebase 콘솔 → Authentication에서 같은 사용자 ID를 따로 지웁니다. 백업 파일에는 보관 기간(30일)이 끝날 때까지 남습니다.
++- Firebase에서 사용자를 정지해도 이미 받은 토큰은 최대 1시간 유효합니다. 바로 막으려면 `ban`을 같이 씁니다.
++
++### 백업 복원 연습
++
++```
++docker compose exec postgres psql -U game_app -d game -c "CREATE DATABASE restore_check TEMPLATE template0 LC_COLLATE 'C'"
++scripts/restore-db.sh <덤프 파일 또는 s3://버킷/db/파일> "postgres://game_app:<비밀번호>@postgres:5432/restore_check"
++docker compose exec postgres psql -U game_app -d game -c "DROP DATABASE restore_check"
++```
++
++관리형 DB를 쓸 때는 주소만 바꿉니다. 스크립트는 `.env`의 운영 DB와, 이미 테이블이 있는 DB에는 쓰지 않습니다. 끝나면 플레이어 수·저장 수·가장 최근 저장 시각을 보여 줍니다.
++
++### DB 연결 검증
++
++`sslmode=require`는 암호화만 하고 상대가 진짜 DB인지는 확인하지 않습니다. 확인하려면:
++
++```
++mkdir -p ~/game/server/certs && curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o ~/game/server/certs/global-bundle.pem
++```
++
++`.env`에서 `DATABASE_URL`의 끝을 `?sslmode=verify-full`로, `DB_CA_FILE=/app/certs/global-bundle.pem`으로 바꾸고 `docker compose up -d`. 연결이 안 되면 로그에 인증서 오류가 나오고, `require`로 되돌리면 이전처럼 돕니다.
++
++### 로그에 "Limits per address are off"가 보일 때
++
++Caddy가 플레이어의 주소를 넘겨받지 못하고 있다는 뜻입니다(모든 요청이 로드밸런서 주소로 보임). 주소별 한도만 꺼지고 플레이어별 한도는 그대로입니다. Caddy는 사설 주소(로드밸런서)와 Cloudflare 대역이 알려 주는 주소만 믿습니다. 앞에 다른 프록시를 두었다면 `.env`에 `TRUSTED_PROXIES="private_ranges <그 프록시의 대역>"`을 넣습니다. 부하 시험은 한 주소에서 많은 요청이 나오므로 시험 서버의 `RATE_IP_*`와 `GUEST_PER_HOUR`를 크게 올리고 돌립니다.
++
++### 결제를 붙이기 전에 반드시 만들 것
++
++지금 게임의 상점 결제 버튼은 "결제 연결 준비 중" 안내만 띄우고, 서버에는 결제 경로가 없습니다. 유료 상품을 팔기 전에 아래가 **전부** 있어야 합니다.
++
++1. 영수증 검증을 서버에서: Google Play Developer API(구매 토큰), 웹 결제라면 결제사의 서버 간 확인. 클라이언트가 "결제했다"고 보내는 값은 믿지 않습니다.
++2. 결제사 웹훅의 서명 확인과, 같은 구매를 두 번 지급하지 않는 장치(구매 토큰/주문 번호에 유일 제약을 둔 테이블, 지급과 기록을 한 트랜잭션으로).
++3. 구매를 계정에 묶기(`obfuscatedAccountId`에 계정 번호), 다른 계정의 영수증 재사용 거부.
++4. 지급은 서버의 저장 기록에만 반영(지금의 보상 수령 경로와 같은 방식), 지급 내역 로그(누가·무엇을·언제·주문 번호).
++5. 환불·취소 통지 처리(지급 회수 또는 계정 표시), 소모성 상품의 `consume`/`acknowledge`.
++6. 결제 키·웹훅 비밀값은 `.env`에만. 저장소와 클라이언트에 넣지 않습니다.
++7. 법적 표시: 사업자 정보, 청약철회·환불 규정, 미성년자 결제 안내, 확률형 아이템 확률 공개.
++8. 시험 결제(샌드박스)로 정상·중복·위조·환불 네 경우를 확인하는 자동 시험.
++
++### 보안 시험 돌리기
++
++```
++node server/test/auth.test.mjs                               # 로그인 검증
++node server/test/host.test.mjs <게임 폴더>                   # 실행기를 띄워 헤더·한도·비공개 파일·신원 위조를 확인
++PG_ADMIN=postgres://... node server/test/account.test.mjs    # 계정 관리 명령(Postgres 필요)
++```
++
++게임 쪽 시험은 게임 폴더의 `tests/security-api.mjs`입니다.
++
++### 코드로 막을 수 없어 알고 있어야 하는 것
++
++- 서버 두 대를 합친 한도는 Cloudflare 규칙에 달려 있습니다. 서버 한 대의 한도는 그 서버 안에서만 셉니다.
++- 게임의 화면은 인라인 스크립트를 많이 써서 CSP가 `'unsafe-inline'`을 허용합니다. 다른 사이트의 스크립트는 막지만, 게임 화면에 플레이어가 쓴 글이 태그로 들어가는 버그가 생기면 CSP가 막아 주지 못합니다. 그래서 이름·채팅·공지를 그리는 코드는 항상 `safeText`를 거쳐야 합니다.
++- 익명 로그인 계정은 Firebase가 주소당 생성 수를 제한합니다(Firebase 콘솔의 할당량). 실행기는 Firebase 계정 생성을 세지 않습니다.
++- 금칙어 목록은 명백한 욕설 몇 개뿐입니다. 신고(`chat_reports`)를 보는 사람이 필요합니다.
++
+ ## 서버의 SQL을 고쳤을 때
+ 
+ 게임의 `dist/server/*.js` 안 SQL이 바뀌면 `test/README.md`의 순서로 Postgres 비교 시험을 다시 돌립니다. "differences: 0"이 나와야 합니다. 이 시험이 SQLite와 Postgres의 차이(정렬에서 NULL의 위치, 참/거짓 값, `INSERT OR IGNORE` 등)를 잡아 줍니다.
+diff --git a/server/docker-compose.yml b/server/docker-compose.yml
+index cf71975..efd60bd 100644
+--- a/server/docker-compose.yml
++++ b/server/docker-compose.yml
+@@ -9,13 +9,23 @@ x-logging: &logging
+   driver: json-file
+   options: { max-size: "20m", max-file: "5" }
+ 
++# No container may gain rights it did not start with.
++x-locked: &locked
++  security_opt: ["no-new-privileges:true"]
++
+ services:
+   caddy:
+-    image: caddy:2
++    image: caddy:2.11
+     restart: always
++    <<: *locked
++    # Only what binding ports 80 and 443 needs.
++    cap_drop: [ALL]
++    cap_add: [NET_BIND_SERVICE]
+     ports: ["80:80", "443:443"]
+     environment:
+-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
++      - SITE_ADDRESS=${SITE_ADDRESS:-:80}
++      # Passed on only when .env sets it (see .env.example); otherwise the Caddyfile's own list applies.
++      - TRUSTED_PROXIES
+     volumes:
+       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+       - caddy_data:/data
+@@ -35,10 +45,19 @@ services:
+         DELETE: dist/client/game-bundle-0794a311c13aad39.css dist/client/game-bundle-f6ba25fd6dfd5ff0.js dist/client/game-bundle-8c10c548e4d698e4.js dist/client/game-bundle-411b7fc3d98ad985.css dist/client/game-bundle-b2c03337f3124134.js dist/client/game-bundle-69bc856397aae179.css
+     image: nebula-api:local
+     restart: always
++    <<: *locked
++    # The game server writes nothing to its own disk and needs no special rights.
++    read_only: true
++    tmpfs: ["/tmp"]
++    cap_drop: [ALL]
++    # The database provider's certificate bundle, when DB_CA_FILE=/app/certs/<file> is set in .env.
++    volumes: ["./certs:/app/certs:ro"]
+     env_file: .env
++    # Reached only by Caddy, inside the compose network. Never publish this port ("ports:"): requests that
++    # skip Caddy would also skip its size and time limits.
+     expose: ["3000"]
+     stop_grace_period: 15s
+-    deploy: { resources: { limits: { memory: 2g } } }
++    deploy: { resources: { limits: { memory: 2g, pids: 512 } } }
+     logging: *logging
+ 
+   # A database in a container, for a test server only. Production uses the managed database in .env.
+@@ -46,9 +65,13 @@ services:
+     profiles: ["localdb"]
+     image: postgres:16
+     restart: always
++    <<: *locked
++    # No "ports:" here on purpose: the database is reachable from the compose network only.
+     environment:
+       POSTGRES_USER: game_app
+-      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-change-me}
++      # There is no built-in password: a new database does not start until LOCAL_DB_PASSWORD is set in .env
++      # (openssl rand -hex 16), with the same password in DATABASE_URL.
++      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-}
+       POSTGRES_DB: game
+       POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+     volumes: ["pg_data:/var/lib/postgresql/data"]
+@@ -61,7 +84,11 @@ services:
+     profiles: ["redis"]
+     image: redis:7
+     restart: always
+-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "1gb", "--maxmemory-policy", "allkeys-lru", "--requirepass", "${REDIS_PASSWORD:-change-me}"]
++    <<: *locked
++    environment:
++      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
++    # Without a password in .env it does not start.
++    command: ["sh", "-c", "[ -n \"$$REDIS_PASSWORD\" ] || { echo 'Set REDIS_PASSWORD in .env first.'; sleep 30; exit 1; }; exec redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy allkeys-lru --requirepass \"$$REDIS_PASSWORD\""]
+     volumes: ["redis_data:/data"]
+     logging: *logging
+ 
+diff --git a/server/host/account.mjs b/server/host/account.mjs
+new file mode 100644
+index 0000000..d924df3
+--- /dev/null
++++ b/server/host/account.mjs
+@@ -0,0 +1,136 @@
++// Operator's account tool (PostgreSQL). Run it inside the game server's container, on one server:
++//
++//   docker compose exec api node account.mjs find <name>              who owns a name (and names that look like it)
++//   docker compose exec api node account.mjs show <owner>             what is stored for an account, in short
++//   docker compose exec api node account.mjs export <owner>           everything stored for an account, as JSON
++//   docker compose exec api node account.mjs ban <owner> [reason]     close an account (403 within a minute)
++//   docker compose exec api node account.mjs unban <owner>
++//   docker compose exec api node account.mjs saves <owner>            the save versions kept for an account
++//   docker compose exec api node account.mjs restore-save <owner> <revision> --yes
++//   docker compose exec api node account.mjs delete <owner> --yes     remove an account and everything it wrote
++//
++// <owner> is the account id the server uses: "fb:<Firebase user id>" or "guest:<id>". "find" prints it.
++// Nothing here is reachable from the internet; it needs a shell on the server.
++import {fileURLToPath} from 'node:url';
++import {createPool} from './d1-postgres.mjs';
++
++const ident=name=>'"'+String(name).replace(/"/g,'""')+'"';
++// Tables that hold rows of one account in a column named owner (everything except the name itself and the ban list).
++const ownerTables=async client=>(await client.query(`SELECT table_name FROM information_schema.columns
++ WHERE table_schema=current_schema() AND column_name='owner' AND table_name NOT IN ('nicknames','host_bans') ORDER BY table_name`)).rows.map(row=>row.table_name);
++// Other columns that point at an account (the sender of a message, the blocked player, the arena opponent ...).
++const references=async client=>(await client.query(`SELECT c.conrelid::regclass::text AS table_name,a.attname AS column_name
++ FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
++ WHERE c.contype='f' AND c.confrelid='nicknames'::regclass AND a.attname<>'owner' ORDER BY 1,2`)).rows;
++
++export async function find(client,name){
++ const key=String(name).normalize('NFKC').trim().toLowerCase(),bare=key.replace(/[ _-]/g,'');
++ return (await client.query(`SELECT owner,name FROM nicknames WHERE name_key=$1 OR REPLACE(REPLACE(REPLACE(name_key,' ',''),'_',''),'-','')=$2 ORDER BY name`,[key,bare])).rows;
++}
++export async function exportAccount(client,owner){
++ const out={owner,exportedAt:new Date().toISOString(),tables:{}};
++ out.tables.nicknames=(await client.query('SELECT * FROM nicknames WHERE owner=$1',[owner])).rows;
++ for(const table of await ownerTables(client))out.tables[table]=(await client.query(`SELECT * FROM ${ident(table)} WHERE owner=$1`,[owner])).rows;
++ for(const {table_name,column_name} of await references(client)){
++  const rows=(await client.query(`SELECT * FROM ${ident(table_name)} WHERE ${ident(column_name)}=$1`,[owner])).rows;
++  if(rows.length)out.tables[table_name+'.'+column_name]=rows;
++ }
++ out.tables.host_bans=(await client.query('SELECT * FROM host_bans WHERE owner=$1',[owner])).rows;
++ return out;
++}
++export async function show(client,owner){
++ const data=await exportAccount(client,owner),save=data.tables.player_saves?.[0];
++ return {owner,name:data.tables.nicknames[0]?.name??null,banned:data.tables.host_bans.length>0,
++  save:save?{revision:save.revision,updatedAt:new Date(Number(save.updated_at)).toISOString(),bytes:String(save.data||'').length}:null,
++  rows:Object.fromEntries(Object.entries(data.tables).map(([table,rows])=>[table,rows.length]).filter(([,count])=>count))};
++}
++export async function ban(client,owner,reason){
++ await client.query('INSERT INTO host_bans(owner,reason,banned_at) VALUES($1,$2,$3) ON CONFLICT(owner) DO UPDATE SET reason=excluded.reason',[owner,reason||null,Date.now()]);
++}
++export async function unban(client,owner){return (await client.query('DELETE FROM host_bans WHERE owner=$1',[owner])).rowCount}
++export async function saves(client,owner){
++ const current=(await client.query('SELECT revision,updated_at FROM player_saves WHERE owner=$1',[owner])).rows[0];
++ const kept=(await client.query('SELECT revision,saved_at,length(data) AS bytes FROM player_save_history WHERE owner=$1 ORDER BY revision DESC',[owner])).rows;
++ return {current:current?{revision:current.revision,savedAt:new Date(Number(current.updated_at)).toISOString()}:null,
++  kept:kept.map(row=>({revision:row.revision,savedAt:new Date(Number(row.saved_at)).toISOString(),bytes:row.bytes}))};
++}
++// Puts a kept version back as the newest save. The player should have the game closed: a game that is
++// still open holds the newer state and is told "saved elsewhere" at its next save.
++// Rankings are not moved back; they follow the save again as the player plays.
++export async function restoreSave(client,owner,revision){
++ await client.query('BEGIN');
++ try{
++  const kept=(await client.query('SELECT data FROM player_save_history WHERE owner=$1 AND revision=$2',[owner,revision])).rows[0];
++  if(!kept)throw Error('no kept save with revision '+revision+' for '+owner);
++  const current=(await client.query('SELECT revision FROM player_saves WHERE owner=$1 FOR UPDATE',[owner])).rows[0];
++  if(!current)throw Error(owner+' has no save');
++  const next=Number(current.revision)+1,now=Date.now();
++  await client.query('UPDATE player_saves SET revision=$2,data=$3,updated_at=$4,upload_hash=NULL WHERE owner=$1',[owner,next,kept.data,now]);
++  await client.query('INSERT INTO player_save_history(owner,revision,data,saved_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[owner,next,kept.data,now]);
++  await client.query('COMMIT');return next;
++ }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error}
++}
++// Removes the account: its name, save and kept saves, rankings, guild membership, messages it sent or
++// received, reports, blocks, runs and receipts. A guild it led goes to the longest-serving 운영진, else
++// the longest-serving member, as when a leader leaves in the game. One transaction: all or nothing.
++export async function deleteAccount(client,owner){
++ const removed={};
++ const run=async(label,sql,args=[owner])=>{const count=(await client.query(sql,args)).rowCount;if(count)removed[label]=(removed[label]||0)+count};
++ await client.query('BEGIN');
++ try{
++  if(!(await client.query('SELECT 1 FROM nicknames WHERE owner=$1 FOR UPDATE',[owner])).rows.length){
++   // An account that never took a name can still have rows in tables without a link to the name.
++   for(const table of await ownerTables(client))await run(table,`DELETE FROM ${ident(table)} WHERE owner=$1`);
++   await client.query('COMMIT');return removed;
++  }
++  const member=(await client.query('SELECT guild_key,role FROM chat_members WHERE owner=$1',[owner])).rows[0];
++  if(member?.guild_key){
++   if(member.role==='leader'){
++    const heir=(await client.query(`SELECT owner FROM chat_members WHERE guild_key=$1 AND owner<>$2
++     ORDER BY CASE role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END,joined_at,owner LIMIT 1`,[member.guild_key,owner])).rows[0];
++    if(heir){await client.query(`UPDATE chat_members SET role='leader' WHERE owner=$1 AND guild_key=$2`,[heir.owner,member.guild_key]);removed['guild handed to']=heir.owner}
++   }
++   // The guild's place in the power ranking is worked out again without this member.
++   await client.query(`INSERT INTO guild_power_order(guild_key) VALUES($1)
++    ON CONFLICT (guild_key) DO UPDATE SET arrival=nextval(pg_get_serial_sequence('guild_power_order','arrival'))`,[member.guild_key]);
++  }
++  await client.query('UPDATE chat_guilds SET founder=NULL WHERE founder=$1',[owner]);
++  await run('chat_reports',`DELETE FROM chat_reports WHERE reporter=$1 OR message_id IN (SELECT id FROM chat_messages WHERE sender=$1 OR recipient=$1)`);
++  await run('chat_messages','DELETE FROM chat_messages WHERE sender=$1 OR recipient=$1');
++  for(const {table_name,column_name} of await references(client)){
++   if(table_name==='chat_guilds'||table_name==='chat_messages')continue;
++   await run(table_name,`DELETE FROM ${ident(table_name)} WHERE ${ident(column_name)}=$1`);
++  }
++  for(const table of await ownerTables(client))await run(table,`DELETE FROM ${ident(table)} WHERE owner=$1`);
++  await run('nicknames','DELETE FROM nicknames WHERE owner=$1');
++  await client.query('COMMIT');return removed;
++ }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error}
++}
++
++if(process.argv[1]===fileURLToPath(import.meta.url)){
++ const [command,target,...rest]=process.argv.slice(2),yes=rest.includes('--yes'),words=rest.filter(word=>word!=='--yes');
++ const usage='Usage: node account.mjs find <name> | show|export|ban|unban|saves <owner> | restore-save <owner> <revision> --yes | delete <owner> --yes';
++ if(!command||!target||!['find','show','export','ban','unban','saves','restore-save','delete'].includes(command)){console.error(usage);process.exit(2)}
++ if(!process.env.DATABASE_URL){console.error('DATABASE_URL is not set (run this inside the api container).');process.exit(2)}
++ const pool=createPool(process.env.DATABASE_URL,{max:1}),client=await pool.connect();
++ const print=value=>console.log(JSON.stringify(value,null,1));
++ try{
++  if(command==='find'){const rows=await find(client,target);if(rows.length)print(rows);else console.log('No account has that name.')}
++  else if(command==='show')print(await show(client,target));
++  else if(command==='export')print(await exportAccount(client,target));
++  else if(command==='ban'){await ban(client,target,words.join(' '));console.log('Closed: '+target+' (takes effect within a minute).')}
++  else if(command==='unban')console.log(await unban(client,target)?'Reopened: '+target:'That account was not closed.');
++  else if(command==='saves')print(await saves(client,target));
++  else if(command==='restore-save'){
++   const revision=Number(words[0]);
++   if(!Number.isInteger(revision)){console.error(usage);process.exitCode=2}
++   else if(!yes){print(await saves(client,target));console.log('Nothing was changed. Add --yes to put revision '+revision+' back.')}
++   else console.log('Restored. The save is now revision '+await restoreSave(client,target,revision)+'.')
++  }
++  else if(command==='delete'){
++   if(!yes){print(await show(client,target));console.log('Nothing was deleted. Add --yes to delete this account for good.')}
++   else{print(await deleteAccount(client,target));console.log('Deleted: '+target+'. (Database backups keep it until they expire.)')}
++  }
++ }catch(error){console.error(error.message);process.exitCode=1}
++ finally{client.release();await pool.end()}
++}
+diff --git a/server/host/auth.mjs b/server/host/auth.mjs
+index 103acd3..16b8596 100644
+--- a/server/host/auth.mjs
++++ b/server/host/auth.mjs
+@@ -5,19 +5,34 @@ import {createHmac,createVerify,randomUUID,timingSafeEqual,X509Certificate} from
+ export const OWNER_HEADER='oai-authenticated-user-id';
+ // Google publishes the keys that sign Firebase ID tokens here. (The address can be replaced only for tests.)
+ const CERTS_URL=process.env.FIREBASE_CERTS_URL||'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+-let certs={keys:new Map(),until:0,loading:null};
++// The key list is fetched only from Google over HTTPS. Another address is a test stand-in and is refused
++// in production unless ALLOW_TEST_CERTS_URL=1 says it is meant (whoever serves the keys decides who is signed in).
++if(process.env.FIREBASE_CERTS_URL&&process.env.NODE_ENV==='production'&&process.env.ALLOW_TEST_CERTS_URL!=='1')
++ throw Error('FIREBASE_CERTS_URL replaces Google\'s signing keys and is for tests only. Remove it (or set ALLOW_TEST_CERTS_URL=1 on a test server).');
++let certs={keys:new Map(),until:0,loading:null,fetchedAt:0};
++const REFRESH_FOR_NEW_KEY_MS=60000;
+ 
+-async function googleKeys(){
+- if(Date.now()<certs.until)return certs.keys;
++async function googleKeys(unknownKey=false){
++ // Google replaces its keys every few days. A token signed with a key this process has not seen makes it
++ // fetch the list again, at most once a minute so that made-up key ids cannot turn into a flood of fetches.
++ const wanted=unknownKey&&Date.now()-certs.fetchedAt>REFRESH_FOR_NEW_KEY_MS;
++ if(Date.now()<certs.until&&!wanted)return certs.keys;
+  certs.loading=certs.loading||(async()=>{
+   try{
+    const response=await fetch(CERTS_URL,{signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error('certificate fetch '+response.status);
+    const age=Number(/max-age=(\d+)/.exec(response.headers.get('cache-control')||'')?.[1]||3600);
+-   const keys=new Map(Object.entries(await response.json()).map(([kid,pem])=>[kid,new X509Certificate(pem).publicKey]));
+-   certs={keys,until:Date.now()+Math.min(age,21600)*1000,loading:null};
++   const now=Date.now(),keys=new Map();
++   for(const [kid,pem] of Object.entries(await response.json())){
++    const cert=new X509Certificate(pem);
++    // A certificate past its own dates signs nothing.
++    if(Date.parse(cert.validTo)<now||Date.parse(cert.validFrom)>now+300000)continue;
++    keys.set(kid,cert.publicKey);
++   }
++   if(!keys.size)throw Error('certificate list is empty');
++   certs={keys,until:now+Math.max(60,Math.min(age,21600))*1000,loading:null,fetchedAt:now};
+   }catch(error){
+-   certs.loading=null;
++   certs.loading=null;certs.fetchedAt=Date.now();
+    if(!certs.keys.size)throw error;            // nothing to fall back on
+    certs.until=Date.now()+60000;               // keep the old keys a little longer and try again
+   }
+@@ -28,19 +43,28 @@ async function googleKeys(){
+ const decode=part=>JSON.parse(Buffer.from(part,'base64url').toString('utf8'));
+ // Returns the Firebase user id of a valid ID token, or null. Checks follow Firebase's own list:
+ // algorithm, key id, signature, audience, issuer, subject, expiry and issue time.
++// A Firebase ID token is about 1 KB; anything much longer is not one and is not parsed.
++const MAX_TOKEN_LENGTH=4096;
+ export async function firebaseUser(token,project,now=Date.now()){
+- const parts=String(token||'').split('.');
+- if(parts.length!==3)return null;
++ if(typeof token!=='string'||token.length>MAX_TOKEN_LENGTH||!project)return null;
++ const parts=token.split('.');
++ if(parts.length!==3||parts.some(part=>!/^[A-Za-z0-9_-]+$/.test(part)))return null;
+  let header,claims;
+  try{header=decode(parts[0]);claims=decode(parts[1])}catch{return null}
+- if(header.alg!=='RS256'||typeof header.kid!=='string')return null;
+- const key=(await googleKeys()).get(header.kid);
++ if(!header||!claims||typeof header!=='object'||typeof claims!=='object')return null;
++ if(header.alg!=='RS256'||typeof header.kid!=='string'||header.kid.length>100)return null;
++ let key=(await googleKeys()).get(header.kid);
++ if(!key)key=(await googleKeys(true)).get(header.kid);
+  if(!key)return null;
+  if(!createVerify('RSA-SHA256').update(parts[0]+'.'+parts[1]).verify(key,parts[2],'base64url'))return null;
+- const seconds=now/1000;
++ const seconds=now/1000,number=value=>typeof value==='number'&&Number.isFinite(value);
+  if(claims.aud!==project||claims.iss!=='https://securetoken.google.com/'+project)return null;
+- if(typeof claims.sub!=='string'||!claims.sub||claims.sub.length>128)return null;
++ if(typeof claims.sub!=='string'||!claims.sub||claims.sub.length>128||/[^\x21-\x7e]/.test(claims.sub))return null;
++ // Times must be numbers: a text or missing time would otherwise compare as "not expired".
++ if(!number(claims.exp)||!number(claims.iat)||!number(claims.auth_time))return null;
+  if(!(claims.exp>seconds)||!(claims.iat<=seconds+300)||!(claims.auth_time<=seconds+300))return null;
++ // Firebase tokens live one hour. A longer life is not a token Firebase made.
++ if(claims.exp-claims.iat>3600+300)return null;
+  return claims.sub;
+ }
+ // Guest cookie: a random id and its signature, so nobody can type in somebody else's id.
+diff --git a/server/host/d1-postgres.mjs b/server/host/d1-postgres.mjs
+index 1755bf7..471a7dc 100644
+--- a/server/host/d1-postgres.mjs
++++ b/server/host/d1-postgres.mjs
+@@ -151,14 +151,35 @@ export function createDatabase(pool){
+   async ping(){await pool.query('SELECT 1')}
+  };
+ }
+-// The connection is encrypted when the address asks for it (sslmode=require). With DB_CA_FILE set to the
+-// database provider's certificate bundle, the server's certificate is checked as well.
++// How the connection to the database is protected, from the address's sslmode word:
++//   (none)        not encrypted - only for a database on the same machine or the compose network
++//   require       encrypted; the database's certificate is checked only when DB_CA_FILE is set
++//   verify-ca     encrypted and the certificate must come from DB_CA_FILE (or a public authority)
++//   verify-full   the same, and the certificate must also be for the address being connected to
++// DB_CA_FILE is the provider's certificate bundle (for Lightsail and RDS: the "global-bundle.pem" download).
++export function tlsSettings(url,ca=process.env.DB_CA_FILE){
++ const mode=/[?&]sslmode=([a-z-]+)/.exec(url)?.[1]||'';
++ if(!['require','verify-ca','verify-full'].includes(mode)){
++  if(mode&&!['disable','allow','prefer'].includes(mode))throw Error('DATABASE_URL has an unknown sslmode: '+mode);
++  return undefined;
++ }
++ const bundle=ca?{ca:readFileSync(ca,'utf8')}:{};
++ if(mode==='verify-full')return {...bundle,rejectUnauthorized:true};
++ if(mode==='verify-ca')return {...bundle,rejectUnauthorized:true,checkServerIdentity:()=>undefined};
++ return ca?{...bundle,rejectUnauthorized:true}:{rejectUnauthorized:false};
++}
++let warnedUnverified=false;
+ export function createPool(url,options={}){
+- const wantsTls=/[?&]sslmode=(require|verify-ca|verify-full)/.test(url),ca=process.env.DB_CA_FILE;
+- const ssl=wantsTls?(ca?{ca:readFileSync(ca,'utf8'),rejectUnauthorized:true}:{rejectUnauthorized:false}):undefined;
++ const ssl=tlsSettings(url);
++ if(ssl&&ssl.rejectUnauthorized===false&&!warnedUnverified&&process.env.NODE_ENV==='production'){
++  warnedUnverified=true;
++  console.warn('[db] WARNING: the database connection is encrypted but the database is not verified. Set DB_CA_FILE (or sslmode=verify-full) so another machine cannot pose as it.');
++ }
++ // No statement may hold a connection for long: a stuck query is stopped by the database itself.
++ const statementMs=Number(process.env.DB_STATEMENT_TIMEOUT_MS||20000);
+  // The address is passed without its sslmode word; the setting above decides.
+  const pool=new pg.Pool({connectionString:url.replace(/([?&])sslmode=[^&]*&?/,'$1').replace(/[?&]$/,''),max:Number(process.env.DB_POOL||12),idleTimeoutMillis:30000,
+-  connectionTimeoutMillis:8000,ssl,...options});
++  connectionTimeoutMillis:8000,ssl,...(statementMs>0?{statement_timeout:statementMs,idle_in_transaction_session_timeout:60000}:{}),...options});
+  pool.on('error',error=>console.error('[db] idle connection error:',error.message));
+  return pool;
+ }
+diff --git a/server/host/d1-sqlite.mjs b/server/host/d1-sqlite.mjs
+index 225be0d..6ac2510 100644
+--- a/server/host/d1-sqlite.mjs
++++ b/server/host/d1-sqlite.mjs
+@@ -5,6 +5,8 @@ export function createDatabase(file,migrations){
+  const db=new DatabaseSync(file);
+  db.exec('PRAGMA foreign_keys=ON');db.exec('PRAGMA journal_mode=WAL');
+  db.exec('CREATE TABLE IF NOT EXISTS host_migrations (name TEXT PRIMARY KEY)');
++ // Accounts closed by the operator (pg/migrations/9001_host_bans.sql is the PostgreSQL twin).
++ db.exec('CREATE TABLE IF NOT EXISTS host_bans (owner TEXT PRIMARY KEY, reason TEXT, banned_at INTEGER NOT NULL)');
+  for(const name of readdirSync(migrations).filter(n=>n.endsWith('.sql')).sort()){
+   if(db.prepare('SELECT 1 FROM host_migrations WHERE name=?').get(name))continue;
+   db.exec('BEGIN');
+diff --git a/server/host/limits.mjs b/server/host/limits.mjs
+new file mode 100644
+index 0000000..e6cf8b0
+--- /dev/null
++++ b/server/host/limits.mjs
+@@ -0,0 +1,76 @@
++// Request budgets shared by every process of one server. The first process (the one that starts the others)
++// keeps the counters; each worker asks it before answering a request. A client therefore gets one budget
++// per server however its requests are spread over the processes. Two servers behind a balancer each keep
++// their own counters; the limit across servers is the rate rule at Cloudflare (README, step 6).
++import cluster from 'node:cluster';
++
++// A set of token buckets: name -> {tokens, at}.
++export function createBuckets(){
++ const buckets=new Map();
++ return {
++  // Takes one from each [key, per second, burst] or from none. Returns 0, or the seconds to wait.
++  take(asks,now=Date.now()){
++   const found=[];let wait=0;
++   for(const [key,rate,burst] of asks){
++    const b=buckets.get(key)||{tokens:burst,at:now};
++    b.tokens=Math.min(burst,b.tokens+Math.max(0,now-b.at)/1000*rate);b.at=now;buckets.set(key,b);
++    if(b.tokens<1)wait=Math.max(wait,Math.ceil((1-b.tokens)/rate));
++    found.push(b);
++   }
++   if(wait)return wait;
++   for(const b of found)b.tokens-=1;
++   return 0;
++  },
++  sweep(now=Date.now(),idle=3600000){for(const [key,b] of buckets)if(now-b.at>idle)buckets.delete(key)},
++  get size(){return buckets.size}
++ };
++}
++// In the first process: answer the workers.
++export function serveBudgets(){
++ const buckets=createBuckets();
++ setInterval(()=>buckets.sweep(),300000).unref();
++ cluster.on('message',(worker,message)=>{
++  if(message?.type!=='budget'||!Array.isArray(message.asks))return;
++  try{worker.send({type:'budget',id:message.id,wait:buckets.take(message.asks)})}catch{}
++ });
++ return buckets;
++}
++// In a worker: ask the first process. If it does not answer in time, a counter of this process decides,
++// so a stuck first process never stops the game.
++export function askBudgets(timeoutMs=250){
++ const local=createBuckets(),waiting=new Map();let next=0;
++ setInterval(()=>local.sweep(),300000).unref();
++ if(cluster.isWorker)process.on('message',message=>{
++  if(message?.type!=='budget')return;
++  const entry=waiting.get(message.id);if(!entry)return;
++  waiting.delete(message.id);clearTimeout(entry.timer);entry.resolve(message.wait);
++ });
++ return function take(asks){
++  if(!cluster.isWorker||!process.connected)return Promise.resolve(local.take(asks));
++  return new Promise(resolve=>{
++   const id=++next;
++   const timer=setTimeout(()=>{waiting.delete(id);resolve(local.take(asks))},timeoutMs);
++   waiting.set(id,{resolve,timer});
++   try{process.send({type:'budget',id,asks})}catch{waiting.delete(id);clearTimeout(timer);resolve(local.take(asks))}
++  });
++ };
++}
++// Requests of one player are answered one after the other inside this process, and only a few may wait.
++// (Across servers the database lock in main.mjs keeps the order.) Without this, one player sending many
++// writes at once would hold every lock connection of the process.
++export function createQueues(maxWaiting=6){
++ const tails=new Map(),waiting=new Map();
++ return function inOrder(owner,work){
++  const count=waiting.get(owner)||0;
++  if(count>=maxWaiting)return Promise.reject(Object.assign(Error('too many requests waiting'),{status:429}));
++  waiting.set(owner,count+1);
++  const run=(tails.get(owner)||Promise.resolve()).then(()=>work());
++  const tail=run.catch(()=>{}).finally(()=>{
++   const left=waiting.get(owner)-1;
++   if(left>0)waiting.set(owner,left);else waiting.delete(owner);
++   if(tails.get(owner)===tail)tails.delete(owner);
++  });
++  tails.set(owner,tail);
++  return run;
++ };
++}
+diff --git a/server/host/main.mjs b/server/host/main.mjs
+index 4ac108e..2c423a0 100644
+--- a/server/host/main.mjs
++++ b/server/host/main.mjs
+@@ -11,7 +11,9 @@ import {createReadStream,existsSync,readFileSync,statSync} from 'node:fs';
+ import {fileURLToPath} from 'node:url';
+ import {createHash} from 'node:crypto';
+ import {pathToFileURL} from 'node:url';
++import {isIP} from 'node:net';
+ import {firebaseUser,guestFromCookie,newGuestCookie,OWNER_HEADER} from './auth.mjs';
++import {serveBudgets,askBudgets,createQueues} from './limits.mjs';
+ 
+ const env=process.env;
+ const GAME_DIR=path.resolve(env.GAME_DIR||'/app/game');
+@@ -20,15 +22,37 @@ const WORKERS=Math.max(1,Number(env.WORKERS||os.availableParallelism?.()||os.cpu
+ const AUTH_MODE=env.AUTH_MODE||'guest';                 // 'firebase' or 'guest'
+ const PUBLIC_ORIGIN=(env.PUBLIC_ORIGIN||'').replace(/\/$/,'');
+ const MAX_BODY=Number(env.MAX_BODY_BYTES||1048576);
++// Budgets, each "per second" with a burst. One player: RATE_*. One address (many players can share one, e.g. a
++// mobile carrier): RATE_IP_*. New guest accounts from one address: GUEST_PER_HOUR.
+ const RATE_PER_SECOND=Number(env.RATE_PER_SECOND||8),RATE_BURST=Number(env.RATE_BURST||40);
++const RATE_IP_PER_SECOND=Number(env.RATE_IP_PER_SECOND||60),RATE_IP_BURST=Number(env.RATE_IP_BURST||300);
++const GUEST_PER_HOUR=Number(env.GUEST_PER_HOUR||30);
++// Development files in dist/client (test pages, review sheets, the Unity project download) are not served
++// unless INTERNAL_FILES=serve. CSP_MODE: enforce (default), report (only report what would be blocked) or off.
++const SERVE_INTERNAL=env.INTERNAL_FILES==='serve';
++const CSP_MODE=['enforce','report','off'].includes(env.CSP_MODE)?env.CSP_MODE:'enforce';
+ const log=(...parts)=>console.log(new Date().toISOString(),...parts);
+ 
++// 'remote', 'local' or '' : whether DATABASE_URL carries the example password, and for which kind of database.
++function defaultPassword(){
++ if(!/change-me/.test(env.DATABASE_URL||''))return '';
++ return /@(postgres|localhost|127\.0\.0\.1)(:\d+)?\//.test(env.DATABASE_URL)?'local':'remote';
++}
+ function checkSettings(){
+  const problems=[];
+  if(!existsSync(path.join(GAME_DIR,'dist/server/index.js')))problems.push('GAME_DIR has no dist/server/index.js: '+GAME_DIR);
+  if(!['firebase','guest'].includes(AUTH_MODE))problems.push('AUTH_MODE must be firebase or guest.');
+  if(AUTH_MODE==='firebase'&&!env.FIREBASE_PROJECT_ID)problems.push('FIREBASE_PROJECT_ID is required when AUTH_MODE=firebase.');
+  if(AUTH_MODE==='guest'&&!(env.GUEST_SECRET&&env.GUEST_SECRET.length>=24))problems.push('GUEST_SECRET (24+ characters) is required when AUTH_MODE=guest.');
++ if(AUTH_MODE==='guest'&&/^(change-?me|secret|password|test)/i.test(env.GUEST_SECRET||''))problems.push('GUEST_SECRET is a placeholder. Make one with: openssl rand -base64 32');
++ // With sign-in, the address players use must be fixed and encrypted: it is what a write is checked against.
++ if(AUTH_MODE==='firebase'&&!/^https:\/\/[^/]+$/.test(PUBLIC_ORIGIN))problems.push('PUBLIC_ORIGIN (https://your-domain, no path) is required when AUTH_MODE=firebase.');
++ if(PUBLIC_ORIGIN&&!/^https?:\/\/[^/]+$/.test(PUBLIC_ORIGIN))problems.push('PUBLIC_ORIGIN must look like https://game.example.com');
++ // The example password is refused for a database other machines can reach. For the database inside this
++ // server's own compose network it is only warned about (see defaultPassword below).
++ if(defaultPassword()==='remote'&&env.ALLOW_DEFAULT_PASSWORDS!=='1')problems.push('DATABASE_URL still has the example password "change-me". Set a real one.');
++ for(const [name,value] of [['RATE_PER_SECOND',RATE_PER_SECOND],['RATE_BURST',RATE_BURST],['RATE_IP_PER_SECOND',RATE_IP_PER_SECOND],['RATE_IP_BURST',RATE_IP_BURST],['GUEST_PER_HOUR',GUEST_PER_HOUR],['MAX_BODY_BYTES',MAX_BODY]])
++  if(!(value>0))problems.push(name+' must be a number above 0.');
+  if(!env.DATABASE_URL&&!env.SQLITE_PATH)problems.push('Set DATABASE_URL (PostgreSQL) or SQLITE_PATH (one machine only).');
+  if(env.SQLITE_PATH&&WORKERS>1&&!env.DATABASE_URL)problems.push('SQLITE_PATH works with WORKERS=1 only.');
+  return problems;
+@@ -40,7 +64,8 @@ if(cluster.isPrimary){
+  // The schema is brought up to date once, before any worker takes a request.
+  if(env.DATABASE_URL&&env.SKIP_MIGRATIONS!=='1'){
+   const {createPool}=await import('./d1-postgres.mjs'),{migrate}=await import('./migrate.mjs');
+-  const pool=createPool(env.DATABASE_URL,{max:1});
++  // (Schema changes may take longer than a request is allowed to.)
++  const pool=createPool(env.DATABASE_URL,{max:1,statement_timeout:0});
+   // A database that is still starting is waited for (about a minute) instead of failing at once.
+   try{
+    for(let attempt=1;;attempt++){
+@@ -56,6 +81,11 @@ if(cluster.isPrimary){
+   finally{await pool.end()}
+  }
+  log(`[host] starting ${WORKERS} worker(s) on port ${PORT}, auth=${AUTH_MODE}, db=${env.DATABASE_URL?'postgres':'sqlite'}`);
++ if(AUTH_MODE==='guest')log('[host] WARNING: AUTH_MODE=guest is for testing. Anyone who opens the address gets an account without signing in. Use AUTH_MODE=firebase for the public game.');
++ if(defaultPassword()==='local')log('[host] WARNING: the database still uses the example password "change-me". Change it before this server is opened to players (README, "한 대로 먼저 시험하기").');
++ if(SERVE_INTERNAL)log('[host] WARNING: INTERNAL_FILES=serve - development pages and downloads in dist/client are public.');
++ if(CSP_MODE!=='enforce')log('[host] WARNING: CSP_MODE='+CSP_MODE+' - the page content policy is not enforced.');
++ serveBudgets();
+  let stopping=false;
+  for(let i=0;i<WORKERS;i++)cluster.fork();
+  cluster.on('exit',(worker,code)=>{
+@@ -102,6 +132,57 @@ async function serve(){
+   return page.body;
+  }
+  const gameEnv={DB,ASSETS:{fetch:async()=>notFound()}};
++ // Page headers and the list of development files come with the game (dist/server/web-headers.js). An older
++ // game without that file gets the same basics from here.
++ let web;
++ try{web=await import(pathToFileURL(path.join(GAME_DIR,'dist/server/web-headers.js')).href)}
++ catch{
++  web={pageHeaders:({https})=>({'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin',
++    ...(CSP_MODE==='off'?{}:{[CSP_MODE==='report'?'Content-Security-Policy-Report-Only':'Content-Security-Policy']:"frame-ancestors 'none'; object-src 'none'; base-uri 'self'"}),
++    ...(https?{'Strict-Transport-Security':'max-age=31536000'}:{})}),
++   internalFile:pathname=>pathname.split('/').some(part=>part.startsWith('.')||part.startsWith('_'))||pathname.startsWith('/unity-download/')||/\.(map|sqlite|sql|env|bak|zip|csv|md|sh|log)$/i.test(pathname)};
++  log('[host] this game version has no dist/server/web-headers.js; using the built-in page headers');
++ }
++ const firebasePublic=AUTH_MODE==='firebase'?{projectId:env.FIREBASE_PROJECT_ID,apiKey:env.FIREBASE_WEB_API_KEY||'',authDomain:env.FIREBASE_AUTH_DOMAIN||env.FIREBASE_PROJECT_ID+'.firebaseapp.com'}:null;
++ const httpsSite=PUBLIC_ORIGIN.startsWith('https://');
++ const pageSecurity=web.pageHeaders({firebase:firebasePublic,https:httpsSite,policy:CSP_MODE});
++ const fileSecurity={'X-Content-Type-Options':'nosniff',...(httpsSite?{'Strict-Transport-Security':'max-age=31536000'}:{})};
++ // The address a request came from. The proxy in front (Caddy) writes it in X-Real-IP; that header is believed
++ // only when the connection itself comes from a private address, i.e. from the proxy and not from the internet.
++ const privateAddress=address=>/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd][0-9a-f]{2}:|fe80:)/i.test(address);
++ function clientAddress(req){
++  const peer=(req.socket.remoteAddress||'').replace(/^::ffff:/,'');
++  const told=String(req.headers['x-real-ip']||'').trim();
++  return privateAddress(peer)&&told&&isIP(told)?told:peer||'unknown';
++ }
++ const take=askBudgets(),inOrder=createQueues();
++ // Budgets per address need the player's own address. When the proxy in front does not pass it on (every
++ // request then seems to come from the proxy or the balancer), counting by address would slow down everybody
++ // at once, so it is skipped and said once in the log. Budgets per player always apply.
++ let saidNoAddress=false;const saidOver=new Map();
++ function addressKnown(address){
++  if(!privateAddress(address)&&address!=='unknown')return true;
++  if(!saidNoAddress&&env.NODE_ENV==='production'){saidNoAddress=true;log('[limit] requests arrive without the player\'s address ('+address+'). Limits per address are off until the proxy passes it on: see TRUSTED_PROXIES in server/README.md.')}
++  return false;
++ }
++ // An address or player that keeps running into its budget is written down once a minute.
++ function over(kind,key){
++  const now=Date.now();if(now-(saidOver.get(kind+key)||0)<60000)return;
++  if(saidOver.size>5000)saidOver.clear();
++  saidOver.set(kind+key,now);log('[limit]',kind,'budget used up:',key);
++ }
++ // Accounts the operator has closed (table host_bans, see README). Looked up at most once a minute per player.
++ const banChecks=new Map();
++ async function banned(owner){
++  const known=banChecks.get(owner),now=Date.now();
++  if(known&&now-known.at<60000)return known.banned;
++  let result=false;
++  try{result=!!await DB.prepare('SELECT 1 AS banned FROM host_bans WHERE owner=?').bind(owner).first()}
++  catch(error){if(!banned.warned){banned.warned=true;log('[host] ban list not readable:',error.message)}}
++  if(banChecks.size>50000)banChecks.clear();
++  banChecks.set(owner,{at:now,banned:result});
++  return result;
++ }
+ 
+  // Health: the load balancer asks every few seconds; the database is asked at most once a second.
+  let health={at:0,ok:false};
+@@ -112,26 +193,19 @@ async function serve(){
+   return health.ok;
+  }
+ 
+- // A backstop against one client hammering the API. Cloudflare and the proxy do the real limiting.
+- const buckets=new Map();
+- function allowed(key){
+-  const now=Date.now(),b=buckets.get(key)||{tokens:RATE_BURST,at:now};
+-  b.tokens=Math.min(RATE_BURST,b.tokens+(now-b.at)/1000*RATE_PER_SECOND);b.at=now;
+-  if(b.tokens<1){buckets.set(key,b);return false}
+-  b.tokens-=1;buckets.set(key,b);return true;
+- }
+- setInterval(()=>{const old=Date.now()-120000;for(const [key,b] of buckets)if(b.at<old)buckets.delete(key)},60000).unref();
+-
+- // Two requests from the same player are answered one after the other, on every server at once.
++ // Two requests from the same player are answered one after the other: inside this process by a queue
++ // (so one player holds one lock connection at most), and across processes and servers by a database lock.
+  // SQLite did this by itself; PostgreSQL needs to be asked.
+- async function oneAtATime(owner,work){
+-  if(!locks)return work();
+-  const key=createHash('sha256').update(owner).digest().readBigInt64BE(0).toString();
+-  const client=await locks.connect();
+-  try{
+-   await client.query('SELECT pg_advisory_lock($1)',[key]);
+-   try{return await work()}finally{await client.query('SELECT pg_advisory_unlock($1)',[key]).catch(()=>{})}
+-  }finally{client.release()}
++ function oneAtATime(owner,work){
++  return inOrder(owner,async()=>{
++   if(!locks)return work();
++   const key=createHash('sha256').update(owner).digest().readBigInt64BE(0).toString();
++   const client=await locks.connect();
++   try{
++    await client.query('SELECT pg_advisory_lock($1)',[key]);
++    try{return await work()}finally{await client.query('SELECT pg_advisory_unlock($1)',[key]).catch(()=>{})}
++   }finally{client.release()}
++  });
+  }
+ 
+  const types={wasm:'application/wasm',data:'application/octet-stream',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',
+@@ -142,12 +216,16 @@ async function serve(){
+   let file;
+   try{file=path.resolve(root,'.'+decodeURIComponent(url.pathname))}catch{res.writeHead(400).end();return}
+   if(file!==root&&!file.startsWith(root+path.sep)){res.writeHead(404).end();return}
++  // Development files are answered as if they were not there.
++  if(!SERVE_INTERNAL&&web.internalFile('/'+path.relative(root,file).split(path.sep).join('/'))){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8',...fileSecurity}).end('Not found');return}
++  // A file that cannot be read to its end closes the connection instead of stopping the process.
++  const send=stream=>{stream.on('error',error=>{log('[static]',url.pathname,error.message);res.destroy()});return stream};
+   // The Unity player is stored packed; it is unpacked on the way out.
+   if(['/unity-battle/UnityPlayer.wasm','/unity-battle/UnityPlayer.data'].includes(url.pathname)&&!existsSync(file)){
+    const code=url.pathname.endsWith('.wasm'),packed=path.join(root,'unity-battle',code?'player-code.bin':'player-data.bin');
+    if(existsSync(packed)){
+-    res.writeHead(200,{'Content-Type':code?'application/wasm':'application/octet-stream','Cache-Control':'public, max-age=86400'});
+-    if(req.method==='HEAD')res.end();else createReadStream(packed).pipe(createGunzip()).pipe(res);
++    res.writeHead(200,{'Content-Type':code?'application/wasm':'application/octet-stream','Cache-Control':'public, max-age=86400',...fileSecurity});
++    if(req.method==='HEAD')res.end();else send(send(createReadStream(packed)).pipe(createGunzip())).pipe(res);
+     return;
+    }
+   }
+@@ -158,7 +236,7 @@ async function serve(){
+   // Files whose name carries a hash never change; the page itself is always asked for again.
+   const cache=ext==='html'||name==='sw.js'?'no-cache':/-[0-9a-f]{16,}\.|^[0-9a-f]{20}\./.test(name)?'public, max-age=31536000, immutable':'public, max-age=3600';
+   const etag='"'+info.size.toString(16)+'-'+Math.floor(info.mtimeMs).toString(16)+'"';
+-  const headers={'Content-Type':types[ext]||'application/octet-stream','Cache-Control':cache,'ETag':etag,'Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff'};
++  const headers={'Content-Type':types[ext]||'application/octet-stream','Cache-Control':cache,'ETag':etag,'Accept-Ranges':'bytes',...(ext==='html'?pageSecurity:fileSecurity)};
+   if(req.headers['if-none-match']===etag){res.writeHead(304,headers).end();return}
+   // Audio and video players ask for a part of the file.
+   const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
+@@ -166,14 +244,16 @@ async function serve(){
+    let start=range[1]?Number(range[1]):Math.max(0,info.size-Number(range[2])),end=range[1]&&range[2]?Math.min(Number(range[2]),info.size-1):info.size-1;
+    if(start>end||start>=info.size){res.writeHead(416,{'Content-Range':'bytes */'+info.size}).end();return}
+    res.writeHead(206,{...headers,'Content-Range':`bytes ${start}-${end}/${info.size}`,'Content-Length':end-start+1});
+-   if(req.method==='HEAD')res.end();else createReadStream(file,{start,end}).pipe(res);
++   if(req.method==='HEAD')res.end();else send(createReadStream(file,{start,end})).pipe(res);
+    return;
+   }
+   res.writeHead(200,{...headers,'Content-Length':info.size});
+-  if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res);
++  if(req.method==='HEAD')res.end();else send(createReadStream(file)).pipe(res);
+  }
+ 
+  async function readBody(req){
++  // A body that announces itself as too large is refused before any of it is read.
++  if(Number(req.headers['content-length'])>MAX_BODY)throw Object.assign(Error('too large'),{status:413});
+   const parts=[];let size=0;
+   for await(const part of req){size+=part.length;if(size>MAX_BODY)throw Object.assign(Error('too large'),{status:413});parts.push(part)}
+   return parts.length?Buffer.concat(parts):undefined;
+@@ -181,12 +261,22 @@ async function serve(){
+  const json=(res,status,body,headers={})=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(body))};
+ 
+  async function api(req,res,url){
+-  const secure=(PUBLIC_ORIGIN||'').startsWith('https://')||req.headers['x-forwarded-proto']==='https';
+-  const origin=PUBLIC_ORIGIN||((secure?'https://':'http://')+req.headers.host);
++  let secure=(PUBLIC_ORIGIN||'').startsWith('https://')||req.headers['x-forwarded-proto']==='https';
++  let origin=PUBLIC_ORIGIN||((secure?'https://':'http://')+req.headers.host);
++  // Without PUBLIC_ORIGIN (testing by IP, or behind a balancer that holds the certificate) the scheme is not
++  // known here. A browser's Origin naming this same host tells it; another site's Origin never matches the host.
++  if(!PUBLIC_ORIGIN&&req.headers.origin){
++   try{const from=new URL(req.headers.origin);if(from.host===req.headers.host&&/^https?:$/.test(from.protocol)){origin=from.origin;secure=secure||from.protocol==='https:'}}catch{}
++  }
++  const busy=(wait=2)=>json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'},{'Retry-After':String(Math.min(60,Math.max(1,wait)))});
++  // The address is counted first, before any sign-in work: a flood of made-up tokens costs nothing more.
++  const address=clientAddress(req),counted=addressKnown(address);
++  const wait=counted?await take([['ip:'+address,RATE_IP_PER_SECOND,RATE_IP_BURST]]):0;
++  if(wait){over('address',address);busy(wait);return}
+   // Identity. Whatever the client sent in the identity header is thrown away.
+   let owner=null,setCookie=null;
+   if(AUTH_MODE==='firebase'){
+-   const token=/^Bearer (.+)$/.exec(req.headers.authorization||'')?.[1];
++   const token=/^Bearer ([A-Za-z0-9._-]{1,4096})$/.exec(req.headers.authorization||'')?.[1];
+    if(token){
+     try{const uid=await firebaseUser(token,env.FIREBASE_PROJECT_ID);if(uid)owner='fb:'+uid}
+     catch(error){log('[auth] key service unavailable:',error.message);json(res,503,{error:'로그인 확인 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'},{'Retry-After':'5'});return}
+@@ -194,13 +284,20 @@ async function serve(){
+    if(!owner){json(res,401,{error:'로그인이 필요합니다.',code:'sign-in'});return}
+   }else{
+    owner=guestFromCookie(req.headers.cookie,env.GUEST_SECRET);
+-   if(!owner){const guest=newGuestCookie(env.GUEST_SECRET,secure);owner=guest.id;setCookie=guest.cookie}
++   if(!owner){
++    // A new guest is a new account. One address may start only so many in an hour.
++    const full=counted?await take([['guest:'+address,GUEST_PER_HOUR/3600,GUEST_PER_HOUR]]):0;
++    if(full){over('new guest',address);busy(60);return}
++    const guest=newGuestCookie(env.GUEST_SECRET,secure);owner=guest.id;setCookie=guest.cookie;
++   }
+    owner='guest:'+owner;
+   }
+-  if(!allowed(owner)){json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'},{'Retry-After':'2'});return}
++  const tooFast=await take([['owner:'+owner,RATE_PER_SECOND,RATE_BURST]]);
++  if(tooFast){over('player',owner);busy(tooFast);return}
++  if(await banned(owner)){json(res,403,{error:'이용이 제한된 계정입니다. 운영 안내의 문의처로 연락해 주세요.',code:'account_closed'});return}
+   let body;
+   try{body=req.method==='GET'||req.method==='HEAD'?undefined:await readBody(req)}
+-  catch(error){json(res,error.status||400,{error:'요청이 너무 큽니다.'});return}
++  catch(error){json(res,error.status===413?413:400,{error:error.status===413?'요청이 너무 큽니다.':'요청을 읽지 못했습니다.'});return}
+   // Rankings by power and stage come from the host's snapshot.
+   if(rankings&&req.method==='GET'&&url.pathname==='/api/rankings'){
+    const rows=await rankings.rows(url.searchParams.get('board'),owner);
+@@ -213,9 +310,12 @@ async function serve(){
+   }
+   headers.set(OWNER_HEADER,owner);
+   const request=new Request(origin+url.pathname+url.search,{method:req.method,headers,body});
+-  const answer=req.method==='GET'||req.method==='HEAD'?await game.fetch(request,gameEnv):await oneAtATime(owner,()=>game.fetch(request,gameEnv));
++  let answer;
++  try{answer=req.method==='GET'||req.method==='HEAD'?await game.fetch(request,gameEnv):await oneAtATime(owner,()=>game.fetch(request,gameEnv))}
++  catch(error){if(error.status===429){busy(2);return}throw error}
+   const out=Object.fromEntries(answer.headers);
+   if(!out['cache-control'])out['cache-control']='no-store';
++  if(!out['x-content-type-options'])out['x-content-type-options']='nosniff';
+   if(setCookie)out['set-cookie']=setCookie;
+   res.writeHead(answer.status,out);
+   res.end(Buffer.from(await answer.arrayBuffer()));
+@@ -225,17 +325,21 @@ async function serve(){
+  const server=http.createServer(async(req,res)=>{
+   active++;res.on('close',()=>{active--});
+   try{
+-   const url=new URL(req.url,'http://host');
++   let url;
++   // A request line or Host header that is not an address is answered 400, not treated as a server fault.
++   try{url=new URL(req.url.startsWith('/')?req.url.replace(/^\/+/,'/'):'/-','http://host')}catch{res.writeHead(400,{'Content-Type':'text/plain'}).end('Bad request');return}
++   if(!PUBLIC_ORIGIN&&!/^(?:[A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::\d{1,5})?$/.test(req.headers.host||'')){res.writeHead(400,{'Content-Type':'text/plain'}).end('Bad request');return}
+    if(url.pathname==='/health'){
++    // Only what the balancer needs: nothing about the setup.
+     const ok=!closing&&await healthy();
+-    json(res,ok?200:503,{ok,auth:AUTH_MODE,pid:process.pid});return;
++    json(res,ok?200:503,{ok});return;
+    }
+-   if(url.pathname==='/api/host'){json(res,200,{auth:AUTH_MODE,firebase:AUTH_MODE==='firebase'?{projectId:env.FIREBASE_PROJECT_ID,apiKey:env.FIREBASE_WEB_API_KEY||'',authDomain:env.FIREBASE_AUTH_DOMAIN||env.FIREBASE_PROJECT_ID+'.firebaseapp.com'}:null});return}
++   if(url.pathname==='/api/host'){json(res,200,{auth:AUTH_MODE,firebase:firebasePublic},{'X-Content-Type-Options':'nosniff'});return}
+    if(url.pathname.startsWith('/api/')){await api(req,res,url);return}
+-   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405).end();return}
++   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'}).end();return}
+    if(signInScript){
+-    if(url.pathname==='/host/sign-in.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache','Content-Length':signInScript.length});res.end(req.method==='HEAD'?undefined:signInScript);return}
+-    if(url.pathname==='/'||url.pathname==='/index.html'){const body=gamePage();res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Content-Length':body.length});res.end(req.method==='HEAD'?undefined:body);return}
++    if(url.pathname==='/host/sign-in.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache','Content-Length':signInScript.length,...fileSecurity});res.end(req.method==='HEAD'?undefined:signInScript);return}
++    if(url.pathname==='/'||url.pathname==='/index.html'){const body=gamePage();res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Content-Length':body.length,...pageSecurity});res.end(req.method==='HEAD'?undefined:body);return}
+    }
+    staticFile(req,res,url);
+   }catch(error){
+@@ -243,7 +347,12 @@ async function serve(){
+    if(!res.headersSent)json(res,500,{error:'서버에 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.'});else res.destroy();
+   }
+  });
+- server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=65000;
++ // Slow or oversized requests are cut off: 15 s for the headers, 30 s for the whole request, 16 KB of headers.
++ server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=65000;server.maxHeadersCount=80;
++ server.on('clientError',(error,socket)=>{if(socket.writable)socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');else socket.destroy()});
++ // A fault outside any request is written down before the process stops; the first process starts another worker.
++ process.on('unhandledRejection',reason=>{errors++;log('[error] unhandled rejection:',reason?.stack||reason)});
++ process.on('uncaughtException',error=>{log('[error] uncaught exception:',error?.stack||error);process.exit(1)});
+  server.listen(PORT,env.HOST||'0.0.0.0');
+  setInterval(()=>{if(errors){log(`[host] ${errors} request error(s) in the last minute (pid ${process.pid})`);errors=0}},60000).unref();
+  // Stop: fail the health check first so the load balancer looks elsewhere, then finish what is in flight.
+diff --git a/server/host/migrate.mjs b/server/host/migrate.mjs
+index 2584631..1ed29a1 100644
+--- a/server/host/migrate.mjs
++++ b/server/host/migrate.mjs
+@@ -32,7 +32,7 @@ export async function migrate(pool){
+ }
+ if(process.argv[1]===fileURLToPath(import.meta.url)){
+  if(!process.env.DATABASE_URL){console.error('DATABASE_URL is not set.');process.exit(1)}
+- const pool=createPool(process.env.DATABASE_URL);
++ const pool=createPool(process.env.DATABASE_URL,{max:1,statement_timeout:0});
+  try{const applied=await migrate(pool);console.log(applied.length?'Applied: '+applied.join(', '):'Schema is up to date.')}
+  catch(error){console.error(error.message);process.exitCode=1}
+  finally{await pool.end()}
+diff --git a/server/host/sign-in.client.js b/server/host/sign-in.client.js
+index 0ad7667..70ee0c2 100644
+--- a/server/host/sign-in.client.js
++++ b/server/host/sign-in.client.js
+@@ -4,6 +4,11 @@
+ (()=>{
+  'use strict';
+  const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
++ // The two SDK files are accepted only with exactly these contents (SHA-384 of version 10.14.1).
++ // When SDK above moves to another version, compute the new values:
++ //   curl -s <address> | openssl dgst -sha384 -binary | openssl base64 -A
++ const SDK_FILES=[['firebase-app-compat.js','sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1'],
++  ['firebase-auth-compat.js','sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj']];
+  const realFetch=window.fetch.bind(window);
+  let auth=null,settled,waited=false;
+  const ready=new Promise(resolve=>{settled=resolve});
+@@ -26,7 +31,7 @@
+   if(response.status===401)response=await send(true);   // a token that just expired is renewed once
+   return response;
+  };
+- const script=src=>new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=src;el.onload=resolve;el.onerror=()=>reject(Error('load '+src));document.head.appendChild(el)});
++ const script=(src,integrity)=>new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=src;el.integrity=integrity;el.crossOrigin='anonymous';el.onload=resolve;el.onerror=()=>reject(Error('load '+src));document.head.appendChild(el)});
+  function panel(message){
+   let box=document.getElementById('hostSignIn');
+   if(!box){
+@@ -64,7 +69,7 @@
+   try{
+    const info=await (await realFetch('/api/host',{cache:'no-store'})).json();
+    if(info.auth!=='firebase'){settled();return}
+-   await script(SDK+'firebase-app-compat.js');await script(SDK+'firebase-auth-compat.js');
++   for(const [name,integrity] of SDK_FILES)await script(SDK+name,integrity);
+    firebase.initializeApp(info.firebase);auth=firebase.auth();
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    try{await auth.getRedirectResult()}catch{}
+diff --git a/server/pg/migrations/0015_attendance_visits.sql b/server/pg/migrations/0015_attendance_visits.sql
+new file mode 100644
+index 0000000..4cd205f
+--- /dev/null
++++ b/server/pg/migrations/0015_attendance_visits.sql
+@@ -0,0 +1,13 @@
++-- Attendance is paid from the days the server saw an account (one row per Korean day), not from device calendars.
++CREATE TABLE player_visits (
++ owner TEXT NOT NULL,
++ day TEXT NOT NULL,
++ PRIMARY KEY(owner,day)
++);
++-- The first day the server recorded, and whether the account already had a save then
++-- (such accounts may carry a few earlier unclaimed attendance days over once).
++CREATE TABLE player_visit_origin (
++ owner TEXT PRIMARY KEY NOT NULL,
++ first_day TEXT NOT NULL,
++ legacy BIGINT NOT NULL DEFAULT 0
++);
+diff --git a/server/pg/migrations/0016_campaign_2700.sql b/server/pg/migrations/0016_campaign_2700.sql
+new file mode 100644
+index 0000000..fd07959
+--- /dev/null
++++ b/server/pg/migrations/0016_campaign_2700.sql
+@@ -0,0 +1,4 @@
++-- Nine difficulties: the campaign ends at stage 2,700, so the ranking's stage check moves from 1,200 to 2,700.
++-- (The game's SQLite file rebuilds the table for this; PostgreSQL changes the check in place.)
++ALTER TABLE ranked_progress DROP CONSTRAINT IF EXISTS ranked_progress_stage_check;
++ALTER TABLE ranked_progress ADD CONSTRAINT ranked_progress_stage_check CHECK(stage BETWEEN 0 AND 2700);
+diff --git a/server/pg/migrations/0017_security_hardening.sql b/server/pg/migrations/0017_security_hardening.sql
+new file mode 100644
+index 0000000..4c2fd8b
+--- /dev/null
++++ b/server/pg/migrations/0017_security_hardening.sql
+@@ -0,0 +1,11 @@
++-- Security hardening (2026-12): name changes are counted, look-alike names are found quickly,
++-- chat limits and clean-up read by sender and by time, reports are counted per reporter.
++CREATE TABLE nickname_changes (
++ owner TEXT PRIMARY KEY NOT NULL,
++ window_at BIGINT NOT NULL,
++ changes BIGINT NOT NULL
++);
++CREATE INDEX nicknames_skeleton ON nicknames(REPLACE(REPLACE(REPLACE(name_key,' ',''),'_',''),'-',''));
++CREATE INDEX chat_sender_time ON chat_messages(sender,sent_at);
++CREATE INDEX chat_age ON chat_messages(sent_at);
++CREATE INDEX chat_reports_reporter ON chat_reports(reporter,created_at);
+diff --git a/server/pg/migrations/9001_host_bans.sql b/server/pg/migrations/9001_host_bans.sql
+new file mode 100644
+index 0000000..5434d1c
+--- /dev/null
++++ b/server/pg/migrations/9001_host_bans.sql
+@@ -0,0 +1,9 @@
++-- Kept by the host: accounts the operator has closed. A row here makes every /api request of that account
++-- answer 403 within a minute, whatever sign-in it still holds.
++--   INSERT INTO host_bans VALUES ('fb:<user id>', 'reason', (extract(epoch from now())*1000)::bigint);
++--   DELETE FROM host_bans WHERE owner='fb:<user id>';
++CREATE TABLE host_bans (
++ owner TEXT PRIMARY KEY,
++ reason TEXT,
++ banned_at BIGINT NOT NULL
++);
+diff --git a/server/scripts/backup-db.sh b/server/scripts/backup-db.sh
+index 1978305..79be38c 100755
+--- a/server/scripts/backup-db.sh
++++ b/server/scripts/backup-db.sh
+@@ -1,23 +1,49 @@
+ #!/usr/bin/env bash
+-# Nightly database dump to S3 (server guide, section 7). Run by cron as the app account on ONE server:
++# Nightly database dump (server guide, section 7). Run by cron as the app account on ONE server:
+ #   0 19 * * *  /home/app/game/server/scripts/backup-db.sh >> /home/app/backup.log 2>&1     (19:00 UTC = 04:00 KST)
+-# Needs in server/.env: DATABASE_URL, S3_BUCKET, AWS_REGION, and optionally SNS_TOPIC_ARN.
+-# The AWS CLI must be signed in as a user that may only write to that bucket and publish to that topic.
++# Needs in server/.env: DATABASE_URL and where the dump goes:
++#   S3_BUCKET (+ AWS_REGION)   upload to S3, encrypted at rest by S3. The AWS CLI must be signed in as a user
++#                              that may only write to that bucket and publish to the SNS topic.
++#   BACKUP_DIR                 or/and keep it in this folder on the server (files older than BACKUP_KEEP_DAYS,
++#                              default 14, are removed).
++# Optional: BACKUP_PASSPHRASE_FILE, a file holding a long passphrase. The dump is then encrypted before it
++# leaves this server (restore-db.sh needs the same file; keep a copy of it somewhere else).
++# The dump holds every player's save and chat: it is never left readable by other accounts.
+ set -euo pipefail
++umask 077
+ cd "$(dirname "$0")/.."
+ set -a; . ./.env; set +a
+-: "${DATABASE_URL:?DATABASE_URL is not set}" "${S3_BUCKET:?S3_BUCKET is not set}"
++: "${DATABASE_URL:?DATABASE_URL is not set}"
++[ -n "${S3_BUCKET:-}" ] || [ -n "${BACKUP_DIR:-}" ] || { echo "Set S3_BUCKET or BACKUP_DIR in .env"; exit 1; }
+ STAMP="$(date -u +%Y%m%d-%H%M)"
+-FILE="/tmp/game-$STAMP.sql.gz"
++WORK="$(mktemp -d "${TMPDIR:-/tmp}/game-backup.XXXXXXXX")"
++NAME="game-$STAMP.sql.gz"
+ notify() { [ -n "${SNS_TOPIC_ARN:-}" ] && aws sns publish --region "${AWS_REGION:-ap-northeast-2}" --topic-arn "$SNS_TOPIC_ARN" --subject "$1" --message "$2" >/dev/null || true; }
+-trap 'notify "[game] DB backup FAILED" "Backup failed at $STAMP on $(hostname). See backup.log."; rm -f "$FILE"' ERR
++trap 'rm -rf "$WORK"' EXIT
++trap 'notify "[game] DB backup FAILED" "Backup failed at $STAMP on $(hostname). See backup.log."' ERR
+ # pg_dump runs from the PostgreSQL image, so nothing has to be installed on the server.
+ # The address inside the compose network ("postgres") also works because the container joins that network when it exists.
++# The address (it holds the password) is handed over in the environment, not on a command line others can list.
+ NETWORK="$(docker network ls --format '{{.Name}}' | grep -x nebula_default || true)"
+-docker run --rm ${NETWORK:+--network "$NETWORK"} -e PGURL="$DATABASE_URL" postgres:16 sh -c 'pg_dump --no-owner --no-privileges "$PGURL"' | gzip -9 > "$FILE"
+-SIZE="$(stat -c %s "$FILE")"
++export PGURL="$DATABASE_URL"
++docker run --rm ${NETWORK:+--network "$NETWORK"} -e PGURL postgres:16 sh -c 'pg_dump --no-owner --no-privileges "$PGURL"' | gzip -9 > "$WORK/$NAME"
++SIZE="$(stat -c %s "$WORK/$NAME")"
+ [ "$SIZE" -gt 1000 ] || { echo "dump is suspiciously small ($SIZE bytes)"; false; }
+-aws s3 cp "$FILE" "s3://$S3_BUCKET/db/game-$STAMP.sql.gz" --storage-class STANDARD_IA --only-show-errors --region "${AWS_REGION:-ap-northeast-2}"
+-rm -f "$FILE"
+-echo "Backup OK: $STAMP ($SIZE bytes)"
+-notify "[game] DB backup OK" "Backup OK: $STAMP ($SIZE bytes)"
++# A dump that cannot be read back is not a backup.
++gzip -t "$WORK/$NAME"
++zcat "$WORK/$NAME" | tail -n 5 | grep -q "PostgreSQL database dump complete" || { echo "dump is not complete"; false; }
++if [ -n "${BACKUP_PASSPHRASE_FILE:-}" ]; then
++  [ -s "$BACKUP_PASSPHRASE_FILE" ] || { echo "BACKUP_PASSPHRASE_FILE is empty or missing"; false; }
++  openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$BACKUP_PASSPHRASE_FILE" -in "$WORK/$NAME" -out "$WORK/$NAME.enc"
++  rm -f "$WORK/$NAME"; NAME="$NAME.enc"
++fi
++if [ -n "${BACKUP_DIR:-}" ]; then
++  mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
++  cp "$WORK/$NAME" "$BACKUP_DIR/$NAME"
++  find "$BACKUP_DIR" -maxdepth 1 -name 'game-*.sql.gz*' -mtime "+${BACKUP_KEEP_DAYS:-14}" -delete
++fi
++if [ -n "${S3_BUCKET:-}" ]; then
++  aws s3 cp "$WORK/$NAME" "s3://$S3_BUCKET/db/$NAME" --storage-class STANDARD_IA --sse AES256 --only-show-errors --region "${AWS_REGION:-ap-northeast-2}"
++fi
++echo "Backup OK: $NAME ($SIZE bytes)"
++notify "[game] DB backup OK" "Backup OK: $NAME ($SIZE bytes)"
+diff --git a/server/scripts/deploy.sh b/server/scripts/deploy.sh
+index 0ce8d66..e3edb7c 100755
+--- a/server/scripts/deploy.sh
++++ b/server/scripts/deploy.sh
+@@ -6,9 +6,13 @@
+ set -euo pipefail
+ : "${SERVERS:?Set SERVERS to the server addresses, the one to update first coming first}"
+ BRANCH="${BRANCH:-main}"
++# How a server proves it is the right machine. "accept-new" trusts whatever answers the first time and
++# remembers it. With the servers' keys in ~/.ssh/known_hosts (ssh-keyscan -t ed25519 <address>, checked once
++# against the key shown in the server's console), set SSH_STRICT=yes: a machine posing as the server is refused.
++SSH_STRICT="${SSH_STRICT:-accept-new}"
+ for HOST in $SERVERS; do
+   echo "==== $HOST ===="
+-  ssh -o StrictHostKeyChecking=accept-new "app@$HOST" BRANCH="$BRANCH" 'bash -s' <<'REMOTE'
++  ssh -o StrictHostKeyChecking="$SSH_STRICT" "app@$HOST" BRANCH="$BRANCH" 'bash -s' <<'REMOTE'
+ set -euo pipefail
+ cd ~/game
+ git fetch --quiet origin "$BRANCH" && git reset --quiet --hard "origin/$BRANCH"
+diff --git a/server/scripts/restore-db.sh b/server/scripts/restore-db.sh
+new file mode 100755
+index 0000000..fd81cb7
+--- /dev/null
++++ b/server/scripts/restore-db.sh
+@@ -0,0 +1,54 @@
++#!/usr/bin/env bash
++# Restores a dump made by backup-db.sh into a database, and shows what arrived.
++#
++#   scripts/restore-db.sh <dump> <target database address>
++#
++#   <dump>     a file (game-....sql.gz or .sql.gz.enc), or s3://bucket/db/game-....sql.gz
++#   <target>   postgres://user:password@host:5432/dbname   The database must exist and be EMPTY.
++#
++# Practice run (do this before launch and every few months) - restore last night's dump into a scratch
++# database next to the test database, look at the numbers, drop it:
++#   docker compose exec postgres psql -U game_app -d game -c "CREATE DATABASE restore_check TEMPLATE template0 LC_COLLATE 'C'"
++#   scripts/restore-db.sh /home/app/backups/game-20260101-1900.sql.gz postgres://game_app:<password>@postgres:5432/restore_check
++#   docker compose exec postgres psql -U game_app -d game -c "DROP DATABASE restore_check"
++#
++# After a real loss: create a new empty database (README, step 3), restore into it, point DATABASE_URL in
++# .env at it on every server, then "docker compose up -d".
++# The script refuses to write into the database .env points at, and into a database that already has tables.
++set -euo pipefail
++umask 077
++DUMP="${1:-}"; TARGET="${2:-}"
++[ -n "$DUMP" ] && [ -n "$TARGET" ] || { sed -n '2,17p' "$0"; exit 2; }
++cd "$(dirname "$0")/.."
++[ -f .env ] && { set -a; . ./.env; set +a; }
++strip() { printf '%s' "${1%%\?*}"; }
++if [ -n "${DATABASE_URL:-}" ] && [ "$(strip "$TARGET")" = "$(strip "$DATABASE_URL")" ]; then
++  echo "The target is the live database (.env DATABASE_URL). Restore into a new, empty database instead."; exit 1
++fi
++WORK="$(mktemp -d "${TMPDIR:-/tmp}/game-restore.XXXXXXXX")"
++trap 'rm -rf "$WORK"' EXIT
++case "$DUMP" in
++  s3://*) aws s3 cp "$DUMP" "$WORK/$(basename "$DUMP")" --only-show-errors --region "${AWS_REGION:-ap-northeast-2}"; DUMP="$WORK/$(basename "$DUMP")" ;;
++esac
++[ -s "$DUMP" ] || { echo "No such dump: $DUMP"; exit 1; }
++case "$DUMP" in
++  *.enc)
++    : "${BACKUP_PASSPHRASE_FILE:?This dump is encrypted: set BACKUP_PASSPHRASE_FILE to the passphrase file used by backup-db.sh}"
++    openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$BACKUP_PASSPHRASE_FILE" -in "$DUMP" -out "$WORK/dump.sql.gz"
++    DUMP="$WORK/dump.sql.gz" ;;
++esac
++gzip -t "$DUMP"
++NETWORK="$(docker network ls --format '{{.Name}}' | grep -x nebula_default || true)"
++export PGURL="$TARGET"
++sql() { docker run --rm -i ${NETWORK:+--network "$NETWORK"} -e PGURL postgres:16 sh -c 'psql "$PGURL" -v ON_ERROR_STOP=1 -q -At "$@"' sh "$@"; }
++TABLES="$(sql -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")"
++[ "$TABLES" = 0 ] || { echo "The target database already has $TABLES table(s). Restore into an empty database."; exit 1; }
++echo "Restoring $(basename "$DUMP") ..."
++# One transaction: either everything arrives or the target stays empty.
++zcat "$DUMP" | sql --single-transaction >/dev/null
++echo "Restored. What is in it now:"
++sql -F ' ' -c "SELECT 'players with a name:', count(*)::text FROM nicknames
++UNION ALL SELECT 'saves:', count(*)::text FROM player_saves
++UNION ALL SELECT 'guilds:', count(*)::text FROM chat_guilds
++UNION ALL SELECT 'schema files applied:', count(*)::text FROM host_migrations
++UNION ALL SELECT 'newest save (UTC):', coalesce(to_char(to_timestamp(max(updated_at)/1000.0) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI'),'none') FROM player_saves"
+diff --git a/server/test/README.md b/server/test/README.md
+index 92c6621..b4cc22e 100644
+--- a/server/test/README.md
++++ b/server/test/README.md
+@@ -1,14 +1,23 @@
+-Checks for the PostgreSQL layer and sign-in.
++Checks for the PostgreSQL layer, sign-in and the host's security rules.
+ 
+ - `auth.test.mjs` — `node auth.test.mjs`. Firebase ID token and guest cookie checks.
++- `host.test.mjs` — `node host.test.mjs <game folder>`. Starts the host (guest sign-in, a throw-away SQLite
++  file) and checks it from outside: a client's own identity header and forged cookies are ignored, writes from
++  another site are refused, pages carry the security headers, development files answer 404, request sizes,
++  methods, budgets per player and per address, the ban list, and settings that must stop the host at start.
++- `account.test.mjs` — `PG_ADMIN=postgres://... node account.test.mjs`. The operator's account tool
++  (`host/account.mjs`) on a real PostgreSQL: find, export, close, put a kept save back, delete.
+ - `record.mjs` + `replay.mjs` — proves that PostgreSQL answers every statement the game's own tests send
+   exactly as SQLite does. Run after any change to SQL in the game's `dist/server/*.js`:
+ 
+       # 1. record the game's tests (in the game folder)
+-      for t in $(grep -l "DatabaseSync\|save-worker-fixture" tests/*.mjs); do
++      for t in $(grep -l "DatabaseSync\|save-worker-fixture" tests/*.mjs tests/*.cjs | grep -v save-worker-fixture.mjs); do
+         NEBULA_RECORD=/tmp/rec/$(basename $t).json node --import <repo>/server/test/record.mjs $t
+       done
+       # 2. replay on a PostgreSQL where the role may create databases
+       PG_ADMIN=postgres://user:pass@127.0.0.1:5432/postgres node replay.mjs <game folder> /tmp/rec/*.json
+ 
+   It must end with "differences: 0".
++
++  Every file in the game's `drizzle/` folder needs a file of the same name in `../pg/migrations/`
++  (the replay stops with "ENOENT" when one is missing).
+diff --git a/server/test/account.test.mjs b/server/test/account.test.mjs
+new file mode 100644
+index 0000000..c92c138
+--- /dev/null
++++ b/server/test/account.test.mjs
+@@ -0,0 +1,74 @@
++// The operator's account tool against a real PostgreSQL: find, export, close, put a kept save back, delete.
++//   PG_ADMIN=postgres://user:pass@127.0.0.1:5432/postgres node account.test.mjs
++// (the role must be allowed to create databases; the test makes one and drops it)
++import assert from 'node:assert/strict';
++import pg from '../host/node_modules/pg/lib/index.js';
++import {migrate} from '../host/migrate.mjs';
++import {find,show,exportAccount,ban,unban,saves,restoreSave,deleteAccount} from '../host/account.mjs';
++const ADMIN=process.env.PG_ADMIN;
++if(!ADMIN){console.log('SKIP account tool: set PG_ADMIN to a PostgreSQL address to run it');process.exit(0)}
++const admin=new pg.Client({connectionString:ADMIN});await admin.connect();
++const name='account_test_'+process.pid;
++await admin.query(`CREATE DATABASE ${name} TEMPLATE template0 LC_COLLATE 'C'`);
++const pool=new pg.Pool({connectionString:ADMIN.replace(/\/[^/]*$/,'/'+name),max:2});
++let client=null;
++try{
++ const applied=await migrate(pool);
++ assert.ok(applied.includes('9001_host_bans.sql'),'the ban list is part of the schema');
++ assert.deepEqual(await migrate(pool),[],'applying the schema twice changes nothing');
++ client=await pool.connect();
++ const q=(sql,args)=>client.query(sql,args);
++ const count=async(table,where,args)=>Number((await q(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`,args)).rows[0].n);
++ const now=Date.now();
++ for(const [owner,nick] of [['fb:alice','별빛 기사'],['fb:bob','Bob'],['fb:carol','Carol']])await q('INSERT INTO nicknames VALUES($1,$2,$3)',[owner,nick.toLowerCase(),nick]);
++ await q(`INSERT INTO chat_guilds(guild_key,name,founder,xp) VALUES('g1','Guild',$1,500)`,['fb:alice']);
++ await q(`INSERT INTO chat_members(owner,guild_key,role,contribution,joined_at,left_at) VALUES('fb:alice','g1','leader',10,1,0),('fb:bob','g1','member',5,2,0),('fb:carol','g1','officer',5,3,0)`);
++ await q(`INSERT INTO chat_messages(channel,sender,recipient,guild_key,nonce,body,portrait,sent_at) VALUES
++  ('world','fb:alice',NULL,NULL,'n1','hello',0,$1),('whisper','fb:bob','fb:alice',NULL,'n2','psst',0,$1),('world','fb:bob',NULL,NULL,'n3','bob here',0,$1)`,[now]);
++ const ids=(await q('SELECT id,sender FROM chat_messages ORDER BY id')).rows;
++ await q(`INSERT INTO chat_reports(message_id,reporter,reason,status,created_at) VALUES($1,'fb:bob','abuse','pending',$3),($2,'fb:alice','spam','pending',$3)`,[ids[0].id,ids[2].id,now]);
++ await q(`INSERT INTO chat_blocks(owner,blocked) VALUES('fb:bob','fb:alice'),('fb:alice','fb:carol')`);
++ await q(`INSERT INTO player_saves(owner,revision,data,updated_at) VALUES('fb:alice',7,'{"v":7}',$1),('fb:bob',2,'{"v":2}',$1)`,[now]);
++ await q(`INSERT INTO player_save_history(owner,revision,data,saved_at) VALUES('fb:alice',5,'{"v":5}',$1),('fb:alice',7,'{"v":7}',$2)`,[now-86400000,now]);
++ await q(`INSERT INTO player_limits(owner,state,updated_at) VALUES('fb:alice','{}',$1)`,[now]);
++ await q(`INSERT INTO nickname_changes(owner,window_at,changes) VALUES('fb:alice',$1,1)`,[now]);
++ await q(`INSERT INTO player_visits(owner,day) VALUES('fb:alice',20000)`);
++
++ assert.deepEqual((await find(client,'별빛기사')).map(row=>row.owner),['fb:alice'],'a name is found without its spaces');
++ assert.deepEqual(await find(client,'nobody'),[]);
++ const card=await show(client,'fb:alice');
++ assert.equal(card.name,'별빛 기사');assert.equal(card.save.revision,7);assert.equal(card.banned,false);
++ const all=await exportAccount(client,'fb:alice');
++ assert.equal(all.tables.player_saves[0].data,'{"v":7}');
++ assert.equal(all.tables['chat_messages.sender'].length,1);assert.equal(all.tables['chat_messages.recipient'].length,1);
++ assert.ok(!JSON.stringify(all).includes('bob here'),'another player\'s public message is not part of the export');
++
++ await ban(client,'fb:alice','test');assert.equal((await show(client,'fb:alice')).banned,true);
++ await ban(client,'fb:alice','again');assert.equal(await unban(client,'fb:alice'),1);assert.equal(await unban(client,'fb:alice'),0);
++
++ assert.deepEqual((await saves(client,'fb:alice')).kept.map(row=>row.revision),[7,5]);
++ await assert.rejects(restoreSave(client,'fb:alice',6),/no kept save/);
++ assert.equal(await restoreSave(client,'fb:alice',5),8);
++ assert.deepEqual((await q(`SELECT revision,data FROM player_saves WHERE owner='fb:alice'`)).rows[0],{revision:8,data:'{"v":5}'});
++ assert.deepEqual((await saves(client,'fb:alice')).kept.map(row=>row.revision),[8,7,5],'the version put back is itself kept');
++
++ const removed=await deleteAccount(client,'fb:alice');
++ assert.equal(removed['guild handed to'],'fb:carol','the guild goes to its longest-serving 운영진');
++ assert.equal((await q(`SELECT role FROM chat_members WHERE owner='fb:carol'`)).rows[0].role,'leader');
++ assert.equal((await q(`SELECT founder FROM chat_guilds WHERE guild_key='g1'`)).rows[0].founder,null);
++ for(const [table,where] of [['nicknames','owner=$1'],['chat_members','owner=$1'],['chat_messages','sender=$1 OR recipient=$1'],['chat_reports','reporter=$1'],
++  ['chat_blocks','owner=$1 OR blocked=$1'],['player_saves','owner=$1'],['player_save_history','owner=$1'],['player_limits','owner=$1'],['nickname_changes','owner=$1'],['player_visits','owner=$1']])
++  assert.equal(await count(table,where,['fb:alice']),0,table+' keeps nothing of a deleted account');
++ assert.equal(await count('chat_reports','TRUE'),0,'reports about the deleted messages went with them');
++ assert.equal(await count('chat_messages',`sender='fb:bob'`),1,'other players keep their own messages');
++ assert.equal(await count('player_saves',`owner='fb:bob'`),1);assert.equal(await count('chat_members','guild_key=$1',['g1']),2);
++ assert.deepEqual(await deleteAccount(client,'fb:alice'),{},'deleting twice is harmless');
++ // The name is free again.
++ await q('INSERT INTO nicknames VALUES($1,$2,$3)',['fb:dave','별빛 기사','별빛 기사']);
++ console.log('PASS account tool: find, export, close and reopen, put a kept save back, delete with guild hand-over');
++}finally{
++ client?.release();
++ await pool.end();
++ await admin.query('DROP DATABASE IF EXISTS '+name).catch(()=>{});
++ await admin.end();
++}
+diff --git a/server/test/auth.test.mjs b/server/test/auth.test.mjs
+index d463ea1..9425892 100644
+--- a/server/test/auth.test.mjs
++++ b/server/test/auth.test.mjs
+@@ -9,7 +9,9 @@ const dir=mkdtempSync(path.join(os.tmpdir(),'auth-'));
+ const make=name=>{execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',`${dir}/${name}.key`,'-out',`${dir}/${name}.crt`,'-days','2','-subj','/CN=test'],{stdio:'ignore'});
+  return {key:readFileSync(`${dir}/${name}.key`,'utf8'),cert:readFileSync(`${dir}/${name}.crt`,'utf8')}};
+ const good=make('good'),other=make('other');
+-const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=600'});res.end(JSON.stringify({k1:good.cert}))}).listen(0,'127.0.0.1');
++// The stand-in for Google's key list; "listed" changes when Google replaces its keys.
++let listed={k1:good.cert},fetches=0;
++const server=http.createServer((req,res)=>{fetches++;res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'public, max-age=600'});res.end(JSON.stringify(listed))}).listen(0,'127.0.0.1');
+ await new Promise(r=>server.once('listening',r));
+ process.env.FIREBASE_CERTS_URL='http://127.0.0.1:'+server.address().port+'/';
+ const {firebaseUser,guestFromCookie,newGuestCookie}=await import('../host/auth.mjs');
+@@ -33,5 +35,40 @@ const secret='test-secret-test-secret-test-secret',guest=newGuestCookie(secret,f
+ assert.equal(guestFromCookie(guest.cookie.split(';')[0],secret),guest.id,'a guest cookie names its guest');
+ assert.equal(guestFromCookie(guest.cookie.split(';')[0],secret+'x'),null,'another secret does not accept it');
+ assert.equal(guestFromCookie('nebula_guest=00000000-0000-4000-8000-000000000000.'+'A'.repeat(43),secret),null,'a made-up id is refused');
++// Claims of the wrong kind: a time written as text would otherwise compare as "not expired".
++assert.equal(await firebaseUser(token({...claims,exp:String(now+3600)}),P),null,'expiry written as text');
++assert.equal(await firebaseUser(token({...claims,exp:'never'}),P),null,'expiry that is not a time');
++assert.equal(await firebaseUser(token({...claims,iat:undefined}),P),null,'no issue time');
++assert.equal(await firebaseUser(token({...claims,auth_time:'now'}),P),null,'sign-in time written as text');
++assert.equal(await firebaseUser(token({...claims,exp:now+86400*365}),P),null,'a token that claims to live a year');
++assert.equal(await firebaseUser(token({...claims,sub:{id:'user-123'}}),P),null,'user id that is not text');
++assert.equal(await firebaseUser(token({...claims,sub:'a b'}),P),null,'user id with a space');
++assert.equal(await firebaseUser(token({...claims,sub:'x'.repeat(200)}),P),null,'user id far too long');
++assert.equal(await firebaseUser(token({...claims,extra:'x'.repeat(6000)}),P),null,'a token far larger than Firebase makes is not parsed');
++assert.equal(await firebaseUser(token(claims,{alg:'HS256'}),P),null,'another signing method');
++assert.equal(await firebaseUser(token(claims)+'.extra',P),null,'four parts');
++assert.equal(await firebaseUser(token(claims).replace('.','. '),P),null,'characters no token has');
++// Made-up key ids must not turn into a fetch each: the list is asked again at most once a minute.
++const before=fetches;
++for(let i=0;i<20;i++)assert.equal(await firebaseUser(token(claims,{kid:'made-up-'+i}),P),null);
++assert.ok(fetches-before<=1,'20 unknown key ids caused '+(fetches-before)+' fetches');
++// Google replaces its keys: a token signed with a key first listed after start is accepted once the list is read again.
++listed={k2:other.cert};
++const rotated=token(claims,{key:other.key,kid:'k2'});
++assert.equal(await firebaseUser(rotated,P),null,'within the minute the earlier list still stands');
++const realNow=Date.now;Date.now=()=>realNow()+61000;
++try{
++ assert.equal(await firebaseUser(rotated,P,realNow()),'user-123','after key rotation the new key is found without a restart');
++ assert.equal(await firebaseUser(token(claims),P,realNow()),null,'and the retired key signs nothing');
++}finally{Date.now=realNow}
++// A certificate past its own dates is not a key.
++execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',`${dir}/old.key`,'-out',`${dir}/old.crt`,'-days','1','-subj','/CN=test'],{stdio:'ignore'});
++listed={k2:other.cert,k3:readFileSync(`${dir}/old.crt`,'utf8')};
++Date.now=()=>realNow()+1.5*86400000;   // a day and a half later: that certificate has run out, the two-day ones have not
++try{assert.equal(await firebaseUser(token(claims,{key:readFileSync(`${dir}/old.key`,'utf8'),kid:'k3'}),P,realNow()),null,'a key whose certificate has run out')}finally{Date.now=realNow}
++// The guest cookie is not readable by scripts and stays on this site.
++assert.match(guest.cookie,/HttpOnly/);assert.match(guest.cookie,/SameSite=Lax/);assert.ok(!/Secure/.test(guest.cookie));
++assert.match(newGuestCookie(secret,true).cookie,/; Secure/);
++assert.equal(guestFromCookie('nebula_guest='+guest.id+'.'+guest.cookie.split(';')[0].split('.')[1].slice(0,-1)+'_',secret),null,'a signature changed by one character');
+ server.close();
+-console.log('PASS sign-in: valid Firebase tokens are accepted; expired, foreign, forged and unsigned ones are refused; guest cookies cannot be made up');
++console.log('PASS sign-in: valid Firebase tokens are accepted; expired, foreign, forged, mistyped, oversized and unsigned ones are refused; key rotation is followed; guest cookies cannot be made up');
+diff --git a/server/test/host.test.mjs b/server/test/host.test.mjs
+new file mode 100644
+index 0000000..4d8f9ff
+--- /dev/null
++++ b/server/test/host.test.mjs
+@@ -0,0 +1,248 @@
++// Checks of the host as a player's browser (or an attacker) meets it: a real host process on a local port,
++// guest sign-in, a throw-away SQLite file.
++//   node host.test.mjs <game folder>          (the folder that holds dist/ and drizzle/)
++import assert from 'node:assert/strict';
++import http from 'node:http';
++import net from 'node:net';
++import os from 'node:os';
++import path from 'node:path';
++import {spawn} from 'node:child_process';
++import {existsSync,mkdtempSync,rmSync} from 'node:fs';
++import {DatabaseSync} from 'node:sqlite';
++import {fileURLToPath} from 'node:url';
++import {newGuestCookie} from '../host/auth.mjs';
++import {createBuckets,createQueues} from '../host/limits.mjs';
++import {tlsSettings} from '../host/d1-postgres.mjs';
++
++const here=path.dirname(fileURLToPath(import.meta.url));
++const GAME=path.resolve(process.argv[2]||process.env.GAME_DIR||'');
++if(!existsSync(path.join(GAME,'dist/server/index.js'))){console.error('Usage: node host.test.mjs <game folder>');process.exit(2)}
++const passed=[];
++const check=async(name,work)=>{await work();passed.push(name)};
++
++// ---- Pieces that need no server.
++await check('budgets are refilled over time and shared by key',()=>{
++ const buckets=createBuckets();let now=1000;
++ for(let i=0;i<5;i++)assert.equal(buckets.take([['a',1,5]],now),0);
++ assert.ok(buckets.take([['a',1,5]],now)>=1,'the sixth request in the same moment waits');
++ assert.equal(buckets.take([['b',1,5]],now),0,'another key has its own budget');
++ now+=2000;assert.equal(buckets.take([['a',1,5]],now),0,'two seconds later there is room again');
++ // A request that needs two budgets takes from neither when one is empty.
++ for(let i=0;i<3;i++)buckets.take([['c',1,3]],now);
++ assert.ok(buckets.take([['d',1,3],['c',1,3]],now)>=1);
++ for(let i=0;i<3;i++)assert.equal(buckets.take([['d',1,3]],now),0,'d was not charged for the refused request');
++});
++await check('one player may keep only a few writes waiting',async()=>{
++ const inOrder=createQueues(3);let release;const gate=new Promise(resolve=>{release=resolve});const order=[];
++ const first=inOrder('p',async()=>{await gate;order.push(1)}),second=inOrder('p',async()=>{order.push(2)}),third=inOrder('p',async()=>{order.push(3)});
++ await assert.rejects(inOrder('p',async()=>{}),error=>error.status===429,'the fourth is refused');
++ await inOrder('q',async()=>{order.push('q')});
++ release();await Promise.all([first,second,third]);
++ assert.deepEqual(order,['q',1,2,3],'another player is not held up, and one player\'s writes keep their order');
++ await inOrder('p',async()=>{});
++});
++await check('database encryption settings',()=>{
++ assert.equal(tlsSettings('postgres://u:p@h/db',''),undefined);
++ assert.equal(tlsSettings('postgres://u:p@h/db?sslmode=require','').rejectUnauthorized,false);
++ const full=tlsSettings('postgres://u:p@h/db?sslmode=verify-full','');
++ assert.equal(full.rejectUnauthorized,true,'verify-full verifies even without DB_CA_FILE');
++ assert.equal(full.checkServerIdentity,undefined,'and checks the host name');
++ const ca=tlsSettings('postgres://u:p@h/db?sslmode=verify-ca','');
++ assert.equal(ca.rejectUnauthorized,true);assert.equal(typeof ca.checkServerIdentity,'function');
++ assert.throws(()=>tlsSettings('postgres://u:p@h/db?sslmode=verify','') ,/unknown sslmode/);
++});
++
++// ---- A host process.
++const dir=mkdtempSync(path.join(os.tmpdir(),'host-test-'));
++const SECRET='host-test-secret-host-test-secret-0123';
++const freePort=()=>new Promise(resolve=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const {port}=s.address();s.close(()=>resolve(port))})});
++async function startHost(extra={},{expectExit=false}={}){
++ const port=await freePort();
++ const child=spawn(process.execPath,[path.join(here,'../host/main.mjs')],{env:{PATH:process.env.PATH,GAME_DIR:GAME,PORT:String(port),HOST:'127.0.0.1',WORKERS:'1',
++  AUTH_MODE:'guest',GUEST_SECRET:SECRET,SQLITE_PATH:path.join(dir,'game-'+port+'.sqlite'),...extra},stdio:['ignore','pipe','pipe']});
++ let output='';child.stdout.on('data',d=>{output+=d});child.stderr.on('data',d=>{output+=d});
++ const exited=new Promise(resolve=>child.on('exit',code=>resolve(code)));
++ if(expectExit)return {code:await exited,output:()=>output};
++ for(let i=0;i<100;i++){
++  try{const r=await fetch(`http://127.0.0.1:${port}/health`);if(r.ok)break}catch{}
++  if(child.exitCode!==null)throw Error('host stopped: '+output);
++  await new Promise(r=>setTimeout(r,100));
++ }
++ return {port,base:`http://127.0.0.1:${port}`,output:()=>output,db:path.join(dir,'game-'+port+'.sqlite'),stop:async()=>{child.kill('SIGKILL');await exited}};
++}
++// Requests go out with the headers given and nothing else (fetch would add and forbid some).
++function send(host,{method='GET',path:target='/',headers={},body,raw=false}={}){
++ return new Promise((resolve,reject)=>{
++  const req=http.request({host:'127.0.0.1',port:host.port,method,path:target,headers:{...(body?{'Content-Length':Buffer.byteLength(body)}:{}),...headers}},res=>{
++   const parts=[];res.on('data',d=>parts.push(d));res.on('end',()=>{
++    const text=Buffer.concat(parts).toString('utf8');let data=null;try{data=JSON.parse(text)}catch{}
++    resolve({status:res.statusCode,headers:res.headers,text,data});
++   });
++  });
++  req.on('error',raw?()=>resolve({status:0,headers:{},text:'',data:null}):reject);
++  if(body)req.write(body);req.end();
++ });
++}
++const rawRequest=(host,text)=>new Promise(resolve=>{
++ const socket=net.connect(host.port,'127.0.0.1',()=>socket.write(text));let got='';
++ socket.on('data',d=>{got+=d});socket.on('close',()=>resolve(got));socket.on('error',()=>resolve(got));
++ setTimeout(()=>socket.destroy(),3000);
++});
++const cookieOf=response=>String(response.headers['set-cookie']?.[0]||'').split(';')[0];
++// Each group of checks comes from its own address (the host believes X-Real-IP from the local proxy).
++let addressCount=0;
++const visitor=()=>{const ip='203.0.113.'+(++addressCount);return {'X-Real-IP':ip}};
++
++const host=await startHost({RATE_PER_SECOND:'5',RATE_BURST:'25',GUEST_PER_HOUR:'6'});
++try{
++ await check('/health says only whether the server is well',async()=>{
++  const r=await send(host,{path:'/health'});
++  assert.equal(r.status,200);assert.deepEqual(r.data,{ok:true});
++ });
++ await check('/api/host shows the sign-in mode and nothing private',async()=>{
++  const r=await send(host,{path:'/api/host'});
++  assert.deepEqual(r.data,{auth:'guest',firebase:null});
++  assert.ok(!r.text.includes(SECRET));
++ });
++ let alice,aliceCookie;
++ await check('the identity header a client sends is ignored',async()=>{
++  const from=visitor();
++  const first=await send(host,{path:'/api/nickname',headers:from});
++  assert.equal(first.status,200);aliceCookie=cookieOf(first);
++  assert.match(aliceCookie,/^nebula_guest=[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/);
++  assert.match(first.headers['set-cookie'][0],/HttpOnly/);assert.match(first.headers['set-cookie'][0],/SameSite=Lax/);
++  alice='guest:'+aliceCookie.slice('nebula_guest='.length,'nebula_guest='.length+36);
++  const named=await send(host,{method:'POST',path:'/api/nickname',headers:{...from,Cookie:aliceCookie,'Content-Type':'application/json'},body:JSON.stringify({name:'호스트검사',action:'claim'})});
++  assert.equal(named.status,200,named.text);
++  const mine=await send(host,{path:'/api/nickname',headers:{...from,Cookie:aliceCookie}});
++  assert.equal(mine.data.name,'호스트검사');
++  // Somebody else names Alice in the header the game trusts: the host throws it away and sees a new guest.
++  const spoof=await send(host,{path:'/api/nickname',headers:{...visitor(),'oai-authenticated-user-id':alice}});
++  assert.equal(spoof.status,200);assert.notEqual(spoof.data.name,'호스트검사');assert.ok(cookieOf(spoof),'the spoofer is a new guest');
++  // A cookie with Alice's id and a made-up signature is a new guest as well.
++  const forged=await send(host,{path:'/api/nickname',headers:{...visitor(),Cookie:aliceCookie.slice(0,-43)+'A'.repeat(43)}});
++  assert.notEqual(forged.data.name,'호스트검사');
++ });
++ await check('a write from another site is refused',async()=>{
++  const from=visitor(),headers={...from,Cookie:aliceCookie,'Content-Type':'application/json',Host:'game.test'};
++  const body=JSON.stringify({name:'다른사이트',action:'check'});
++  const cross=await send(host,{method:'POST',path:'/api/nickname',headers:{...headers,Origin:'https://evil.example'},body});
++  assert.equal(cross.status,403);
++  const fetchSite=await send(host,{method:'POST',path:'/api/nickname',headers:{...headers,'Sec-Fetch-Site':'cross-site'},body});
++  assert.equal(fetchSite.status,403);
++  // The game's own page, also when a balancer in front holds the certificate (the host sees plain http).
++  const own=await send(host,{method:'POST',path:'/api/nickname',headers:{...headers,Origin:'https://game.test','Sec-Fetch-Site':'same-origin'},body});
++  assert.equal(own.status,200,own.text);
++  const plain=await send(host,{method:'POST',path:'/api/nickname',headers:{...headers,Origin:'http://game.test'},body});
++  assert.equal(plain.status,200,plain.text);
++ });
++ await check('pages carry the security headers',async()=>{
++  const page=await send(host,{path:'/'});
++  assert.equal(page.status,200);
++  const policy=page.headers['content-security-policy'];
++  assert.ok(policy,'the page has a content policy');
++  for(const part of ["default-src 'self'","frame-ancestors 'none'","object-src 'none'","base-uri 'self'","form-action 'self'"])assert.ok(policy.includes(part),part);
++  assert.ok(!/script-src[^;]*(\*|https?:|'unsafe-eval')/.test(policy),'no other site may supply script, and eval stays off');
++  assert.equal(page.headers['x-content-type-options'],'nosniff');
++  assert.equal(page.headers['x-frame-options'],'DENY');
++  assert.ok(page.headers['referrer-policy']);assert.ok(page.headers['permissions-policy']);
++  assert.equal(page.headers['strict-transport-security'],undefined,'no HSTS on a plain http test address');
++  const api=await send(host,{path:'/api/nickname',headers:{...visitor(),Cookie:aliceCookie}});
++  assert.equal(api.headers['x-content-type-options'],'nosniff');assert.match(api.headers['cache-control'],/no-store/);
++ });
++ await check('development files are not served',async()=>{
++  for(const target of ['/_qa.html','/_anything/else.js','/unity-download/NebulaCombat-Unity.zip','/campaign-stage-days.csv','/campaign-review.html','/.env','/.git/config','/notes.md','/dump.sql','/x.sqlite','/bundle.js.map']){
++   const r=await send(host,{path:target});assert.equal(r.status,404,target);
++  }
++  // Out of the game folder.
++  for(const target of ['/../package.json','/..%2f..%2fpackage.json','/%2e%2e/%2e%2e/drizzle/0000_nicknames.sql','/..%5c..%5cpackage.json','/%00','/%ZZ'])
++   assert.ok([400,404].includes((await send(host,{path:target})).status),target);
++  // What players need is still there.
++  for(const target of ['/operating-info.html','/robots.txt']){
++   if(existsSync(path.join(GAME,'dist/client',target)))assert.equal((await send(host,{path:target})).status,200,target);
++  }
++  assert.equal((await send(host,{method:'DELETE',path:'/index.html'})).status,405);
++  assert.equal((await send(host,{method:'POST',path:'/index.html',body:'x'})).status,405);
++ });
++ await check('requests that are not requests get 400 and the server stays up',async()=>{
++  assert.match(await rawRequest(host,'GET /api/nickname HTTP/1.1\r\nHost: bad host\r\n\r\n'),/^HTTP\/1\.1 400/);
++  assert.match(await rawRequest(host,'GET /api/nickname HTTP/1.1\r\nHost: evil.example/path?x\r\n\r\n'),/^HTTP\/1\.1 400/);
++  assert.match(await rawRequest(host,'NOT A REQUEST\r\n\r\n'),/^HTTP\/1\.1 400/);
++  // A request line that names another site is read as a path on this one.
++  const other=await rawRequest(host,'GET //evil.example/api/nickname HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n');
++  assert.match(other,/^HTTP\/1\.1 404/);
++  assert.equal((await send(host,{path:'/health'})).status,200);
++ });
++ await check('methods and sizes',async()=>{
++  const from=visitor(),headers={...from,Cookie:aliceCookie,'Content-Type':'application/json'};
++  assert.equal((await send(host,{method:'PUT',path:'/api/save',headers,body:'{}'})).status,405);
++  assert.equal((await send(host,{method:'DELETE',path:'/api/chat',headers})).status,405);
++  // Over the host's limit: refused from the announced length, before the body is read.
++  const big=await send(host,{method:'POST',path:'/api/save',headers,body:'x'.repeat(1048577),raw:true});
++  assert.ok(big.status===413||big.status===0,'a body over 1 MB is refused');
++  // Over the limit of a small route.
++  const chat=await send(host,{method:'POST',path:'/api/chat',headers,body:JSON.stringify({text:'가'.repeat(9000)})});
++  assert.equal(chat.status,413);
++  assert.equal((await send(host,{path:'/api/no-such-route',headers})).status,404);
++  const broken=await send(host,{method:'POST',path:'/api/nickname',headers,body:'{"name":'});
++  assert.equal(broken.status,400);assert.ok(!/SyntaxError|at |\.js/.test(broken.text),'no error details in the answer');
++ });
++ await check('a closed account is refused',async()=>{
++  const guest=newGuestCookie(SECRET,false),db=new DatabaseSync(host.db);
++  db.prepare('INSERT INTO host_bans VALUES (?,?,?)').run('guest:'+guest.id,'test',Date.now());db.close();
++  const r=await send(host,{path:'/api/nickname',headers:{...visitor(),Cookie:guest.cookie.split(';')[0]}});
++  assert.equal(r.status,403);assert.equal(r.data.code,'account_closed');
++ });
++ await check('one address may start only a few guest accounts',async()=>{
++  const from=visitor();let made=0,refused=0;
++  for(let i=0;i<10;i++){const r=await send(host,{path:'/api/nickname',headers:from});if(r.status===200&&cookieOf(r))made++;else if(r.status===429)refused++}
++  assert.equal(made,6);assert.equal(refused,4);
++  // A guest who already has a cookie is not affected.
++  assert.equal((await send(host,{path:'/api/nickname',headers:{...from,Cookie:aliceCookie}})).status,200);
++ });
++ await check('one player\'s request budget',async()=>{
++  const from=visitor(),guest=newGuestCookie(SECRET,false).cookie.split(';')[0];
++  const answers=await Promise.all(Array.from({length:60},()=>send(host,{path:'/api/nickname',headers:{...from,Cookie:guest}})));
++  const ok=answers.filter(r=>r.status===200).length,limited=answers.filter(r=>r.status===429);
++  assert.ok(ok>=25&&ok<=30,'about the burst is answered: '+ok);
++  assert.equal(ok+limited.length,60);
++  assert.ok(Number(limited[0].headers['retry-after'])>=1);
++  // Another player at the same address still plays.
++  assert.equal((await send(host,{path:'/api/nickname',headers:{...from,Cookie:aliceCookie}})).status,200);
++ });
++}finally{await host.stop()}
++
++// ---- Settings that must not start.
++await check('unsafe settings stop the host at start',async()=>{
++ const weak=await startHost({GUEST_SECRET:'short'},{expectExit:true});
++ assert.equal(weak.code,1);assert.match(weak.output(),/GUEST_SECRET/);
++ const placeholder=await startHost({GUEST_SECRET:'change-me-change-me-change-me-change-me'},{expectExit:true});
++ assert.equal(placeholder.code,1);
++ const password=await startHost({DATABASE_URL:'postgres://game_app:change-me@db.example.com:5432/game',SQLITE_PATH:''},{expectExit:true});
++ assert.equal(password.code,1);assert.match(password.output(),/change-me/);
++ const firebase=await startHost({AUTH_MODE:'firebase',FIREBASE_PROJECT_ID:'p',PUBLIC_ORIGIN:''},{expectExit:true});
++ assert.equal(firebase.code,1);assert.match(firebase.output(),/PUBLIC_ORIGIN/);
++ const certs=await startHost({AUTH_MODE:'firebase',FIREBASE_PROJECT_ID:'p',PUBLIC_ORIGIN:'https://game.test',NODE_ENV:'production',FIREBASE_CERTS_URL:'http://127.0.0.1:9/'},{expectExit:true});
++ assert.notEqual(certs.code,0);assert.match(certs.output(),/FIREBASE_CERTS_URL/);
++});
++
++// ---- A public https address with Firebase sign-in.
++const secure=await startHost({AUTH_MODE:'firebase',FIREBASE_PROJECT_ID:'demo-project',PUBLIC_ORIGIN:'https://game.test',GUEST_SECRET:''});
++try{
++ await check('with sign-in: no token, no game; pages tell browsers to stay on https',async()=>{
++  const from=visitor();
++  assert.equal((await send(secure,{path:'/api/nickname',headers:from})).status,401);
++  assert.equal((await send(secure,{path:'/api/nickname',headers:{...from,Authorization:'Bearer '+'a'.repeat(5000)}})).status,401,'an oversized token is not parsed');
++  assert.equal((await send(secure,{path:'/api/nickname',headers:{...from,Authorization:'Bearer a.b.c','oai-authenticated-user-id':'fb:someone'}})).status,401);
++  const page=await send(secure,{path:'/'});
++  assert.match(page.headers['strict-transport-security'],/max-age=31536000/);
++  assert.ok(page.text.includes('/host/sign-in.js'));
++  const policy=page.headers['content-security-policy'];
++  assert.ok(policy.includes('https://www.gstatic.com')&&policy.includes('https://demo-project.firebaseapp.com'),'the sign-in provider is allowed, by name');
++  const script=await send(secure,{path:'/host/sign-in.js'});
++  assert.equal(script.headers['x-content-type-options'],'nosniff');
++  assert.equal((script.text.match(/sha384-[A-Za-z0-9+/=]{64}/g)||[]).length,2,'the sign-in SDK files are pinned by their contents');
++ });
++}finally{await secure.stop()}
++rmSync(dir,{recursive:true,force:true});
++console.log('PASS host: '+passed.length+' checks\n - '+passed.join('\n - '));

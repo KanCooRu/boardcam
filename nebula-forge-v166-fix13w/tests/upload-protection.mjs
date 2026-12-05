@@ -89,9 +89,11 @@ try{
  const piece=await expectStatus(200,command('honest','/api/reward/claim',{source:'furnace',id:'large'}));
  assert.ok(piece.body.result.furnace.rolled>=16&&piece.body.result.furnace.rolled<=26,'rolled '+piece.body.result.furnace.rolled);
  const cooled=stored('honest');cooled.economyClaims.furnace.run.heat=0;
+ now+=6000;   // past the autosave interval, which is checked before an upload is examined
  await expectStatus(409,post('honest',revision('honest'),cooled));
  const lost=await command('honest','/api/reward/claim',{source:'petBoard',id:stored('honest').day+'/0/a/0/k/'});
  assert.equal(lost.status,422);
+ now+=6000;
  await expectStatus(409,post('honest',revision('honest'),{...stored('honest'),gems:stored('honest').gems+1}));
  console.log('PASS tickets, coins and materials stop at their allowance, refill with time, and ordinary play, dismantling and spent entries pass unchanged');
  // Dungeon tiers are won back to back without entries. A long run of new tiers is stored as played,

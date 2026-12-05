@@ -3,6 +3,11 @@ import {readLimitMemory,limitMemoryStatement} from './progress-limits.js';
 import {queueAdventureRecord} from './rank-records.js';
 // One authoritative revision per account. Device snapshots never select an older revision.
 const SAVE_BYTES=512*1024, SAVE_INTERVAL_MS=5000, HISTORY_LENGTH=5;
+// Besides the newest revisions, the last revision of each of the most recent HISTORY_DAYS days is kept,
+// so a record emptied by someone else's sign-in can be put back by the operator (server/README.md).
+const HISTORY_DAYS=3, DAY_MS=86400000;
+// A request number is answered again from its receipt for this many later revisions.
+const RECEIPT_REVISIONS=1000;
 const MAX_ENVELOPE_BYTES=6*SAVE_BYTES+2048;
 const encoder=new TextEncoder();
 const currentSQL='SELECT revision,data,updated_at AS updatedAt FROM player_saves WHERE owner=?';
@@ -10,9 +15,11 @@ const missing={revision:0,data:null,updatedAt:0};
 function reply(status,data,headers={}){
  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store',...headers}});
 }
-function pruneHistory(db,owner){
+function pruneHistory(db,owner,now=Date.now()){
  return db.prepare(`DELETE FROM player_save_history WHERE owner=? AND revision NOT IN
-  (SELECT revision FROM player_save_history WHERE owner=? ORDER BY revision DESC LIMIT ?)`).bind(owner,owner,HISTORY_LENGTH);
+  (SELECT revision FROM player_save_history WHERE owner=? ORDER BY revision DESC LIMIT ?) AND revision NOT IN
+  (SELECT MAX(revision) FROM player_save_history WHERE owner=? AND saved_at>=? GROUP BY saved_at/${DAY_MS})`)
+  .bind(owner,owner,HISTORY_LENGTH,owner,(Math.floor(now/DAY_MS)-HISTORY_DAYS+1)*DAY_MS);
 }
 export async function readPlayerSave(db,owner){
  const current=()=>db.prepare(currentSQL).bind(owner).first();
@@ -63,10 +70,12 @@ export async function compareAndSwapPlayerSave(db,owner,baseRevision,data,{minIn
   operations.push(db.prepare(`INSERT INTO player_action_receipts(owner,request_id,command,revision,result,operation_id)
    SELECT ?,?,?,?,?,? WHERE changes()=1`).bind(owner,receipt.id,receipt.command,next,JSON.stringify(receipt.result),receipt.nonce||null));
   if(statements)operations.push(...statements({id:receipt.id,revision:next,nonce:receipt.nonce}));
+  // Receipts only answer a request that is sent again; old ones are removed as new ones arrive.
+  operations.push(db.prepare('DELETE FROM player_action_receipts WHERE owner=? AND revision<?').bind(owner,next-RECEIPT_REVISIONS));
  }
  if(limitMemory)operations.push(limitMemoryStatement(db,owner,limitMemory,now));
  operations.push(db.prepare(`INSERT OR IGNORE INTO player_save_history(owner,revision,data,saved_at)
-  SELECT owner,revision,data,updated_at FROM player_saves WHERE owner=? AND revision=?`).bind(owner,next),pruneHistory(db,owner));
+  SELECT owner,revision,data,updated_at FROM player_saves WHERE owner=? AND revision=?`).bind(owner,next),pruneHistory(db,owner,now));
  const results=await db.batch(operations);
  const save=results[0].results[0];
  if(save)return {status:200,save};
@@ -155,7 +164,13 @@ export async function playerSaveRoute(request,db){
  if(status!==200)return reply(status,{error:status===413?'저장 파일은 512KB 이하만 가능합니다.':'정상적인 본 플레이 기록이 필요합니다.'});
  const current=await readPlayerSave(db,owner);
  if((current?.revision||0)!==input.baseRevision)return conflictReply(db,owner,current);
- const now=Date.now(),checked=limitedUpload(current,input.data,now,await readLimitMemory(db,owner));
+ const now=Date.now();
+ // The autosave interval is checked before the upload is examined, so an early save costs the server nothing.
+ if(current&&now-current.updatedAt<SAVE_INTERVAL_MS){
+  const retryAfterMs=SAVE_INTERVAL_MS-(now-current.updatedAt);
+  return reply(429,{error:'잠시 후 다시 저장해 주세요.',retryAfterMs},{'Retry-After':String(Math.ceil(retryAfterMs/1000))});
+ }
+ const checked=limitedUpload(current,input.data,now,await readLimitMemory(db,owner));
  if(checked===null)return reply(409,current);
  const {data,memory:limitMemory}=checked;
  const uploadHash=await hashSaveData(input.data);

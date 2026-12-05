@@ -3,13 +3,12 @@ import {worldTrial} from './world-trial.js';
 function reply(status, data) {
  return Response.json(data, {status, headers: {'Cache-Control':'private, no-store'}});
 }
+import {prohibitedChat,cleanText,normalName} from './text-rules.js';
+export {prohibitedChat};
 const reasons=new Set(['욕설·괴롭힘','광고·도배','개인정보 노출','기타']);
-const normalize=value=>String(value||'').normalize('NFKC').toLowerCase();
-// Match unambiguous expressions, including punctuation between Korean syllables.
-export function prohibitedChat(text) {
- const compact=normalize(text).replace(/[\s\p{P}\p{Cf}]/gu,'');
- return ['씨발','시발놈','개새끼','병신새끼','꺼져죽어','죽여버리겠'].some(word=>compact.includes(word));
-}
+const normalize=value=>normalName(value).toLowerCase();
+// One account can block BLOCK_LIMIT knights and send REPORTS_A_DAY reports in 24 hours.
+const BLOCK_LIMIT=200,REPORTS_A_DAY=40;
 // Arena duel, settled through the economy route (/api/arena/duel). Both knights fight with their verified sheets
 // (the opponent with its own saved arena skills); the rule then spends the entry and pays from this replay.
 // A resent request id returns its first receipt, so one duel settles once.
@@ -45,7 +44,7 @@ export async function community(request,env,path) {
  if(path==='/api/community/guild-notice'&&request.method==='POST'){
   if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return reply(403,{error:'게임에서 다시 시도해 주세요.'});
   if(!request.headers.get('Content-Type')?.startsWith('application/json'))return reply(415,{error:'JSON 요청이 필요합니다.'});
-  const body=await request.json().catch(()=>null),notice=typeof body?.notice==='string'?body.notice.trim():'';
+  const body=await request.json().catch(()=>null),notice=cleanText(body?.notice)||'';
   if(!notice||Array.from(notice).length>120||prohibitedChat(notice))return reply(400,{error:'공지를 1~120자로 입력하고 금칙어를 확인해 주세요.'});
   const updated=await db.prepare(`UPDATE chat_guilds SET notice=? WHERE guild_key=(SELECT guild_key FROM chat_members WHERE owner=? AND role IN ('leader','officer')) RETURNING guild_key`).bind(notice,owner).first();
   return updated?reply(200,{ok:true}):reply(403,{error:'길드장과 운영진만 공지를 작성할 수 있습니다.'});
@@ -75,10 +74,17 @@ export async function community(request,env,path) {
    OR (channel='whisper' AND recipient=?))`).bind(body.id,owner,owner,owner).first();
  if(!msg)return reply(404,{error:'해당 메시지를 확인할 수 없습니다.'});
  if(body.action==='block'){
-  await db.prepare('INSERT OR IGNORE INTO chat_blocks(owner,blocked) VALUES(?,?)').bind(owner,msg.sender).run();
+  await db.prepare(`INSERT OR IGNORE INTO chat_blocks(owner,blocked) SELECT ?,?
+   WHERE (SELECT COUNT(*) FROM chat_blocks WHERE owner=?)<?`).bind(owner,msg.sender,owner,BLOCK_LIMIT).run();
+  if(!await db.prepare('SELECT 1 AS found FROM chat_blocks WHERE owner=? AND blocked=?').bind(owner,msg.sender).first())
+   return reply(409,{error:'차단 목록이 가득 찼습니다. 차단 관리에서 정리해 주세요.'});
  }else{
   if(!reasons.has(body.reason))return reply(400,{error:'신고 사유를 선택해 주세요.'});
-  await db.prepare('INSERT OR IGNORE INTO chat_reports(message_id,reporter,reason,created_at) VALUES(?,?,?,?)').bind(body.id,owner,body.reason,Date.now()).run();
+  const now=Date.now();
+  await db.prepare(`INSERT OR IGNORE INTO chat_reports(message_id,reporter,reason,created_at) SELECT ?,?,?,?
+   WHERE (SELECT COUNT(*) FROM chat_reports WHERE reporter=? AND created_at>?)<?`).bind(body.id,owner,body.reason,now,owner,now-86400000,REPORTS_A_DAY).run();
+  if(!await db.prepare('SELECT 1 AS found FROM chat_reports WHERE message_id=? AND reporter=?').bind(body.id,owner).first())
+   return reply(429,{error:'오늘 신고할 수 있는 횟수를 모두 사용했습니다.'});
  }
  return reply(200,{ok:true});
 }

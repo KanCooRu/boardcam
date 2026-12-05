@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../dist/server/index.js';
 const db=new DatabaseSync(':memory:');
-for(const file of ['0000_nicknames.sql','0001_raid_profiles.sql','0010_player_saves.sql'])db.exec(readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
+for(const file of ['0000_nicknames.sql','0001_raid_profiles.sql','0002_chat.sql','0009_social.sql','0010_player_saves.sql','0017_security_hardening.sql'])db.exec(readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
 // The listed level is the server save's level; the device's claimed level is ignored.
 const saveLevel=(id,level)=>db.prepare('INSERT INTO player_saves(owner,revision,data,updated_at) VALUES(?,1,?,0) ON CONFLICT(owner) DO UPDATE SET data=excluded.data').run(id,JSON.stringify({level}));
 const env={DB:{prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>stmt.run(...args),all:()=>({results:stmt.all(...args)})}}}}}};

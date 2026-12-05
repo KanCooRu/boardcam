@@ -159,3 +159,17 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 - 옛 `account_backups` 기록을 `player_saves`로 옮길 때도 첫 저장과 같은 검사(`promotedSnapshot`)를 거친다.
 - 남은 과제: 장비 슬롯 강화(`gearSlotLevels`)·대장간 레벨(`forgeLevel`)·룬·무기 숙련은 아직 기기 값이며 비용 확인이 없다. 미션 가운데 분해·진열·완벽한 타격 판정, 던전 클리어 횟수(서버가 본 날마다 무료 9회와 단계 상승·입장권 사용분까지만 인정), 광산 한 판의 시간은 기기 보고를 서버 한도 안에서 받는다. 모든 성장을 서버 명령으로 옮기기 전까지 전투력 기반 판정은 이 값들의 조작에 영향을 받는다.
 
+## 서버 경계 규칙 (2026-12-05, API·인증·인프라)
+
+- 신원은 요청 헤더 `oai-authenticated-user-id` 하나다. 이 값은 플랫폼이나 운영 실행기(저장소 루트의 `server/host`)만 채운다. 서버 코드는 본문·쿼리·다른 헤더의 계정 번호를 신원으로 쓰지 않는다. 다른 플레이어를 가리킬 때는 닉네임이나 길드 키로 받고, 권한은 요청자의 행에서 다시 읽는다.
+- 모든 `/api` 요청은 `dist/server/request-guard.js`의 `guardRequest`를 먼저 지난다: GET·HEAD·POST만 허용(405), POST는 `Origin`과 `Sec-Fetch-Site`가 같은 사이트일 때만(403), 계정별 요청 한도(429, `BUDGETS`), 작은 JSON 경로의 본문 16KB 제한(413). 새 경로를 만들면 `budgetOf`에서 어느 한도에 드는지 정한다. 서버가 전투를 재현하는 경로는 `HEAVY`에 넣거나 `charge(owner,'heavy')`를 부른다. 큰 본문을 받는 경로만 `STREAMED`에 넣고 자기 크기 제한을 둔다.
+- 경로에서 난 예외는 `index.js`의 `fetch`가 잡아 내용 없는 503으로 답한다. 오류 문장·SQL·경로를 응답에 넣지 않는다.
+- 플레이어가 쓰고 다른 플레이어가 읽는 글(이름, 길드 이름, 공지, 채팅)은 `dist/server/text-rules.js`를 지난다. 저장 전 `cleanText`(보이지 않는 문자·방향 전환 문자 제거, 제어 문자 거부), 새 이름은 `nameProblem`(한글·영문·숫자·한자·가나와 공백·`_`·`-`만, 운영자 사칭 이름과 금칙어 거부). 이름의 중복은 공백·`_`·`-`를 뺀 꼴(`nameSkeleton`, DB에서는 `SKELETON_SQL`)로 본다. 이름 변경은 하루 3번(`nickname_changes`).
+- 화면에 플레이어의 글을 넣을 때는 `safeText`를 거친다. 인라인 핸들러의 따옴표 안에 넣을 때는 `guild-hall.js`의 `jsq`처럼 자바스크립트 이스케이프를 먼저 한다(HTML 엔티티는 핸들러가 실행되기 전에 풀린다).
+- SQL은 값을 항상 `?`로 묶는다. 문자열을 이어 붙여 넣는 것은 코드 안의 상수뿐이다. 운영 DB는 PostgreSQL이므로 SQLite 전용 함수(`json_extract` 등)를 쓰지 않고, 비교 결과를 숫자 칸에 넣을 때는 `CASE WHEN … THEN 1 ELSE 0 END`로 쓴다. `drizzle/`에 파일을 추가하면 저장소 루트 `server/pg/migrations/`에 같은 이름의 PostgreSQL 파일을 함께 만들고, `server/test/README.md`의 비교 시험이 "differences: 0"인지 확인한다.
+- 길드의 권한·정원·직책 수 확인은 쓰는 문장 안에서 다시 한다(`guild.js`의 `STILL`, `joinGuild`의 길드 행 잠금). 읽고 나서 따로 쓰는 식으로 만들지 않는다.
+- 쌓이기만 하는 표를 만들지 않는다: 채팅은 30일(`tidyChat`), 영수증은 최근 1,000 리비전, 시험 기록은 30일, 차단 200명, 신고 하루 40건. 저장 기록은 최근 5개와 최근 3일의 날짜별 마지막 저장을 둔다(운영자가 되돌릴 수 있게).
+- 페이지 보안 헤더와 비공개 파일 목록은 `dist/server/web-headers.js`에 있다(운영 실행기와 `tools/preview.mjs`가 함께 쓴다). 게임이 새 외부 주소의 스크립트·프레임·연결을 쓰게 되면 `contentSecurityPolicy`에 그 주소를 이름으로 추가한다. `'unsafe-eval'`이나 `*`는 넣지 않는다. 플레이어에게 필요 없는 검토용 파일을 `dist/client`에 두면 `internalFile`이 가려 주는지 확인한다(`_`로 시작하는 이름은 자동으로 가려진다).
+- `tools/preview.mjs`는 개발용이다: 내 컴퓨터(127.0.0.1)에서만 열리고 `NODE_ENV=production`에서는 실행되지 않는다. 공개 서버는 `server/`의 실행기로 띄운다.
+- 결제는 아직 안내 문구뿐이다. 유료 상품을 팔기 전에 `server/README.md`의 "결제를 붙이기 전에 반드시 만들 것"을 먼저 구현한다.
+- 이 규칙의 회귀 시험은 `tests/security-api.mjs`다. 시험 도우미(`tests/save-worker-fixture.mjs`)는 요청 한도를 끄고 돌린다(`RATE_LIMIT:'off'`). 한도를 시험할 때만 켠다.
