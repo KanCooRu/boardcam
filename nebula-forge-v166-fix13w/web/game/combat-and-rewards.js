@@ -216,7 +216,7 @@ function claimExpedition(i){const e=s.expeditions[i];if(!e||Date.now()<e.end)ret
 let petSummonResults=[];
 function summonPet(n=1,ticket=false){return executeGameDraw('pet',n,ticket)}
 function equipPet(i){if(!guardFeature('pets')||!Number.isInteger(i)||!PETS[i]||!s.pets[i])return;const hpRatio=Math.max(0,Math.min(1,heroCurrentHp/health()));s.activePet=i;heroCurrentHp=health()*hpRatio;paint();save();notice(PETS[i]+' 동행 시작')}
-function levelPet(i){if(!guardFeature('pets')||!Number.isInteger(i)||!PETS[i])return;const cost=petCost(i);if(!s.pets[i]||s.pets[i]>=50||s.petShards<cost)return;s.petShards-=cost;s.pets[i]++;paint();save()}
+function levelPet(i){if(!guardFeature('pets')||!Number.isInteger(i)||!PETS[i])return;const cost=petCost(i);if(!s.pets[i]||s.pets[i]>=difficultyLevelCap()||s.petShards<cost){if(s.pets[i]>=difficultyLevelCap()&&s.pets[i]<50)notice('동료 '+difficultyCapText());return}s.petShards-=cost;s.pets[i]++;paint();save()}
 function achieveValue(type){return{kills:s.kills,stage:s.maxStage,cleared:s.campaignCleared,craft:s.crafted,collection:Object.values(s.unlocked).filter(Boolean).length,plus:Math.max(s.highestGearPlus||0,...s.gearSlotLevels)}[type]||0}
 function claimAchievement(i){const a=ACHIEVEMENTS[i];if(!ACTIVE_ACHIEVEMENT_IDS.includes(i)||s.achievements[i]||achieveValue(a[0])<a[2])return;s.achievements[i]=true;s.gems+=a[3];s.title=a[1];paint();save();notice('칭호 '+a[1]+' · 다이아 +'+a[3])}
 dailyClaim=function(key){resetDay();const goal=DAILY_GOALS.find(x=>x[0]===key);if(!goal||s.daily.claimed[key]||(s.daily[key]||0)<goal[2])return;s.daily.claimed[key]=true;s.gems+=50;s.passCoins+=5;s.season.points+=20;paint();save();notice('다이아 +50 · 패스 코인 +5 · 시즌 포인트 +20')};

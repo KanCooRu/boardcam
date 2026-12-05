@@ -74,11 +74,13 @@
    maxStage:{path:['maxStage'],hourly:1800,hold:100},
    campaignCleared:{path:['campaignCleared'],hourly:1800,hold:100}
   };
-  // Constellation stars are bought with star iron. The stored stock pays for most of a rise
-  // and the day's star iron for the rest; before Hard is in reach there is none.
+  // Constellation stars are bought with star iron and one starlight each. Starlight refills one a day
+  // up to a stock of sixty, so a rise is never beyond that stock plus a day's refill, and never beyond
+  // what the stored and the day's star iron pay for. Before Hard is in reach there is none.
   const starCost=constellationCost(constellationLevel(s)).starIron,ironDay=(best(1).starIron+Math.floor(mineOre/10))*RUNS;
+  const ironRise=Math.ceil(ironDay/starCost)+1+Math.floor(count(s.starIron)/starCost);
   pace.constellation=count(s.campaignCleared)>=CONSTELLATION.stage-100?
-   {path:['constellation'],had:constellationLevel(s),hourly:ironDay/24/starCost,hold:Math.ceil(ironDay/starCost)+1,credit:Math.floor(count(s.starIron)/starCost)}:
+   {path:['constellation'],had:constellationLevel(s),hourly:Math.min(ironDay/starCost,CONSTELLATION.daily)/24,hold:Math.min(ironRise,CONSTELLATION.bank+CONSTELLATION.daily)}:
    {path:['constellation'],had:constellationLevel(s),...none};
   // most: a stored level above the cap means the last level is cleared (see materialLevelCap).
   for(let i=0;i<3;i++)pace['dungeon'+i]={path:['dungeonLevel',i],hourly:3600,hold:CLIMB_HOLD,most:materialLevelCap(i)+1};
@@ -94,6 +96,7 @@
  // Pure combat does not emit visual, audio, storage, or network events in the worker.
  paint=paintBattle=render=renderScreen=save=notice=banner=damageText=playSound=animateClassAttack=launchClassProjectile=spawnClassFx=captureCampaignDefeat=showDefeatFeedback=paintStageBossHUD=()=>{};
  warmClassArt=warmSoundEffects=showClassOnboarding=paintTactics=paintHeroHealth=navigate=openMenu=()=>{};
+ if(command.action==='campaignLimit')return CAMPAIGN_LIMIT;
  if(command.action==='trialDate')return trialDayInfo(now);
  if(command.action==='trialSettlement'){
   s=structuredClone(record.state);
@@ -170,9 +173,13 @@
    }
   };
   group('stats',s.stats,Array.isArray(next.stats)?Object.assign({},next.stats):{},i=>GROWTH_RULES[i]?.max??0,(i,level)=>({gold:growthCostAt(Number(i),Math.max(1,level))}));
-  group('relics',s.relics,Array.isArray(next.relics)?Object.assign({},next.relics):{},()=>50,(i,level)=>({relicShards:5+level*2}));
+  // Relic and companion levels stop at the cap of the cleared difficulties (difficultyLevelCap), counted with
+  // the upload's own clears so a difficulty finished in this upload already opens its levels. A level the
+  // record already holds above the cap is kept.
+  const cap=difficultyLevelCap({campaignCleared:Math.max(Number(s.campaignCleared)||0,Math.floor(Number(next.campaignCleared))||0)});
+  group('relics',s.relics,Array.isArray(next.relics)?Object.assign({},next.relics):{},i=>Math.max(cap,Number(s.relics?.[i])||0),(i,level)=>({relicShards:5+level*2}));
   group('skills',s.skills,next.skills&&typeof next.skills==='object'?next.skills:{},()=>100,(k,level)=>level<1?{}:{shards:skillCost(Number(k),level)});
-  group('pets',s.pets,next.pets&&typeof next.pets==='object'?next.pets:{},()=>50,(i,level)=>level<1?{}:{petShards:petCost(Number(i),level)});
+  group('pets',s.pets,next.pets&&typeof next.pets==='object'?next.pets:{},i=>Math.max(cap,Number(s.pets?.[i])||0),(i,level)=>level<1?{}:{petShards:petCost(Number(i),level)});
   group('constellation',{level:constellationLevel(s)},{level:Math.max(Number(next.constellation)||0,Number(next.anvilAwakening)||0)},()=>CONSTELLATION.max,(_,level)=>constellationCost(level));
   out.constellation.from={constellation:constellationLevel(s)};
   return out;

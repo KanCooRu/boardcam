@@ -47,7 +47,7 @@ export function limitUpload(before,proposed,memory,lastAt,now){
   pace=rankedAction({state:before},{action:'progressPace',next:{dungeonLevel:proposed.dungeonLevel,crafted:proposed.crafted,gear:Array.isArray(proposed.gear)?proposed.gear.length:0,
    gearIds:Array.isArray(proposed.gear)?proposed.gear.map(g=>g?.id):[]}},now);
   upgrades=rankedAction({state:before},{action:'upgradeSpend',next:{stats:proposed.stats,relics:proposed.relics,skills:proposed.skills,pets:proposed.pets,
-   constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening}},now);
+   constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening,campaignCleared:proposed.campaignCleared}},now);
  }catch(error){
   console.error('[limits] pace failed:',error?.message);
   return null;

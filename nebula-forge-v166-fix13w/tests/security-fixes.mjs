@@ -210,6 +210,37 @@ try{
   now+=5000;const state=stored('donor');state.kills+=1;
   await ok(command('donor','shop',{itemId:'exchange-ore-30',_progress:{data:JSON.stringify(state)}}),'after a pause');
  });
+
+ // Nine difficulties: honest play past Nightmare 300 keeps its stages and its paid levels. Relic and companion
+ // levels stop at the cap of the cleared difficulties (15+5 each); a difficulty cleared in the same upload opens its levels.
+ function seedLate(owner,cleared){
+  const veteran=JSON.parse(readFileSync(new URL('./evidence/player-stage1200-v9.json',import.meta.url),'utf8'));
+  const state=rankedAction({state:veteran},{action:'economyMigrate'},now);
+  Object.assign(state,{stage:cleared+1,maxStage:cleared+1,campaignCleared:cleared,campaignCompleted:false,relics:Array(8).fill(30),pets:{...state.pets,0:30},relicShards:5000,petShards:50000,
+   constellationCharge:10,constellationChargeDay:kst()});
+  register(owner);
+  db.prepare('INSERT INTO player_saves(owner,revision,data,updated_at) VALUES(?,?,?,?)').run(owner,1,JSON.stringify(state),now-10000);
+ }
+ seedLate('hell',1200);
+ await check('N1 Hell stages and paid relic levels up to the cap are kept',async()=>{
+  const old=stored('hell'),price=[30,31,32,33,34].reduce((n,l)=>n+5+l*2,0);
+  await ok(edit('hell',s=>{s.stage=s.maxStage=1231;s.campaignCleared=1230;s.kills+=900;s.relics[0]=35;s.relicShards-=price}));
+  const saved=stored('hell');
+  assert.deepEqual([saved.campaignCleared,saved.maxStage,saved.relics[0],saved.relicShards],[1230,1231,35,old.relicShards-price]);
+ });
+ await check('N1 a relic level above the cap of the cleared difficulties returns to the stored level',async()=>{
+  const old=stored('hell');
+  await edit('hell',s=>{s.relics[1]=36;s.relicShards-=[30,31,32,33,34,35].reduce((n,l)=>n+5+l*2,0)});
+  assert.equal(stored('hell').relics[1],old.relics[1]);
+ });
+ seedLate('abyss',1499);
+ await check('N1 clearing Hell 300 opens the next five relic and companion levels in the same upload',async()=>{
+  const old=stored('abyss'),relic=[30,31,32,33,34,35,36,37,38,39].reduce((n,l)=>n+5+l*2,0);
+  await ok(edit('abyss',s=>{s.stage=s.maxStage=1501;s.campaignCleared=1500;s.relics[2]=40;s.relicShards-=relic}));
+  const saved=stored('abyss');
+  assert.deepEqual([saved.campaignCleared,saved.relics[2]],[1500,40]);
+  assert.equal(saved.relicShards,old.relicShards-relic);
+ });
 }finally{Date.now=clock;db.close()}
 if(failures){console.log(failures+' security regression(s) failed');process.exit(1)}
 console.log('All security regressions passed');

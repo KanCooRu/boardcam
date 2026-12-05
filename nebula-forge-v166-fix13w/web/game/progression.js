@@ -218,7 +218,7 @@ function skillDamage(k,lv=s.skills[k]||1,adventure=false){
 function skillDrawDay(now=Date.now()){return koreaDayNumber(now)}
 function dailySkillAvailable(day=skillDrawDay()){return s.lastFreeSkillDay==null||s.lastFreeSkillDay<day}
 function grantSkillDraw(n,useTicket=false,freeDay=null){return executeGameDraw('skill',n,useTicket,freeDay,false)}
-relicLevel=function(i,maximum=false){if(!guardFeature('relics'))return false;if(!Number.isInteger(i)||i<0||i>=REL.length||(s.maxStage<REL[i][2]&&!s.relics[i])){notice('해금 스테이지에 도달하세요');return}let count=0;while(s.relics[i]<50&&s.relicShards>=5+s.relics[i]*2){s.relicShards-=5+s.relics[i]*2;s.relics[i]++;count++;if(!maximum)break}paint();save();if(!count)notice('유물 조각 부족 또는 최대 레벨')};
+relicLevel=function(i,maximum=false){if(!guardFeature('relics'))return false;if(!Number.isInteger(i)||i<0||i>=REL.length||(s.maxStage<REL[i][2]&&!s.relics[i])){notice('해금 스테이지에 도달하세요');return}let count=0;while(s.relics[i]<difficultyLevelCap()&&s.relicShards>=5+s.relics[i]*2){s.relicShards-=5+s.relics[i]*2;s.relics[i]++;count++;if(!maximum)break}paint();save();if(!count)notice(s.relics[i]>=difficultyLevelCap()?'유물 '+difficultyCapText():'유물 조각이 부족합니다')};
 function addCostume(i,state=s){if(!Number.isInteger(i)||i<0||i>=COSTUME_NAMES.length)return false;if(!state.costumes.includes(i)){state.costumes.push(i);return'신규 획득'}return addSkinCopy({key:i,tier:i%OUTFIT_STRIDE},state)}
 function claimAttendance(){
  if(!guardFeature('attendance'))return false;

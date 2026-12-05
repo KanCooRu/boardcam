@@ -500,7 +500,7 @@ function economyClaimRule(state,input,random,now,meta={}){
   case 'petBoard':{const out=boardRule(state,id,day);add(out.rewards);extra={board:out.board};count=1;break}
   case 'nightmare':{
    requireRow(numeric&&number>0);const tour=state.nightmareTour;
-   if(!tour||!state.campaignCompleted||tour.step!==10||number!==Math.max(ledger.nightmare,tour.rounds)+1)rejectEconomyClaim();
+   if(!tour||!nightmareTourOpen(state)||tour.step!==10||number!==Math.max(ledger.nightmare,tour.rounds)+1)rejectEconomyClaim();
    if(ledger.nightmareDay===day||tour.day===day)throw Error('악몽 순례 보상은 하루에 한 번 받을 수 있습니다.');
    tour.step=0;tour.rounds=ledger.nightmare=number;tour.day=ledger.nightmareDay=day;count=1;add({gems:NIGHTMARE_TOUR_GEMS});break;
   }
