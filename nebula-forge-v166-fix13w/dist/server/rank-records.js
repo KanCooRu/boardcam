@@ -1,5 +1,5 @@
 import {rankedAction} from './rank-simulation.js';
-import {guildLevel} from './guild.js';
+import {serverGuildLevel} from './growth-checks.js';
 
 const professions = new Set(['warrior','shadow','paladin','mage','archer']);
 const response = (status, body) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -65,12 +65,11 @@ export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
    .bind(owner,save.classId,first.power,first.power,sheet(first),now).run();
   row=await get();if(!row)return null;
  }
- const state=rankedAction({state:save},{action:'economyMigrate'},now);
- // Guild bonuses count with the guild level the server holds, never the one written in the save.
- const guild=await db.prepare('SELECT g.xp FROM chat_members m JOIN chat_guilds g ON g.guild_key=m.guild_key WHERE m.owner=?').bind(owner).first();
- state.guildLevel=guild?guildLevel(guild.xp):0;
- const claimed=Math.min(campaignEnd(),Math.max(0,Math.floor(Number(state.campaignCleared)||0)));
- let stage=row.stage,power=rankedAction({state},{action:'power'},now).power;
+ // The verified character: the stored save (its growth is audited on every upload) with the guild level the
+ // server holds, never the one written in the save, no carried boosts and each skill worn once.
+ const verified=rankedAction({state:save},{action:'power',verify:true,guildLevel:await serverGuildLevel(db,owner)},now);
+ const state=verified.state,claimed=Math.max(0,Math.floor(Number(state.campaignCleared)||0));
+ let stage=row.stage,power=verified.power;
  // Stage verification, in two layers.
  // 1. Calculation, no luck and almost no cost: how far the saved character's expected damage per second reaches
  //    (one enemy within 90 s; a boss within 60 s, twice its 30 s limit). Claims beyond that reach are cut off
@@ -81,11 +80,10 @@ export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
  // The board therefore shows the stage the player cleared, and an edited save gains at most one stage over what its
  // character can really win.
  if(claimed>row.stage){
-  const targets=[];for(let n=row.stage+1;n<=claimed;n++)targets.push(n);
-  const need=rankedAction({state},{action:'stageNeed',targets},now).seconds;
-  let reach=row.stage;for(const n of targets){if(need[n]>(n%10===0?BOSS_REACH_S:STAGE_REACH_S))break;reach=n}
-  const candidate=Math.min(claimed,reach+1);
-  const fresh=()=>rankedAction({state:save},{action:'economyMigrate'},now);
+  // The rules name the boss stages and the campaign's last stage.
+  const {reach,limit}=rankedAction({state:structuredClone(state)},{action:'stageReach',from:row.stage,to:claimed,limits:{stage:STAGE_REACH_S,boss:BOSS_REACH_S}},now);
+  const candidate=Math.min(claimed,limit,reach+1);
+  const fresh=()=>structuredClone(state);
   for(const below of [candidate-1,candidate-1,candidate-2]){
    if(below+1<=Math.max(row.stage,stage))break;
    if(below<1){stage=Math.max(stage,below+1);break}

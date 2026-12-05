@@ -1,4 +1,5 @@
 import {rankedAction} from './rank-simulation.js';
+import {verifiedSave} from './growth-checks.js';
 const jobs=['warrior','shadow','paladin','mage','archer'];
 const length=30000;
 export async function worldTrial(request,db,owner,reply){
@@ -14,13 +15,15 @@ export async function worldTrial(request,db,owner,reply){
  if(!request.headers.get('Content-Type')?.startsWith('application/json'))return reply(415,{error:'JSON 요청이 필요합니다.'});
  const data=await request.json().catch(()=>null),now=Date.now(),day=Math.floor(now/86400000);
  if(data?.action==='start'){
-  const verified=await db.prepare('SELECT current_power,job,sheet FROM ranked_progress WHERE owner=?').bind(owner).first();
-  if(!verified?.current_power)return reply(409,{error:'인증된 전투 기록이 필요합니다.'});
+  // The run is certified with the character of the stored save (verified on every upload), so every account
+  // that has saved a chosen class can record a run.
+  const verified=await verifiedSave(db,owner,now);
+  if(!verified)return reply(409,{error:'인증된 전투 기록이 필요합니다.'});
   const job=jobs.indexOf(verified.job),skills=data.skills,pet=Number.isInteger(data.pet)&&data.pet>=-1&&data.pet<64?data.pet:undefined;
   const picked=Array.isArray(skills)?skills.filter(id=>id!=null):[];
   if(job<0||!Array.isArray(skills)||skills.length>4||new Set(picked).size!==picked.length||
    picked.some(id=>!Number.isInteger(id)||id<0||id>=60||Math.floor((id%20)/4)!==job))return reply(400,{error:'직업 스킬 구성을 확인해 주세요.'});
-  const snapshot=rankedAction(JSON.parse(verified.sheet),{action:'socialFighter',skills,pet},now).world;
+  const snapshot=rankedAction({state:verified.state},{action:'socialFighter',skills,pet},now).world;
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   const id=crypto.randomUUID();
   const created=await db.prepare(`INSERT INTO world_boss_runs(id,owner,day,started,seed,snapshot)

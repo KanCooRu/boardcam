@@ -44,6 +44,9 @@ assert.deepEqual((await api('c','community/roster')).rows,[]);
 const opponents=await api('a','community/arena');assert.deepEqual(opponents.rows.map(x=>x.name),['새단풍']);
 // Duels are economy commands on the player's save; tests/arena-server.mjs covers them.
 await api('a','community/arena',{id:crypto.randomUUID(),name:'새단풍'},404);
+// A world boss run is certified with the character of the stored save; an account without one cannot record a run.
+for(const [actor,job] of [['a','archer'],['b','warrior']])sql.prepare('INSERT INTO player_saves(owner,revision,data,updated_at) VALUES(?,?,?,?)')
+ .run(actor,1,JSON.stringify(rankedAction(null,{action:'register',job},now).state),now-10000);
 const trial=(actor,data,status)=>api(actor,'community/worldboss',data,status);
 assert.deepEqual((await trial('a')).rows,[]);await trial('c',{action:'start',skills:[]},409);
 await trial('a',{action:'start',skills:[0]},400);

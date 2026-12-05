@@ -387,7 +387,8 @@ function verifiedActivity(state,meta,kind){
    case 'kills':case 'waves':case 'guard':case 'healer':case 'bosses':return kills;
    case 'fieldOre':return kills*40;
    case 'skill':case 'volley':case 'bossHits':return busy;
-   case 'crafted':return seen.c||0;
+   // Items are made by the server's craft command, which counts them in the ledger (an upload cannot raise the count).
+   case 'crafted':return (seen.c||0)+(settled.crafted||0);
    // Three free entries a day in each of the three dungeons, new tiers and spent passes.
    case 'dungeon':case 'dungeons':return seen.n*9+(seen.d||0);
    case 'upgrades':return (seen.u||0)+(settled.weaponForge||0);

@@ -9,16 +9,20 @@ import {rankedAction} from './rank-simulation.js';
 import {resolveGuildDonate,memberOf} from './guild.js';
 import {resolveArenaDuel} from './community.js';
 import {charge,tooMany} from './request-guard.js';
+import {serverGuildLevel,worldDamageCeiling} from './growth-checks.js';
+import {queueAdventureRecord} from './rank-records.js';
 
 const routes=new Map([
  ['/api/forge/enhance','forge'],['/api/draw','draw'],['/api/shop/buy','shop'],['/api/reward/claim','claim'],
- ['/api/trial/start','trialStart'],['/api/trial/finish','trialFinish'],['/api/trial/claim','trialClaim'],['/api/guild/donate','guildDonate'],['/api/arena/duel','arenaDuel']
+ ['/api/trial/start','trialStart'],['/api/trial/finish','trialFinish'],['/api/trial/claim','trialClaim'],['/api/guild/donate','guildDonate'],['/api/arena/duel','arenaDuel'],
+ ['/api/forge/craft','craft']
 ]);
 export const economyPath=path=>routes.has(path);
 const reply=(status,value,headers={})=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store',...headers}});
 const invalid=()=>reply(400,{error:'요청 형식을 확인해 주세요.'});
 const stringId=(id,limit)=>typeof id==='string'&&id.length>0&&id.length<=limit&&!/[\x00-\x1f\x7f]/.test(id);
 const MAX_COMMAND_BYTES=6*512*1024+4096;
+const CRAFT_RECEIPTS=20;
 async function readCommand(request,gzip){
  if(Number(request.headers.get('Content-Length'))>MAX_COMMAND_BYTES)return {status:413};
  if(!request.body)return {status:400};
@@ -84,6 +88,16 @@ function parseCommand(kind,input,headers){
     meta.payment=payment==='false'?'gems':payment==='true'?(['skill','pet'].includes(body.kind)?'ticket':'coin'):payment;
    }
    break;
+  case 'craft':
+   // Random gear by count, or one masterwork item of a chosen tier and part. The server rolls every item.
+   if(Object.hasOwn(input,'masterwork')){
+    if(!Number.isInteger(input.masterwork)||input.masterwork<0||input.masterwork>=32||!Number.isInteger(input.part)||input.part<1||input.part>6)return null;
+    body={masterwork:input.masterwork,part:input.part};
+   }else{
+    if(!Number.isInteger(input.count)||input.count<1||input.count>100)return null;
+    body={count:input.count};
+   }
+   break;
   case 'shop':
    if(!stringId(input.itemId,70))return null;
    body={itemId:input.itemId};break;
@@ -146,8 +160,8 @@ export async function economyRoute(request,db,path,options={}){
  if(status)return reply(status,{error:status===413?'저장 요청이 너무 큽니다.':'요청 형식을 확인해 주세요.'});
  const kind=routes.get(path),command=parseCommand(kind,input,request.headers);
  if(!command)return invalid();
- // A boss rush claim makes the server replay the rush; it draws on the same budget as the other replays.
- if(kind==='claim'&&command.body.source==='rush'){const wait=charge(owner,'heavy');if(wait)return tooMany(wait)}
+ // A boss rush or world boss claim makes the server replay the fight; it draws on the same budget as the other replays.
+ if(kind==='claim'&&['rush','worldBoss'].includes(command.body.source)){const wait=charge(owner,'heavy');if(wait)return tooMany(wait)}
  if(command.progress){
   const status=validateSaveData(command.progress.data);
   if(status!==200)return reply(status,{error:status===413?'저장 파일은 512KB 이하만 가능합니다.':'정상적인 본 플레이 기록이 필요합니다.'});
@@ -172,10 +186,13 @@ async function serverFacts(db,owner,kind,body,state,now,options){
   }
   case 'attendance':case 'monthlyAttendance':return {attendance:await readVisits(db,owner,now)};
   case 'worldBoss':{
+   // The best certified run, or the server's own automatic fight with the verified character. The second
+   // covers a reward claimed before its run is certified, and an account whose runs were never recorded.
    const best=await db.prepare('SELECT damage FROM world_boss_bests WHERE owner=?').bind(owner).first();
-   return {worldDamage:Number.isSafeInteger(best?.damage)?best.damage:0};
+   const replayed=worldDamageCeiling(state,await serverGuildLevel(db,owner),now);
+   return {worldDamage:Math.max(Number.isSafeInteger(best?.damage)?best.damage:0,replayed)};
   }
-  case 'rush':return {rushBosses:rankedAction({state,seed:1},{action:'rushCeiling'},now).bosses};
+  case 'rush':return {rushBosses:rankedAction({state,seed:1},{action:'rushCeiling',guildLevel:await serverGuildLevel(db,owner)},now).bosses};
   default:return {};
  }
 }
@@ -226,6 +243,9 @@ async function settle(db,owner,kind,command,save,options={}){
   else{
    const facts=await serverFacts(db,owner,kind,command.body,record.state,now,options);
    resolved=rankedAction(record,{action:'economy',kind,input:command.body,meta:{...command.meta,...facts,server:true,...(activity?{activity}:{})}},now);
+   // Automatic crafting sends a request every few seconds. Only its latest receipts can still be asked for again.
+   if(kind==='craft')resolved.statements=token=>[db.prepare(`DELETE FROM player_action_receipts WHERE owner=? AND revision<? AND command LIKE '["craft",%'`)
+    .bind(owner,token.revision-CRAFT_RECEIPTS)];
   }
  }catch(error){
   if(error.status===409)return reply(409,{...save,code:error.code||'already_claimed',error:error.message});
@@ -243,5 +263,7 @@ async function settle(db,owner,kind,command,save,options={}){
   return await replayReceipt(db,owner,command)||reply(409,written.save);
  }
  if(written.status!==200)return reply(written.status,{error:'서버 저장을 확인해 주세요.'});
+ // A command that carried play is a save: rankings follow it as they follow an autosave.
+ if(command.progress)try{queueAdventureRecord(db,owner,written.save.data,now)}catch(error){console.error('[rankings] adventure record skipped:',error?.message)}
  return reply(200,{...written.save,result});
 }

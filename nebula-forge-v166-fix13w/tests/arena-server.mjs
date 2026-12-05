@@ -19,6 +19,8 @@ const start=rankedAction(null,{action:'register',job:'archer'},now).state;
 Object.assign(start,{stage:60,maxStage:60,campaignCleared:59,arenaPass:0,gold:5000,stones:100});
 for(const table of ['player_saves','player_save_history'])
  db.prepare(`INSERT INTO ${table}(owner,revision,data,${table==='player_saves'?'updated_at':'saved_at'}) VALUES(?,?,?,?)`).run(me,1,JSON.stringify(start),now-10000);
+// The opponent fights with the character of its own stored save.
+db.prepare('INSERT INTO player_saves(owner,revision,data,updated_at) VALUES(?,?,?,?)').run('arena-b',1,JSON.stringify(rankedAction(null,{action:'register',job:'warrior'},now).state),now-10000);
 const latest=()=>db.prepare('SELECT revision,data FROM player_saves WHERE owner=?').get(me);
 const stored=()=>JSON.parse(latest().data);
 const duel=(id=crypto.randomUUID(),body={name:'단풍',skills:[]})=>

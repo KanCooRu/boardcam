@@ -22,12 +22,24 @@ const PACED=['gold','ore','stones','starIron','shards','relicShards','kills','ma
  const starter=job=>run('JSON.parse(JSON.stringify((()=>{const a=starter();a.classId="'+job+'";a.costumes=[classIndex(a.classId)*6];a.wear=a.costumes[0];a.slots=[...a.classLoadouts[a.classId].slots];return a})()))');
  let uploads=0;
  // One autosave: the server must store every paced value exactly as the device sent it.
- async function sync(owner,label){
+ // Ore then goes to the server's forge (as the forge button and automatic crafting send it), a hundred at a time.
+ let crafted=0;
+ async function sync(owner,label,forge=true){
+  const order=forge?device.forgeOrder():0;
   const sent=JSON.parse(JSON.stringify(device.state()));
   const r=await request(owner,'POST',{baseRevision:latest(owner)?.revision||0,data:JSON.stringify(sent)});
   assert.equal(r.status,200,label+': upload '+r.status+' '+(r.body?.error||''));
   const kept=JSON.parse(r.body.data);uploads++;
   for(const key of PACED)assert.equal(JSON.stringify(kept[key]),JSON.stringify(sent[key]),label+': '+key+' was trimmed');
+  // The bag, what is worn and the forge are the server's: honest play never has them corrected.
+  for(const key of ['gear','equipped','forgeLevel','forgeExp','unlocked','showcase','weapons','highestGearPlus','guildLevel'])
+   assert.equal(JSON.stringify(kept[key]),JSON.stringify(sent[key]),label+': '+key+' was corrected');
+  if(order>0){
+   const made=await request(owner,'POST',{count:order},{path:'/api/forge/craft',headers:{'X-Nebula-Request-Id':crypto.randomUUID(),'If-Match':String(latest(owner).revision)}});
+   assert.equal(made.status,200,label+': craft '+made.status+' '+(made.body?.error||''));
+   assert.equal(made.body.result.count,order,label+': items made');
+   device.forged(JSON.parse(made.body.data));crafted+=order;
+  }
   return kept;
  }
  function account(owner,state,seed,speed=2){
@@ -87,6 +99,7 @@ const PACED=['gold','ore','stones','starIron','shards','relicShards','kills','ma
   established('veteran',device.state());
   await play('veteran',20,30,true,'veteran');
   console.log('PASS a real stage-1,200 account plays on without a trimmed save');
-  console.log('PASS honest pace ('+uploads+' saves)');
+  assert.ok(crafted>500,'the devices crafted: '+crafted);
+  console.log('PASS honest pace ('+uploads+' saves, '+crafted+' items made by the server)');
  }finally{Date.now=realNow;db.close()}
 })().catch(error=>{console.error('FAIL',error?.message||error);process.exit(1)});

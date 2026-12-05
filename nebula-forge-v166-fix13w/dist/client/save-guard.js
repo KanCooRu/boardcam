@@ -17,8 +17,10 @@ async function uploadHashOf(raw){
  }catch{return ''}
 }
  const routes={forge:'/api/forge/enhance',draw:'/api/draw',shop:'/api/shop/buy',claim:'/api/reward/claim',
-  trialStart:'/api/trial/start',trialFinish:'/api/trial/finish',trialClaim:'/api/trial/claim',guildDonate:'/api/guild/donate',arenaDuel:'/api/arena/duel'};
- const commands=new Set();let commandTail=Promise.resolve();
+  trialStart:'/api/trial/start',trialFinish:'/api/trial/finish',trialClaim:'/api/trial/claim',guildDonate:'/api/guild/donate',arenaDuel:'/api/arena/duel',
+  craft:'/api/forge/craft'};
+ // background: quiet commands (automatic crafting). They hold the autosave like any command but leave the controls free.
+ const commands=new Set(),background=new Set();let commandTail=Promise.resolve();
  const blockedMessage='서버와 연결되면 다시 할 수 있습니다';
  function player(){return typeof s==='undefined'?null:s}
  function testing(){return !!testSession||player()?.testOnly===true}
@@ -30,6 +32,7 @@ async function uploadHashOf(raw){
   return value;
  }
  function safeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+ function tell(message){feedback(message)}
  function feedback(message) {
   if(stopped&&recoveryStatus)recoveryStatus.textContent=message;
   else notice(message);
@@ -216,6 +219,7 @@ async function uploadHashOf(raw){
  }
  function usesServer(){return (starting||booted)&&!testSession}
  function isBusy(){return commands.size>0}
+ function commanding(){return commands.size>0||background.size>0}
  function transactionMessage(){return isBusy()&&failureSince===null?'서버에서 처리하고 있습니다':blockedMessage}
  function updateControls(){if(booted&&!testing()&&typeof paintTransactionControls==='function')paintTransactionControls()}
  function canTransact(quiet=false){
@@ -242,7 +246,7 @@ async function uploadHashOf(raw){
   location.reload();
  }
  function schedule(delay){
-  if(!booted||stopped||testing()||waitingName||restoring||isBusy()||!pending)return;
+  if(!booted||stopped||testing()||waitingName||restoring||commanding()||!pending)return;
   const at=Math.max(Date.now()+delay,retryAt);
   if(uploadTimer&&scheduledAt<=at)return;
   stopTimer();scheduledAt=at;uploadTimer=setTimeout(()=>{uploadTimer=0;scheduledAt=Infinity;void flush()},Math.max(0,at-Date.now()));
@@ -253,7 +257,7 @@ async function uploadHashOf(raw){
   if(!pending)stopTimer();else schedule(10000);
  }
  async function flush(){
-  if(!booted||stopped||testing()||restoring||waitingName||isBusy()||!pending)return false;
+  if(!booted||stopped||testing()||restoring||waitingName||commanding()||!pending)return false;
   if(inFlight){urgent=true;return inFlight}
   if(Date.now()<retryAt){schedule(0);return false}
   stopTimer();urgent=false;
@@ -304,11 +308,12 @@ async function uploadHashOf(raw){
  }
  function sync(force=false){
   if(!force){schedule(10000);return Promise.resolve(false)}
-  if(isBusy()){if(pending)urgent=true;return Promise.resolve(false)}
+  if(commanding()){if(pending)urgent=true;return Promise.resolve(false)}
   return flush();
  }
  // Only a command changes these values. Ordinary combat and navigation can continue during a request.
- const serverFields=new Set(['gems','forgeGuards','forgeDebris','trialPeak','forgeManualTries','classId','costumes','normalCostumeRolls','royalTitlePity','rolls','lastFreeSkillDay','economyClaims']);
+ const serverFields=new Set(['gems','forgeGuards','forgeDebris','trialPeak','forgeManualTries','classId','costumes','normalCostumeRolls','royalTitlePity','rolls','lastFreeSkillDay','economyClaims',
+  'crafted','forgeLevel','forgeExp','unlocked']);
  const weaponFields=new Set(['plus','basic','inheritedPlus','grade','master','legacyAttack','peakPlus']);
  const additiveStock=new Set(['gold','ore','stones','shards','petShards','starIron']);
  function serverControls(path,before,after){
@@ -321,8 +326,18 @@ async function uploadHashOf(raw){
     field==='classes'&&['owned','rolls','pity'].includes(stat);
   return root==='daily'&&(key==='fastBattle'||key==='trialRuns')||root==='onlineTest'&&key==='daily'&&field==='diamondPassPurchases';
  }
+ // The server issues every item. A device only removes items (dismantled or displayed) and locks them,
+ // so the merged bag is the server's without the items removed meanwhile, with the locks set meanwhile.
+ function mergeGear(before,after,live){
+  const was=new Map(before.map(g=>[g?.id,g])),mine=new Map(live.map(g=>[g?.id,g]));
+  return after.filter(g=>g&&(mine.has(g.id)||!was.has(g.id))).map(g=>{
+   const old=was.get(g.id),now=mine.get(g.id);
+   return old&&now&&now.locked!==old.locked&&now.locked!==g.locked?{...g,locked:now.locked}:g;
+  });
+ }
  function commandValue(before,after,live,path){
   if(serverControls(path,before,after))return after;
+  if(path.length===1&&path[0]==='gear'&&Array.isArray(before)&&Array.isArray(after)&&Array.isArray(live))return mergeGear(before,after,live);
   // Dungeon levels only rise. A record trimmed to the server's allowance never takes back
   // levels the device has cleared since; the next upload offers them again.
   if(path.length===1&&path[0]==='dungeonLevel'&&Array.isArray(after)&&Array.isArray(live))
@@ -349,7 +364,8 @@ async function uploadHashOf(raw){
   const raw=JSON.stringify(owner);cacheRaw(raw);queueRaw(raw);
  }
  function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
- async function requestCommand(run,current){
+ async function requestCommand(run,current,quiet=false){
+  const feedback=quiet?()=>{}:tell;
   let backoff=750;
   while(current()){
    try{return await run()}
@@ -440,10 +456,10 @@ async function uploadHashOf(raw){
   }
   return record;
  }
- async function runCommand(action,body,meta,owner,epoch,id){
+ async function runCommand(action,body,meta,owner,epoch,id,quiet=false){
   const current=()=>!stopped&&!restoring&&!testing()&&owner===player()&&epoch===generation;
   if(!current())return null;
-  if(waitingName){feedback('닉네임을 등록한 뒤 이용할 수 있습니다');return null}
+  if(waitingName){if(!quiet)feedback('닉네임을 등록한 뒤 이용할 수 있습니다');return null}
   // Commit unsaved play and the purchase together, including when a public autosave is throttled.
   const raw=JSON.stringify(owner),baseline=decode(raw),base=revision;
   const writing=publicWrite?.baseRevision===base?publicWrite:null;
@@ -458,15 +474,27 @@ async function uploadHashOf(raw){
   const journal=large||action==='trialFinish'?rememberIntent(intent):null;
   const prepared=await prepareIntent(intent,large);
   if(!current())return null;
-  if(prepared.bytes>keepaliveLimit&&!journal){feedback('거래 요청을 보관할 수 없습니다. 기기 저장 공간을 확인해 주세요.');return null}
-  const record=await requestCommand(prepared.send,current);
+  if(prepared.bytes>keepaliveLimit&&!journal){if(!quiet)feedback('거래 요청을 보관할 수 없습니다. 기기 저장 공간을 확인해 주세요.');return null}
+  const record=await requestCommand(prepared.send,current,quiet);
   if(record||current()||stopped&&action!=='trialFinish')forgetIntent(journal);
   if(!record||!current())return null;
   installCommand(record,baseline,owner);
   return record.result??null;
  }
- function command(action,body,meta={}){
+ function quietCommand(action,body,meta){
+  // One at a time, never beside a command the player started, and silent when it cannot run.
+  if(stopped||restoring||commanding()||failureSince!==null)return Promise.resolve(null);
+  const owner=player(),epoch=generation,id=crypto.randomUUID(),key=action;
+  background.add(key);stopTimer();
+  const job=commandTail.then(()=>runCommand(action,body,meta,owner,epoch,id,true)).catch(()=>null).finally(()=>{
+   background.delete(key);
+   if(!commanding())schedule(urgent?0:10000);
+  });
+  commandTail=job;return job;
+ }
+ function command(action,body,meta={},options={}){
   if(!usesServer()||testing()||!Object.hasOwn(routes,action))return Promise.resolve(null);
+  if(options.quiet)return quietCommand(action,body,meta);
   const finish=action==='trialFinish',canQueue=finish||action==='claim';
   const key=finish?'trialFinish:'+body?.runId:action==='claim'?'claim:'+JSON.stringify([body?.source,body?.id]):action;
   if(stopped||restoring||commands.has(key)||isBusy()&&!canQueue||!finish&&failureSince!==null&&Date.now()-failureSince>=30000){
@@ -480,7 +508,7 @@ async function uploadHashOf(raw){
    return null;
   }).finally(()=>{
    commands.delete(key);updateControls();
-   if(!isBusy())schedule(urgent?0:10000);
+   if(!commanding())schedule(urgent?0:10000);
   });
   commandTail=job;return job;
  }
@@ -516,7 +544,7 @@ async function uploadHashOf(raw){
  }
  async function restoreFrom(kind,fileRaw){
   if(testing()||restoring)return false;
-  if(isBusy()){feedback(transactionMessage());return false}
+  if(commanding()){feedback(transactionMessage());return false}
   restoring=true;stopTimer();const owner=player(),epoch=generation;
   const current=()=>!testing()&&owner===player()&&epoch===generation;
   try{

@@ -132,7 +132,7 @@ export function limitedUpload(existing,data,now,limits){
  if(!limits?.stored)throw Error('Upload allowances are unavailable.');
  const checked=inspectUpload(existing,data,now);
  if(!checked)return null;
- const limited=limitUpload(checked.before,checked.proposed,limits.memory,existing?.updatedAt,now,!!existing);
+ const limited=limitUpload(checked.before,checked.proposed,limits.memory,existing?.updatedAt,now,!!existing,{guildLevel:limits.guildLevel});
  if(!limited)return null;
  const {trimmed,memory}=limited;
  return {data:trimmed.length?JSON.stringify(checked.proposed):checked.data,memory};

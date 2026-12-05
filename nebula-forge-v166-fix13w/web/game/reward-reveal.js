@@ -61,10 +61,13 @@ function resultActionBlock(action){
  const pay=drawPayment(kind,n,ticket);
  return pay.balance<pay.cost?pay.label+' 부족':'';
 }
+// Draws and crafts are settled by the account server; the device plays back the receipt.
+const CRAFT_KINDS=new Set(['forge','masterwork']);
+function serverResult(kind){return !!DRAW_WALLETS[kind]||CRAFT_KINDS.has(kind)}
 function beginResultAction(action){
  const feature=DRAW_WALLETS[action.kind]?.feature;
  if(feature&&!guardFeature(feature))return false;
- if(DRAW_WALLETS[action.kind]&&!saveGuard.canTransact())return false;
+ if(serverResult(action.kind)&&!saveGuard.canTransact())return false;
  if(resultAction||forgeBusy||wheelBusy)return false;
  if(!DRAW_WALLETS[action.kind]||action.ticket||action.freeDay!=null)return runResultAction(action);
  const block=resultActionBlock(action);if(block){notice(block);return false}
@@ -84,6 +87,14 @@ function drawPaymentCode(action){
 function drawInput(action){return {kind:action.kind==='eventCostume'?'roulette':action.kind,count:action.n}}
 function showDrawReceipt(receipt,open=true){
  const {kind,items}=receipt;
+ if(kind==='craft'){
+  // The installed record already holds this batch; keep one list so a dismantled item is marked in both.
+  const stored=Array.isArray(s.lastLoot)?s.lastLoot:[];
+  lastLoot=stored.length===items.length&&stored.every((g,i)=>g?.id===items[i].id)?stored:items.map(g=>({...g}));
+  s.lastLoot=lastLoot;paint();
+  if(open){playSound('forge');openMenu('loot')}
+  return;
+ }
  if(kind==='skill')summonResults=items;
  else if(kind==='pet')petSummonResults=items;
  else costumeResults=items;
@@ -104,23 +115,23 @@ function executeGameDraw(kind,n,ticket=false,freeDay=null,open=true){
  }catch(error){notice(error.message);return false}
 }
 function requestGameDraw(action){
- const pending={...action},owner=s,context=spendContext();
+ const pending={...action},owner=s,context=spendContext(),craft=CRAFT_KINDS.has(action.kind);
  resultAction=pending;forgeBusy=true;wheelBusy=true;
  // The open result stays inert until the server answers, so a tap cannot leave the paid batch unrevealed.
  document.body.classList.add('result-busy');
- const activity=$('resultActivity');activity.textContent='소환 결과 확인 중…';activity.hidden=false;
- void saveGuard.command('draw',drawInput(action),{payment:drawPaymentCode(action)}).then(receipt=>{
+ const activity=$('resultActivity');activity.textContent=craft?(action.kind==='masterwork'?'명장 장비 제작 중…':'장비 제작 중…'):'소환 결과 확인 중…';activity.hidden=false;
+ void (craft?saveGuard.command('craft',craftInput(action)):saveGuard.command('draw',drawInput(action),{payment:drawPaymentCode(action)})).then(receipt=>{
   if(resultAction!==pending){if(receipt&&s===owner){paint();refreshResultFooter()}return}
   cancelResultAction();
-  if(!receipt||s!==owner||document.hidden||spendContext()!==context){paint();if(view)render();refreshResultFooter();return}
+  if(!receipt||s!==owner||document.hidden||spendContext()!==context){if(receipt&&craft&&s===owner)showDrawReceipt(receipt,false);paint();if(view)render();refreshResultFooter();return}
   runResultAction(action,receipt);
- }).catch(()=>{if(resultAction===pending){cancelResultAction();notice('소환 결과를 확인하지 못했습니다')}});
+ }).catch(()=>{if(resultAction===pending){cancelResultAction();notice(craft?'제작 결과를 확인하지 못했습니다':'소환 결과를 확인하지 못했습니다')}});
  return true;
 }
 function runResultAction(action,receipt=null){
  if(resultAction||forgeBusy||wheelBusy)return false;
  const block=receipt?'':resultActionBlock(action);if(block){notice(block);return false}
- if(!receipt&&DRAW_WALLETS[action.kind]&&saveGuard.usesServer?.())return requestGameDraw(action);
+ if(!receipt&&serverResult(action.kind)&&saveGuard.usesServer?.())return requestGameDraw(action);
  const owner=s,profession=s.classId,eventId=action.kind==='eventCostume'?activeOutfitEventId():null;
  const ritual=isSummonRitual(action);
  const animated=ritual&&resultMotion();
@@ -158,7 +169,8 @@ function runResultAction(action,receipt=null){
    else abort();
   }
  }
- resultTimer=setTimeout(commit,animated?RITUAL_PREP_MS[action.kind]:resultMotion()?RESULT_TIMING.prepare:0);
+ // A craft receipt has already waited for the server in place of the forging pause.
+ resultTimer=setTimeout(commit,animated?RITUAL_PREP_MS[action.kind]:resultMotion()&&!(receipt&&CRAFT_KINDS.has(action.kind))?RESULT_TIMING.prepare:0);
  if(animated)summonSkip=()=>{pending.skipMotion=true;commit()};
 
  return true;

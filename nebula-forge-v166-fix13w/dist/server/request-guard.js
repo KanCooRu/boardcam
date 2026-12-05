@@ -14,7 +14,7 @@ const BUDGETS={
  read:[80,15],      // any GET
  board:[30,3],      // rankings, rosters and lists (each sorts or scans)
  card:[12,1],       // another knight's card (may replay a saved character)
- command:[60,10],   // forge, draw, shop and reward commands
+ command:[60,10],   // forge, craft, draw, shop and reward commands (automatic crafting sends one every nine seconds)
  upload:[8,.5],     // a save (the game saves every 5 seconds at most)
  progress:[20,2],   // a command carrying unsaved play; the route's own allowance (10, then 1 a second) is the stricter rule
  fight:[60,5],      // stage fights and ability upgrades on the ranked record (the route itself spaces fights 1.5 seconds apart)
@@ -40,7 +40,7 @@ export const charge=(owner,kind)=>budgetsOff?0:spend(owner,kind);
 export const tooMany=wait=>answer(429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',retryAfterMs:wait*1000},{'Retry-After':String(wait)});
 const HEAVY=new Set(['/api/arena/duel','/api/trial/finish','/api/community/worldboss']);
 const BOARDS=new Set(['/api/rankings','/api/guild/list','/api/guild/me','/api/trial/ranking','/api/community/roster','/api/community/arena','/api/community/worldboss']);
-const COMMANDS=new Set(['/api/forge/enhance','/api/draw','/api/shop/buy','/api/reward/claim','/api/trial/start','/api/trial/claim','/api/guild/donate']);
+const COMMANDS=new Set(['/api/forge/enhance','/api/forge/craft','/api/draw','/api/shop/buy','/api/reward/claim','/api/trial/start','/api/trial/claim','/api/guild/donate']);
 // Save and command bodies are read (and limited) by their own routes.
 const STREAMED=new Set(['/api/save',...COMMANDS,...HEAVY].filter(path=>path!=='/api/community/worldboss'));
 function budgetOf(path,method,request){

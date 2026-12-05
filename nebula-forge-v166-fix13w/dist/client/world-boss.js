@@ -186,6 +186,12 @@ const worldBoss = (() => {
   }
   advance(r,duration);return r.damage;
  }
+ // The server's own fight with a captured sheet and automatic skills: the damage a character reaches without input.
+ function autoTrial(sheet){
+  const r=combatState(0,1,sheet.fighter,sheet.skills.map(sk=>sk&&{...sk,ready:0}));
+  r.storm=sheet.storm;r.frost=sheet.frost;
+  advance(r,duration);return r.damage;
+ }
  function strike(r,raw,skill,periodic=false) {
   if(raw<=0)return;
   if(skill<0&&!periodic)raw*=(r.storm??weaponModifier('storm'));
@@ -470,7 +476,7 @@ const worldBoss = (() => {
   syncMusic();paint();if(view==='online'&&tab==='raid')document.querySelector('.wb-actions .wb-primary:not(:disabled),.wb-links button')?.focus();
  }
  function rewardTab(n){tab=String(n);render();}
- return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,lootForReceipt:(attempt,damage)=>bundle(attempt,damage),captureForTrial,replayTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
+ return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,lootForReceipt:(attempt,damage)=>bundle(attempt,damage),captureForTrial,replayTrial,autoTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
 })();
 
 const priorWorldBossPopup=onlinePopup;

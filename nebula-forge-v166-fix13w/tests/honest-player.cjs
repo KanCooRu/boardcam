@@ -43,21 +43,27 @@ function install(){
   queue.clear();cur=s.stage;preset();
  }
  function preset(){unlockClassSkills();refresh();applySkillPreset(s.stage%10===0?'boss':'hunt')}
- function gearCycle(){
-  while(s.ore>=1){
-   if(s.gear.length>215){
-    const spare=s.gear.filter(g=>!g.locked&&s.equipped[g.p]!==g.id);
-    spare.sort((a,b)=>Number(b.r===10)-Number(a.r===10)||a.r-b.r);
-    for(const g of spare.slice(0,s.gear.length-180))salvage(g.id);
-   }
-   if(!forgeCraft(Math.min(100,s.ore),true))break;
-   refresh();equipBest();refresh();
-   if(s.gear.length>215)for(const g of [...s.gear])if(g.r<=2&&s.equipped[g.p]!==g.id)salvage(g.id);
+ // Items are made by the server (POST /api/forge/craft). The device keeps room in the bag and names how much ore
+ // it sends to the forge; the test sends the command and hands back the server's record (forged).
+ function forgeOrder(){
+  if(s.gear.length>215){
+   const spare=s.gear.filter(g=>!g.locked&&s.equipped[g.p]!==g.id);
+   spare.sort((a,b)=>Number(b.r===10)-Number(a.r===10)||a.r-b.r);
+   for(const g of spare.slice(0,s.gear.length-180))salvage(g.id);
+   refresh();
   }
+  return Math.max(0,Math.min(100,Math.floor(s.ore),GEAR_CAPACITY-s.gear.length));
  }
- // Spend everything the way a careful player does: craft, the cheapest useful stat, gear slots, skills, relics.
+ function forged(server){
+  for(const key of ['gear','ore','crafted','forgeLevel','forgeExp','forgeBoosts','unlocked','equipped','economyClaims'])if(key in server)s[key]=JSON.parse(JSON.stringify(server[key]));
+  refresh();equipBest();refresh();
+  if(s.gear.length>215)for(const g of [...s.gear])if(g.r<=2&&s.equipped[g.p]!==g.id)salvage(g.id);
+  refresh();
+ }
+ // Spend everything the way a careful player does: the cheapest useful stat, gear slots, skills, relics.
+ // (Ore goes to the server's forge when the device saves: forgeOrder and forged.)
  function grow(){
-  refresh();if(s.ore>0)gearCycle();
+  refresh();
   const weights=[3,.8,.7,1.45,.7],parts=[4,1,2,3,5,6];
   for(let i=0;i<2000;i++){
    const candidates=[];
@@ -95,7 +101,7 @@ function install(){
   if(s.stage!==cur){cur=s.stage;preset()}
  }
  return {
-  begin,
+  begin,forgeOrder,forged,
   // Play for a number of seconds. With grow, resources are spent every two minutes of play.
   advance(seconds,{growth=false}={}){
    for(let t=0;t<seconds*1000;t+=50){

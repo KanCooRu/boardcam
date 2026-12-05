@@ -162,9 +162,11 @@ try{
  seed('world');
  const utc=new Date(now).toISOString().slice(0,10);
  await check('H4 world boss gems ignore device damage without a certified run',async()=>{
+  // With no certified run the server's own automatic fight with the stored character sets the ceiling
+  // (tests/security-growth.mjs checks that an honest claim is then paid in full).
   await ok(edit('world',s=>{s.pendingEconomyRuns={worldBoss:{[utc+'/1']:{day:utc,attempt:1,damage:1e9}}}}));
   const r=await ok(claim('world','worldBoss',utc+'/1'));
-  assert.equal(r.body.result.rewards.gems,10,'first round at zero certified damage');
+  assert(r.body.result.rewards.gems>=10&&r.body.result.rewards.gems<60,'first round at the replayed damage, got '+r.body.result.rewards.gems);
  });
  await check('H4 world boss gems are capped by the certified damage',async()=>{
   db.prepare('INSERT INTO world_boss_bests(owner,damage,achieved) VALUES(?,?,?)').run('world',200000,now);

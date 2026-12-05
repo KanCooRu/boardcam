@@ -97,13 +97,20 @@ try{
   for(const id of [0,1,2,3,5,6])await refused(claim('newbie','newbie',id),'newbie '+id);
   assert.equal(stored('newbie').gems,before.gems);
  });
- await check('M1 items made are paid for with ore, so a forged craft count earns no craft reward',async()=>{
+ await check('M1 items are made by the server: a forged craft count is not stored and earns no craft reward',async()=>{
   const start=await join('crafter');
-  const got=await edit('crafter',s=>{s.crafted+=1000000});
-  assert.ok(got.crafted-start.crafted<60000,'crafted '+got.crafted);
-  // Whatever count was stored used up the ore allowance that honest crafting would have used.
-  const next=await edit('crafter',s=>{s.crafted+=1000000;s.ore+=1000000});
-  assert.ok(next.crafted-got.crafted+(next.ore-got.ore)<2000,'a second claim finds the allowance spent');
+  // An upload cannot raise the craft count (see tests/security-growth.mjs), so no craft mission follows from it.
+  const got=await edit('crafter',s=>{s.day=kst();s.crafted+=1000000;s.daily={...s.daily,crafted:999}});
+  assert.equal(got.crafted,start.crafted);
+  await refused(claim('crafter','passMission','daily:crafted'),'forged craft mission');
+  // Items made by the craft command are counted by the server and pay the mission once.
+  held('crafter',s=>{s.daily.crafted=0});
+  const made=(await ok(request('crafter','POST',{count:100},{path:'/api/forge/craft',headers:{'X-Nebula-Request-Id':crypto.randomUUID(),'If-Match':String(latest('crafter').revision)}}),'craft')).body.result;
+  assert.equal(made.count,100);assert.equal(stored('crafter').crafted,start.crafted+100);
+  const points=stored('crafter').season.points||0;
+  await ok(claim('crafter','passMission','daily:crafted'),'craft mission');
+  assert.ok(stored('crafter').season.points>points,'the mission paid');
+  await refused(claim('crafter','passMission','daily:crafted'),'craft mission twice');
  });
  await check('M1 a forged discovery list pays no collection diamonds',async()=>{
   await join('collector');held('collector',at(61));

@@ -66,7 +66,15 @@ try{
  assert.deepEqual(play.saved,play.sent);
  // Dismantling gear pays stones and star iron for the items made, and winning new dungeon tiers pays their prizes.
  now+=HOUR;
- const craft=await upload('honest',s=>{s.ore-=30;s.crafted+=30;s.stones+=150;s.starIron+=30});
+ // Items are crafted by the server; the device dismantles them and claims exactly their value.
+ const batch=(await expectStatus(200,command('honest','/api/forge/craft',{count:30}))).body.result;
+ assert.equal(batch.count,30);
+ const made=new Set(batch.items.map(g=>g.id)),IRON=[0,0,0,0,0,0,1,2,3,5,8];
+ const craft=await upload('honest',s=>{
+  const gone=s.gear.filter(g=>made.has(g.id)&&s.equipped[g.p]!==g.id);
+  s.gear=s.gear.filter(g=>!gone.includes(g));
+  for(const g of gone){s.stones+=(g.r+1)*2+g.plus*3;s.starIron+=IRON[g.r]}
+ });
  // The same items cannot be dismantled twice: a second claim falls back on the day's allowance.
  const padded=await upload('honest',s=>{s.starIron+=100000;s.stones+=1e7});
  assert.ok(padded.saved.starIron-craft.saved.starIron<1000&&padded.saved.stones-craft.saved.stones<5e5);

@@ -1,5 +1,6 @@
 import {rankedAction} from './rank-simulation.js';
 import {worldTrial} from './world-trial.js';
+import {serverGuildLevel} from './growth-checks.js';
 function reply(status, data) {
  return Response.json(data, {status, headers: {'Cache-Control':'private, no-store'}});
 }
@@ -9,18 +10,21 @@ const reasons=new Set(['욕설·괴롭힘','광고·도배','개인정보 노출
 const normalize=value=>normalName(value).toLowerCase();
 // One account can block BLOCK_LIMIT knights and send REPORTS_A_DAY reports in 24 hours.
 const BLOCK_LIMIT=200,REPORTS_A_DAY=40;
-// Arena duel, settled through the economy route (/api/arena/duel). Both knights fight with their verified sheets
-// (the opponent with its own saved arena skills); the rule then spends the entry and pays from this replay.
-// A resent request id returns its first receipt, so one duel settles once.
+// Arena duel, settled through the economy route (/api/arena/duel). Both knights fight with the verified character
+// of their stored saves (the opponent with its own saved arena skills); the rule then spends the entry and pays
+// from this replay. A resent request id returns its first receipt, so one duel settles once.
+const arenaJobs=new Set(['warrior','shadow','paladin','mage','archer']);
 export async function resolveArenaDuel(db,owner,state,input,now){
  const fail=(message,status=422,code='arena_invalid')=>{throw Object.assign(Error(message),{status,code})};
- const mine=await db.prepare('SELECT sheet FROM ranked_progress WHERE owner=?').bind(owner).first();
- const target=await db.prepare(`SELECT n.owner,n.name,r.sheet,COALESCE(p.job,r.job) AS job,p.outfit,p.weapon FROM nicknames n JOIN ranked_progress r ON n.owner=r.owner
-  LEFT JOIN raid_profiles p ON p.owner=n.owner WHERE n.name_key=? AND n.owner<>?`).bind(normalize(input.name),owner).first();
- if(!mine||!target)fail('인증된 대결 기록을 찾을 수 없습니다.',404,'arena_not_found');
- const enemy=rankedAction(JSON.parse(target.sheet),{action:'socialFighter'}).arena;
+ const mine=await db.prepare('SELECT 1 AS listed FROM ranked_progress WHERE owner=?').bind(owner).first();
+ const target=await db.prepare(`SELECT n.owner,n.name,s.data,COALESCE(p.job,r.job) AS job,p.outfit,p.weapon FROM nicknames n JOIN ranked_progress r ON n.owner=r.owner
+  JOIN player_saves s ON s.owner=n.owner LEFT JOIN raid_profiles p ON p.owner=n.owner WHERE n.name_key=? AND n.owner<>?`).bind(normalize(input.name),owner).first();
+ let rival=null;
+ try{rival=JSON.parse(target?.data)}catch{}
+ if(!mine||!target||!arenaJobs.has(state?.classId)||!rival||rival.testOnly||!arenaJobs.has(rival.classId))fail('인증된 대결 기록을 찾을 수 없습니다.',404,'arena_not_found');
+ const enemy=rankedAction({state:rival},{action:'socialFighter',verify:true,guildLevel:await serverGuildLevel(db,target.owner)},now).arena;
  const seed=crypto.getRandomValues(new Uint32Array(1))[0];
- const {sheets,...duel}=rankedAction(JSON.parse(mine.sheet),{action:'socialDuel',enemy,skills:input.skills,pet:input.pet,seed},now);
+ const {sheets,...duel}=rankedAction({state},{action:'socialDuel',verify:true,guildLevel:await serverGuildLevel(db,owner),enemy,skills:input.skills,pet:input.pet,seed},now);
  const opponent={name:target.name,job:target.job||'',outfit:target.outfit??'0',weapon:Number(target.weapon)||0};
  const {state:updated,result}=rankedAction({state},{action:'economy',kind:'arena',input:{opponent,duel}},now);
  // The receipt keeps the seed and both sheets, so the timeline can be replayed and checked anywhere.

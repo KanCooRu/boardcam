@@ -1,5 +1,6 @@
 import {readPlayerSave,accountTag} from './save-store.js';
 import {rankedAction} from './rank-simulation.js';
+import {serverGuildLevel} from './growth-checks.js';
 
 const reply=(status,value,headers={})=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store',...headers}});
 const dayInfo=now=>rankedAction(null,{action:'trialDate'},now);
@@ -9,10 +10,10 @@ const fail=(message,status=422,code='invalid_trial')=>{throw Object.assign(Error
 // a lucky run can finish a few floors above that replay; nothing higher enters the ranking.
 const FLOOR_MARGIN=3;
 const RUN_KEEP_DAYS=30;
-function reachableFloors(state,info,now){
+function reachableFloors(state,info,now,guildLevel){
  let best=0;
  for(const prefer of [undefined,['skillDamage','attack','cooldown','critDamage','speed','crit','weakHp','time'],['time','weakHp','attack','skillDamage','critDamage','speed','crit','cooldown']]){
-  const replay=rankedAction({state,seed:1+best},{action:'trialCeiling',info,prefer},now);
+  const replay=rankedAction({state,seed:1+best},{action:'trialCeiling',info,prefer,guildLevel},now);
   best=Math.max(best,replay.floors);
  }
  return best+FLOOR_MARGIN;
@@ -71,7 +72,7 @@ export async function resolveTrialRun(db,owner,state,kind,input,now){
  const first=!forfeit&&!completed&&!state.economyClaims?.trial?.days?.[run.day_key]?.bonus;
  let {score,floors}=input;
  if(ranked){
-  const limit=reachableFloors(state,info,now);
+  const limit=reachableFloors(state,info,now,await serverGuildLevel(db,owner));
   if(floors>limit){floors=limit;score=limit*1000+999}
   weekly.bestScore=Math.max(weekly.bestScore,score);
   weekly.bestFloors=Math.max(weekly.bestFloors,floors);

@@ -1,4 +1,5 @@
 import {rankedAction} from './rank-simulation.js';
+import {serverGuildLevel,sealStages} from './growth-checks.js';
 
 // Ordinary play raises these values on the device. The server keeps one allowance
 // per value: it refills with real time, and an upload can add no more than it holds.
@@ -18,7 +19,8 @@ export async function readLimitMemory(db,owner){
  const row=await db.prepare('SELECT state FROM player_limits WHERE owner=?').bind(owner).first();
  let memory=null;
  try{memory=row?JSON.parse(row.state):null}catch{memory=null}
- return {stored:true,memory:memory&&typeof memory==='object'&&!Array.isArray(memory)?memory:null};
+ // The guild level the server holds goes with the allowances: an upload's own guild level is never read.
+ return {stored:true,memory:memory&&typeof memory==='object'&&!Array.isArray(memory)?memory:null,guildLevel:await serverGuildLevel(db,owner)};
 }
 // Commands that carry unsaved play (_progress) skip the autosave interval and each run the full pace.
 // A token bucket kept with the allowances limits them per account: a burst of COMMAND_BURST, then one a second.
@@ -87,22 +89,29 @@ export function activityFacts(activity,now){
  return {days:activity?.days||{},tier,...(activity?.first?{first:activity.first}:{})};
 }
 // Returns {trimmed,memory}, or null when the allowances cannot be computed (the upload is refused).
-export function limitUpload(before,proposed,memory,lastAt,now,known=true){
+export function limitUpload(before,proposed,memory,lastAt,now,known=true,facts={}){
  const since=Math.max(0,now-(memory?.at??lastAt??now));
  const elapsed=Math.max(0,now-(lastAt??now))/1000;
- const trimmed=[];
- let pace,upgrades,stock,closed,room,spend;
+ // The clears the upload asks for, before any allowance lowers them (see sealStages).
+ const trimmed=[],wanted=proposed.campaignCleared;
+ let pace,upgrades,audit,stock,closed,room,spend;
  // A level rise the upload cannot pay for is returned to the stored level, and the allowances are then
  // worked out again for the character that remains: yields follow the character that was really paid for.
  for(let pass=0;;pass++){
   try{
-   pace=rankedAction({state:before},{action:'progressPace',next:proposed,elapsed},now);
-   upgrades=rankedAction({state:before},{action:'upgradeSpend',next:{stats:proposed.stats,relics:proposed.relics,skills:proposed.skills,pets:proposed.pets,
-    constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening,campaignCleared:proposed.campaignCleared}},now);
+   // The growth audit runs with the spend check and first: it returns the bag, the forge, the collection and the
+   // guild level to what the server issued (auditGrowth in web/game/growth-commands.js), so the pace below reads
+   // a character whose growth is verified.
+   ({audit,...upgrades}=rankedAction({state:before},{action:'upgradeSpend',next:{stats:proposed.stats,relics:proposed.relics,skills:proposed.skills,pets:proposed.pets,
+    constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening,campaignCleared:proposed.campaignCleared},growth:{next:proposed,facts}},now));
+   // Displayed items are not dismantled: they count as kept for the salvage credit (shown).
+   pace=rankedAction({state:before},{action:'progressPace',next:proposed,elapsed,shown:audit.showcased,guildLevel:facts.guildLevel},now);
+   Object.assign(pace,audit.pace);
   }catch(error){
    console.error('[limits] pace failed:',error?.message);
    return null;
   }
+  for(const name of audit.trimmed)if(!trimmed.includes(name))trimmed.push(name);
   stock={};closed=[];room={};spend={};
   // First pass: what each allowance holds now, and the largest value each resource could reach.
   for(const [name,{path,hourly,hold,credit=0,had:known}] of Object.entries(pace)){
@@ -123,20 +132,33 @@ export function limitUpload(before,proposed,memory,lastAt,now,known=true){
    for(const [resource,amount] of Object.entries(row.spend))
     if(ok&&room[resource]&&(Number(read(proposed,pace[resource].path))||0)+(spend[resource]||0)+amount>room[resource].most)ok=false;
    if(ok){for(const [resource,amount] of Object.entries(row.spend))spend[resource]=(spend[resource]||0)+amount;continue}
+   trimmed.push('spend.'+group);reverted=true;
+   if(row.revert){
+    // Audited groups (slot levels, runes) name what returns to the stored value. Their price returns with it.
+    for(const {path,value} of row.revert)write(proposed,path,structuredClone(value));
+    for(const [resource,amount] of Object.entries(row.spend)){
+     const held=pace[resource]&&read(proposed,pace[resource].path);
+     if(finite(held))write(proposed,pace[resource].path,held+amount);
+    }
+    continue;
+   }
    const [field,...also]=UPGRADE_FIELDS[group];
    proposed[field]=structuredClone(row.from[field]??row.from);
    for(const key of also)delete proposed[key];
-   trimmed.push('spend.'+group);reverted=true;
   }
-  if(!reverted||pass>=Object.keys(UPGRADE_FIELDS).length)break;
+  if(!reverted||pass>=Object.keys(upgrades).length)break;
  }
  // One ore makes one item: items made are paid for with ore like any other rise.
+ // (Items are made by the server's craft command; the audit above keeps an upload from raising the count.)
  const made=Math.floor((Number(proposed.crafted)||0)-(Number(before.crafted)||0));
  if(made>0&&room.ore){
   const fits=Math.max(0,Math.min(made,Math.floor(room.ore.most-(Number(read(proposed,pace.ore.path))||0)-(spend.ore||0))));
   if(fits<made){proposed.crafted=(Number(before.crafted)||0)+fits;trimmed.push('crafted')}
   spend.ore=(spend.ore||0)+fits;
  }
+ // The highest enhancement follows the verified slot levels (and the server's own weapon forge).
+ const highest=Math.max(audit.highest,...proposed.gearSlotLevels);
+ if(proposed.highestGearPlus!==highest){proposed.highestGearPlus=highest;trimmed.push('highestGearPlus')}
  for(const [name,{path,most}] of Object.entries(pace)){
   const {had,kept,credit}=room[name];
   // A value with a final level (most) is never stored above it, as the client's own migration does.
@@ -157,6 +179,12 @@ export function limitUpload(before,proposed,memory,lastAt,now,known=true){
   for(const [key,count] of Object.entries(used)){
    if(Number.isFinite(count)&&!(claimed[key]>=count)){claimed[key]=count;trimmed.push('admissions.'+key)}
   }
+ }
+ // With every growth value settled: stage progress counts as far as this character's damage reaches.
+ try{trimmed.push(...sealStages(proposed,audit.stage,facts.guildLevel,now,wanted))}
+ catch(error){
+  console.error('[limits] stage check failed:',error?.message);
+  return null;
  }
  // An account stored before the server counted activity keeps its device counts for the day and week in progress.
  const activity=touchActivity(memory,before,proposed,now,since,known&&!memory?.activity);

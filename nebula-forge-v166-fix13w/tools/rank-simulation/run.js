@@ -31,7 +31,7 @@
   const mineOre=30+Math.floor(800*.45)+Math.floor(Math.log10(Math.max(10,power()))*5);
   return {reach,top,...best,tier,mineOre,away:offlineGains(elapsed)};
  }
- function progressPace(next,sheet,elapsed){
+ function progressPace(next,sheet,elapsed,shown=[]){
   const RUNS=9,stack=campaignMaterialStack(sheet.top);
   const tier=i=>materialTier(s.dungeonLevel?.[i]);
   const prize=(i,n)=>materialDungeonLoot(i,n);
@@ -68,7 +68,8 @@
   const made=Math.max(0,Math.min(count(next?.crafted)-count(s.crafted),count(s.ore)+ore.hold+ore.credit));
   // Items that left the stored bag pay their exact value. Items made and dismantled within
   // this upload pay twice the forge's average for its level, which covers a lucky batch.
-  const stored=Array.isArray(s.gear)?s.gear:[],kept=new Set(Array.isArray(next?.gear)?next.gear.map(g=>g?.id):[]);
+  // Items moved to the showcase in this upload (shown, from the growth audit) were displayed, not dismantled.
+  const stored=Array.isArray(s.gear)?s.gear:[],kept=new Set([...(Array.isArray(next?.gear)?next.gear.map(g=>g?.id):[]),...shown]);
   const left=stored.filter(g=>g&&!kept.has(g.id));
   const fresh=Math.max(0,kept.size-(stored.length-left.length));
   const melted=Math.max(0,made-fresh);
@@ -201,18 +202,20 @@
   const tierWanted=Math.min(20000,Math.max(1,...[0,1,2].map(i=>materialTier(next.dungeonLevel?.[i]))));
   // The uploaded character's rises are paid for (see upgradeSpend), so yields follow the stronger of the stored
   // and the uploaded character: play between two uploads is done by something in between.
-  s=stored;const sheet=paceSheet(from,wanted,tierWanted,elapsed);
+  // Both are read as the verified character: the server's guild level, no carried boosts, each skill worn once
+  // (verifiedCharacter in growth-commands.js). The upload's growth has been through the growth audit.
+  s=verifiedCharacter(structuredClone(record.state),command.guildLevel);const sheet=paceSheet(from,wanted,tierWanted,elapsed);
   if(Object.keys(next).length){
    // An upload the game's own migration cannot read is paced by the stored character alone.
    let fresh=null;
-   try{s=migrate(structuredClone(next));fresh=paceSheet(from,wanted,tierWanted,elapsed)}catch{fresh=null}
+   try{s=verifiedCharacter(structuredClone(next),command.guildLevel);fresh=paceSheet(from,wanted,tierWanted,elapsed)}catch{fresh=null}
    if(fresh){
     for(const key of ['reach','top','gold','stack','relic','xp','tier','mineOre'])if(Number.isFinite(fresh[key]))sheet[key]=Math.max(sheet[key],fresh[key]);
     for(const key of ['seconds','gold','ore','xp'])if(Number.isFinite(fresh.away[key]))sheet.away[key]=Math.max(sheet.away[key],fresh.away[key]);
    }
   }
   s=stored;
-  return progressPace(next,sheet,elapsed);
+  return progressPace(next,sheet,elapsed,Array.isArray(command.shown)?command.shown:[]);
  }
  if(command.action==='upgradeSpend'){
   // The resources the level rises from the stored record to an upload cost at the game's own prices.
@@ -240,13 +243,14 @@
   group('pets',s.pets,next.pets&&typeof next.pets==='object'?next.pets:{},i=>Math.max(cap,Number(s.pets?.[i])||0),(i,level)=>level<1?{}:{petShards:petCost(Number(i),level)});
   group('constellation',{level:constellationLevel(s)},{level:Math.max(Number(next.constellation)||0,Number(next.anvilAwakening)||0)},()=>CONSTELLATION.max,(_,level)=>constellationCost(level));
   out.constellation.from={constellation:constellationLevel(s)};
+  // The same call audits the growth only the server issues (bag, forge, collection) and adds the slot and rune groups.
+  if(command.growth)out.audit=auditGrowth(command.growth.next,command.growth.facts,out);
   return out;
  }
  if(command.action==='rushCeiling'){
   // Replay one boss rush (60 seconds at x1) with the stored character and automatic skills.
   // The server pays no more bosses than this replay reaches (plus a margin in the reward rule).
-  s=structuredClone(record.state);
-  if(!s.weapons||!s.costumeEvents||!s.daily||s.weaponVersion!==1)s=migrate(s);
+  s=verifiedCharacter(structuredClone(record.state),command.guildLevel);
   s.effects=false;s.sound=false;s.powerSaving=true;s.speed=1;s.auto=s.autoBoss=s.autoSkills=true;
   const startPower=power(),hp=Math.ceil(startPower*15*MONSTER_DIFFICULTY);
   const run={mode:'rush',i:2,n:1,bosses:0,hp,maxHp:hp,time:60,damage:0,startPower};
@@ -273,8 +277,7 @@
  if(command.action==='trialCeiling'){
   // Replay the tower with this record at the fastest combat speed. The server
   // records no score above what the stored character can reach.
-  s=structuredClone(record.state);
-  if(!s.weapons||!s.costumeEvents||!s.daily||s.weaponVersion!==1)s=migrate(s);
+  s=verifiedCharacter(structuredClone(record.state),command.guildLevel);
   s.effects=false;s.sound=false;s.powerSaving=true;s.speed=2;s.auto=s.autoBoss=s.autoSkills=true;
   const info=command.info,hp=trialBossHp(1);
   const run={dayKey:info.dayKey,weekKey:info.weekKey,weakness:info.weakness,attempt:1,mode:'trial',n:1,bosses:0,floors:0,
@@ -304,6 +307,21 @@
  if(command.action==='worldReplay'){
   return {damage:worldBoss.replayTrial(command.world,command.casts)};
  }
+ if(command.action==='worldCeiling'){
+  // The damage the stored character deals in the server's own automatic world boss fights.
+  s=verifiedCharacter(structuredClone(record.state),command.guildLevel);
+  return worldCeiling();
+ }
+ if(command.action==='stageReach'){
+  // How far the damage of a stored character reaches in the campaign (see stageReach in growth-commands.js).
+  s=verifiedCharacter(structuredClone(record.state),command.guildLevel);
+  return stageReach(command.from,command.to,command.limits,command.ideal===true);
+ }
+ if(command.action==='capLevels'){
+  // Relic and companion levels of an upload against the cap of the clears the server kept (capLevels in growth-commands.js).
+  s=structuredClone(record.state);
+  return capLevels(s,command.stored);
+ }
  if(command.action==='register'){
   s=starter();
   const i=classIndex(command.job);
@@ -312,6 +330,8 @@
   s.slots=[...s.classLoadouts[command.job].slots];unlockClassSkills();rememberClass();
  }else {
   s=record.state;
+  // A save is read as the verified character: migrated, with the server's guild level and a clean loadout.
+  if(command.verify)s=verifiedCharacter(structuredClone(s),command.guildLevel);
  }
  if(command.action==='socialDuel'){
   // Both entries go back with the receipt, so anyone can replay the same seed to the same timeline.
