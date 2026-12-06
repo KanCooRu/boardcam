@@ -36,9 +36,9 @@ function extendSave(a){
  a.relicRosterVersion=2;
  a.relics=Array.from({length:REL.length},(_,i)=>Math.floor(bounded(a.relics?.[i],0,50)));
  a.stats=Array.from({length:STAT_NAMES.length},(_,i)=>Math.floor(bounded(a.stats?.[i]??1,1,GROWTH_RULES[i].max)));
- for(const k of ['relicShards','summonTickets','rouletteCoins','passCoins','costumeShards','towerFloor','towerBest','rushBest','rushWeekly','petTickets','petShards'])a[k]=Math.floor(bounded(a[k]));
+ for(const k of ['relicShards','summonTickets','rouletteCoins','eventCoins','passCoins','costumeShards','towerFloor','towerBest','rushBest','rushWeekly','petTickets','petShards'])a[k]=Math.floor(bounded(a[k]));
  if(!a.planVersion)a.relicShards+=30;
- a.planVersion=21;a.saveVersion=10;a.joinedAt=bounded(a.joinedAt||Date.now(),1,Date.now());
+ a.planVersion=21;a.saveVersion=SAVE_VERSION;a.joinedAt=bounded(a.joinedAt||Date.now(),1,Date.now());
  a.awaySince=bounded(a.awaySince,0,Date.now());
  a.stage=Math.floor(bounded(a.stage,1,1e7));a.maxStage=Math.floor(bounded(a.maxStage,a.stage,1e7));
  a.skills=Object.fromEntries(Object.entries(a.skills||{}).map(([k,v])=>[k,Math.min(100,v)]));

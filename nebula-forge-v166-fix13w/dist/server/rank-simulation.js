@@ -626,7 +626,10 @@ economyClaimRule = function economyClaimRule(state,input,random,now,meta={}){
    if(!guardFeature('roulette')||!state.classId||!royalEventActive(now)||!royalEventState(state,activeOutfitEventId(now))?.missions)throw Error('한정 룰렛 기간이 아닙니다.');
    const season=activeOutfitEventId(now),row=requireRow(wheelMissionRows().find(r=>r.id===id));
    const book=economyPeriod(ledger,'wheel',season);
-   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready&&verifiedActivity(state,meta,'season')(id)>=row.goal);
+   // The season began before the server counted activity: what the stored record showed of this mission on
+   // that day (first.missions, noted by the upload check) counts with what the server has counted since.
+   const carried=Number(meta.activity?.first?.missions?.[season]?.[id])||0;
+   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready&&carried+verifiedActivity(state,meta,'season')(id)>=row.goal);
    const journal=wheelJournal();journal.count[id]=row.goal;journal.claimed.push(id);extra={wheel:id,coins:1};break;
   }
   case 'guildDonate':{
@@ -979,7 +982,7 @@ saveTransaction = function saveTransaction(){
  save();
  if(storageOK&&!saveGuard.locked())void saveGuard.sync(true);
 };
-save = function save(){if(saveGuard.locked())return;s.last=Date.now();s.saveVersion=9;try{storageOK=saveGuard.write(saveTarget(),JSON.stringify(s))}catch{storageOK=false;notice('저장하지 못했습니다')}};
+save = function save(){if(saveGuard.locked())return;s.last=Date.now();s.saveVersion=SAVE_VERSION;try{storageOK=saveGuard.write(saveTarget(),JSON.stringify(s))}catch{storageOK=false;notice('저장하지 못했습니다')}};
 compact = function compact(n){n=Math.max(0,Number(n)||0);if(n>=1e12)return(n/1e12).toFixed(1)+'T';if(n>=1e9)return(n/1e9).toFixed(1)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e4)return(n/1e3).toFixed(1)+'K';return Math.floor(n).toLocaleString('ko-KR')};
 armor = function armor(){return Math.floor(power()*.44*(1+s.relics[1]*.025))};
 health = function health(){return Math.floor(power()*10*(1+s.relics[1]*.04))};
@@ -1078,6 +1081,9 @@ validateImport = function validateImport(o){if(o?.testOnly)throw new Error('테�
 init = function init(){load();if(s.onlineTest)onlineState();s.vipClaimed=s.vipClaimed||{};s.collectionClaimed=s.collectionClaimed||{};s.daily.claimed=s.daily.claimed||{};buildNavigation();recordPower();paint();resizeEffects();new ResizeObserver(resizeEffects).observe($('battle'));let last=performance.now(),saveTime=0,uiTime=0;setInterval(()=>{syncBattleSpeed();if(document.hidden||(worldBoss.inBattle()||partyRaid.inBattle())){last=performance.now();return}let now=performance.now(),dt=Math.min(.3,(now-last)/1000);last=now;resetDay();if(tickTrialFloorTransition(dungeonRun,dt)||trialCombatPaused())return;cooldowns=cooldowns.map(x=>Math.max(0,x-dt*s.speed));combatTimer+=dt*s.speed;saveTime+=dt;uiTime+=dt;if(dungeonRun){dungeonRun.time-=dt;const clock=$('dungeonClock'),remaining='남은 시간 '+Math.max(0,Math.ceil(dungeonRun.time))+'초';if(clock.textContent!==remaining)clock.textContent=remaining;if(dungeonRun.time<=0){const trial=dungeonRun.mode==='trial';finishDungeon(false);if(trial)return}}if((s.auto||dungeonRun)&&combatTimer>=1.15/attackSpeed()){const ready=(dungeonRun||s.autoSkills)?cooldowns.findIndex((c,i)=>c<=0&&slotOpen(i)&&s.slots[i]>=0&&autoSkillUsable(s.slots[i])):-1;if((ready>=0&&cast(ready,true))||hit())combatTimer=0}if(uiTime>.25){uiTime=0;paintCooldowns();if(dungeonRun)paintBattle()}if(saveTime>8){saveTime=0;save()}},100);document.addEventListener('visibilitychange',()=>{if(document.hidden){s.awaySince=Date.now();save();last=performance.now()}else{let elapsed=Math.max(0,(Date.now()-(s.awaySince||s.last))/1000);s.awaySince=0;if(elapsed>=60&&!dungeonRun){accrueOffline(elapsed)}if(dungeonRun&&elapsed>0&&!trialCombatPaused())dungeonRun.time-=elapsed;last=performance.now();save();paint()}});window.addEventListener('beforeunload',save);$('importFile').addEventListener('change',previewImportFile);document.addEventListener('keydown',e=>{if($('diamondConfirm').open||e.target.matches('input,textarea,select'))return;if(e.key==='Escape'){closeMenu();return}if(e.key==='Tab'&&view){const items=[...document.querySelectorAll('.dialog button,.dialog input,.dialog [tabindex="0"]')].filter(x=>!x.disabled);const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}return}if(view||activeScreen!=='home')return;if(['1','2','3','4'].includes(e.key))cast(Number(e.key)-1);if(e.code==='Space'){e.preventDefault();hit()}});hydrateArt();save()};
 'use strict';
 const GEAR_CAPACITY=500, FORGE_MAX_LEVEL=30;
+// The marker both migrate() (extendSave in progression.js) and save() write. They must agree: the server stores an
+// upload only in the form migrate() leaves alone, and reads any '*Version' the migration would change as an old record.
+const SAVE_VERSION=10;
 
 
  // Monday is zero.
@@ -1773,9 +1779,9 @@ extendSave = function extendSave(a){
  a.relicRosterVersion=2;
  a.relics=Array.from({length:REL.length},(_,i)=>Math.floor(bounded(a.relics?.[i],0,50)));
  a.stats=Array.from({length:STAT_NAMES.length},(_,i)=>Math.floor(bounded(a.stats?.[i]??1,1,GROWTH_RULES[i].max)));
- for(const k of ['relicShards','summonTickets','rouletteCoins','passCoins','costumeShards','towerFloor','towerBest','rushBest','rushWeekly','petTickets','petShards'])a[k]=Math.floor(bounded(a[k]));
+ for(const k of ['relicShards','summonTickets','rouletteCoins','eventCoins','passCoins','costumeShards','towerFloor','towerBest','rushBest','rushWeekly','petTickets','petShards'])a[k]=Math.floor(bounded(a[k]));
  if(!a.planVersion)a.relicShards+=30;
- a.planVersion=21;a.saveVersion=10;a.joinedAt=bounded(a.joinedAt||Date.now(),1,Date.now());
+ a.planVersion=21;a.saveVersion=SAVE_VERSION;a.joinedAt=bounded(a.joinedAt||Date.now(),1,Date.now());
  a.awaySince=bounded(a.awaySince,0,Date.now());
  a.stage=Math.floor(bounded(a.stage,1,1e7));a.maxStage=Math.floor(bounded(a.maxStage,a.stage,1e7));
  a.skills=Object.fromEntries(Object.entries(a.skills||{}).map(([k,v])=>[k,Math.min(100,v)]));

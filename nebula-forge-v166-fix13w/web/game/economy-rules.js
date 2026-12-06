@@ -631,7 +631,10 @@ function economyClaimRule(state,input,random,now,meta={}){
    if(!guardFeature('roulette')||!state.classId||!royalEventActive(now)||!royalEventState(state,activeOutfitEventId(now))?.missions)throw Error('한정 룰렛 기간이 아닙니다.');
    const season=activeOutfitEventId(now),row=requireRow(wheelMissionRows().find(r=>r.id===id));
    const book=economyPeriod(ledger,'wheel',season);
-   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready&&verifiedActivity(state,meta,'season')(id)>=row.goal);
+   // The season began before the server counted activity: what the stored record showed of this mission on
+   // that day (first.missions, noted by the upload check) counts with what the server has counted since.
+   const carried=Number(meta.activity?.first?.missions?.[season]?.[id])||0;
+   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready&&carried+verifiedActivity(state,meta,'season')(id)>=row.goal);
    const journal=wheelJournal();journal.count[id]=row.goal;journal.claimed.push(id);extra={wheel:id,coins:1};break;
   }
   case 'guildDonate':{

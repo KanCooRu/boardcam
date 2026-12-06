@@ -63,9 +63,23 @@ function rises(before,after){
 // dungeon tiers won and passes spent (d) and the seconds between uploads (t, at most fifteen minutes each).
 // It also records the mission tier of each period from the stage on record when the period began.
 // An account that was already playing when counting began keeps its device counts for that day and week (first).
+// The limited roulette missions last a whole season, longer than the day and week that keep the device's counts.
+// What the stored record showed of them when counting began is noted once (first.missions) and counts towards
+// their claims, so a mission finished before that day can still be claimed after its first week.
+function carriedMissions(state){
+ const out={},events=state?.costumeEvents;
+ if(!events||typeof events!=='object'||Array.isArray(events))return out;
+ for(const [id,event] of Object.entries(events).slice(0,4)){
+  const count=event?.missions?.count,row={};
+  if(!count||typeof count!=='object'||Array.isArray(count))continue;
+  for(const [key,n] of Object.entries(count).slice(0,40))if(Number.isSafeInteger(n)&&n>0)row[key]=Math.min(n,100000);
+  if(Object.keys(row).length)out[id]=row;
+ }
+ return out;
+}
 export function touchActivity(memory,before,after,now,since=0,legacy=false){
  const periods=serverPeriods(now),known=memory?.activity;
- const activity=known&&typeof known==='object'&&!Array.isArray(known)?structuredClone(known):{days:{},...(legacy?{first:periods}:{})};
+ const activity=known&&typeof known==='object'&&!Array.isArray(known)?structuredClone(known):{days:{},...(legacy?{first:{...periods,missions:carriedMissions(before)}}:{})};
  activity.days=activity.days&&typeof activity.days==='object'?activity.days:{};
  const stage=Number(before?.maxStage)||1,tier=activity.tier&&typeof activity.tier==='object'?activity.tier:{};
  for(const [kind,period] of [['daily',periods.day],['weekly',periods.week]])if(tier[kind]?.period!==period)tier[kind]={period,tier:orderTier(stage)};

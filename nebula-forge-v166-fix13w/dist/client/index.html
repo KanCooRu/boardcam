@@ -735,7 +735,10 @@ function economyClaimRule(state,input,random,now,meta={}){
    if(!guardFeature('roulette')||!state.classId||!royalEventActive(now)||!royalEventState(state,activeOutfitEventId(now))?.missions)throw Error('한정 룰렛 기간이 아닙니다.');
    const season=activeOutfitEventId(now),row=requireRow(wheelMissionRows().find(r=>r.id===id));
    const book=economyPeriod(ledger,'wheel',season);
-   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready&&verifiedActivity(state,meta,'season')(id)>=row.goal);
+   // The season began before the server counted activity: what the stored record showed of this mission on
+   // that day (first.missions, noted by the upload check) counts with what the server has counted since.
+   const carried=Number(meta.activity?.first?.missions?.[season]?.[id])||0;
+   take(book,'wheel/'+id,row.claimed);requireEarned(row.ready&&carried+verifiedActivity(state,meta,'season')(id)>=row.goal);
    const journal=wheelJournal();journal.count[id]=row.goal;journal.claimed.push(id);extra={wheel:id,coins:1};break;
   }
   case 'guildDonate':{
@@ -905,6 +908,9 @@ function economyClaimRule(state,input,random,now,meta={}){
 }
 </script><script>'use strict';
 const GEAR_CAPACITY=500, FORGE_MAX_LEVEL=30;
+// The marker both migrate() (extendSave in progression.js) and save() write. They must agree: the server stores an
+// upload only in the form migrate() leaves alone, and reads any '*Version' the migration would change as an old record.
+const SAVE_VERSION=10;
 function koreaDayNumber(now=Date.now()){return Math.floor((now+9*3600000)/86400000)}
 function attendanceDay(number=koreaDayNumber()){return new Date(number*86400000).toISOString().slice(0,10)}
 function koreaWeekday(day){return (day+3)%7} // Monday is zero.
@@ -1019,7 +1025,7 @@ function saveTransaction(){
  save();
  if(storageOK&&!saveGuard.locked())void saveGuard.sync(true);
 }
-function save(){if(saveGuard.locked())return;s.last=Date.now();s.saveVersion=9;try{storageOK=saveGuard.write(saveTarget(),JSON.stringify(s))}catch{storageOK=false;notice('저장하지 못했습니다')}}
+function save(){if(saveGuard.locked())return;s.last=Date.now();s.saveVersion=SAVE_VERSION;try{storageOK=saveGuard.write(saveTarget(),JSON.stringify(s))}catch{storageOK=false;notice('저장하지 못했습니다')}}
 function compact(n){n=Math.max(0,Number(n)||0);if(n>=1e12)return(n/1e12).toFixed(1)+'T';if(n>=1e9)return(n/1e9).toFixed(1)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e4)return(n/1e3).toFixed(1)+'K';return Math.floor(n).toLocaleString('ko-KR')}
 function armor(){return Math.floor(power()*.44*(1+s.relics[1]*.025))}function health(){return Math.floor(power()*10*(1+s.relics[1]*.04))}
 function stageText(n=s.stage){return Math.floor((n-1)/10)+1+'–'+((n-1)%10+1)}
@@ -1577,9 +1583,9 @@ function extendSave(a){
  a.relicRosterVersion=2;
  a.relics=Array.from({length:REL.length},(_,i)=>Math.floor(bounded(a.relics?.[i],0,50)));
  a.stats=Array.from({length:STAT_NAMES.length},(_,i)=>Math.floor(bounded(a.stats?.[i]??1,1,GROWTH_RULES[i].max)));
- for(const k of ['relicShards','summonTickets','rouletteCoins','passCoins','costumeShards','towerFloor','towerBest','rushBest','rushWeekly','petTickets','petShards'])a[k]=Math.floor(bounded(a[k]));
+ for(const k of ['relicShards','summonTickets','rouletteCoins','eventCoins','passCoins','costumeShards','towerFloor','towerBest','rushBest','rushWeekly','petTickets','petShards'])a[k]=Math.floor(bounded(a[k]));
  if(!a.planVersion)a.relicShards+=30;
- a.planVersion=21;a.saveVersion=10;a.joinedAt=bounded(a.joinedAt||Date.now(),1,Date.now());
+ a.planVersion=21;a.saveVersion=SAVE_VERSION;a.joinedAt=bounded(a.joinedAt||Date.now(),1,Date.now());
  a.awaySince=bounded(a.awaySince,0,Date.now());
  a.stage=Math.floor(bounded(a.stage,1,1e7));a.maxStage=Math.floor(bounded(a.maxStage,a.stage,1e7));
  a.skills=Object.fromEntries(Object.entries(a.skills||{}).map(([k,v])=>[k,Math.min(100,v)]));
@@ -5576,7 +5582,7 @@ function exchangeHavenItem(id){
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b5a7f2b4eaf07455.js"></script><link rel="stylesheet" href="./game-bundle-9b30c0db6d9f792d.css"><script src="./game-bundle-f0aabebc236470b6.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-3e831e68c139c543.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b5a7f2b4eaf07455.js"></script><link rel="stylesheet" href="./game-bundle-9b30c0db6d9f792d.css"><script src="./game-bundle-f0aabebc236470b6.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-3e831e68c139c543.js"></script><script src="./save-guard.js?v=499e05f3fb1a"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
