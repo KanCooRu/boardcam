@@ -1,0 +1,74 @@
+/* Screen tidy-up: one-line headers, thin rows, folded detail. Shared rule: what is read every visit stays, the rest opens on tap. */
+/* Titles: what is worn on one line, filters and the owned count on one line, thin rows. */
+.honor-now{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 0 8px;padding:4px 6px 4px 12px;border:1px solid #74604d8c;border-radius:8px;background:#2b2634}
+.honor-now>small{color:#b9abc5;font-size:12px;white-space:nowrap}
+.honor-now>.honor-badge,.honor-now>b{flex:1;min-width:0}
+.honor-now>.gold-button{width:auto;min-height:32px;margin:0;padding:0 12px}
+.honor-bar{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.honor-bar>.honor-filters{flex:1;flex-wrap:nowrap;min-width:0;margin:0;overflow-x:auto;scrollbar-width:none}
+.honor-bar>.honor-filters>button{flex:none;min-height:32px;padding:0 9px}
+.honor-count{flex:none;color:#f5d595;font-size:var(--min-label,13px);font-variant-numeric:tabular-nums}
+#content .honor-list{gap:5px}
+#content .honor-card{min-height:0;padding:6px 8px;gap:8px;grid-template-columns:28px minmax(0,1fr) 64px}
+#content .honor-card>.art{width:28px;height:28px}
+#content .honor-card small{font-size:12px;line-height:1.3}
+#content .honor-card>.gold-button{min-height:32px;margin:0;padding:0 4px;font-size:13px}
+#content .honor-card.honor-card-premium{grid-template-columns:minmax(0,1fr) 64px}
+/* Set guide: each set one line, opened on tap; worn sets start open. */
+#content .set-fold{padding:0;margin:0 0 6px}
+#content .set-fold>summary{display:grid;grid-template-columns:36px minmax(0,1fr) auto 14px;align-items:center;gap:8px;min-height:46px;padding:5px 10px;list-style:none;cursor:pointer}
+#content .set-fold>summary::-webkit-details-marker{display:none}
+#content .set-fold>summary:after{content:'';width:8px;height:8px;border-right:2px solid #b9abc5;border-bottom:2px solid #b9abc5;transform:rotate(45deg);margin-top:-4px}
+#content .set-fold[open]>summary:after{transform:rotate(-135deg);margin-top:4px}
+#content .set-fold>summary .equipment-art,#content .set-fold>summary .art{width:36px;height:36px}
+#content .set-fold>summary h3{display:flex;align-items:baseline;gap:6px;min-width:0;margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#content .set-fold>summary h3 small{color:#c9b6dc;font-size:12px;font-weight:500}
+#content .set-fold>summary>span{color:#f5d595;font-size:var(--min-label,13px);font-variant-numeric:tabular-nums}
+#content .set-fold>:not(summary){margin-inline:10px}
+#content .set-fold>small{display:block;margin-bottom:8px}
+#content .set-rules{margin:0 0 8px;padding:8px 10px;font-size:12px;line-height:1.45}
+#content .set-group{display:flex;align-items:baseline;gap:6px;margin:10px 0 6px;font-size:15px}
+#content .set-group small{color:#b9abc5;font-size:12px;font-weight:500}
+/* Growth: the six current values in one compact 3x2 block, the batch choice on the section line. */
+#screenContent .growth-glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 8px}
+#screenContent .growth-glance>.stat-reading{min-height:0;padding:5px 4px;gap:1px}
+#screenContent .growth-glance .stat-reading b,#screenContent .growth-glance>div b{font-size:15px;line-height:1.25}
+#screenContent .growth-glance small,#screenContent .growth-glance .term-button{font-size:12px;line-height:1.25}
+#screenContent .growth-batch-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+#screenContent .growth-batch-line>span{color:#f3e6cb;font-size:15px;font-weight:700;white-space:nowrap}
+#screenContent .growth-batch-line>.batch-controls{display:flex;gap:4px;margin:0}
+#screenContent .growth-batch-line>.batch-controls>button{min-width:48px;min-height:32px;margin:0;padding:0 8px}
+/* One-line status rows that replace header cards and reset banners. */
+.tidy-line{display:flex;align-items:center;gap:8px;min-height:38px;margin:0 0 8px;padding:4px 6px 4px 10px;border:1px solid #74604d8c;border-radius:8px;background:#2b2634;color:#eadff0;font-size:var(--min-label,13px)}
+.tidy-line>.art,.tidy-line>img{width:22px;height:22px;flex:none}
+.tidy-line>span{flex:1;min-width:0}
+.tidy-line b,.tidy-line strong{color:#f5d595;font-variant-numeric:tabular-nums}
+.tidy-line>small{color:#b9abc5;font-size:12px;white-space:nowrap}
+.tidy-line>.gold-button{width:auto;min-height:32px;margin:0;padding:0 12px}
+/* Presets: the open one is the full card; the others are single lines with their icons. */
+#screenContent .preset-fold{width:100%;margin:0}
+#screenContent .preset-fold.on{border-color:#e9c37b}
+/* Relics: four to a row; the unlock stage shows only while locked, the effect stays under the level. */
+#screenContent .relic-vault-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#screenContent .relic-vault-card{padding:6px 3px;gap:2px;min-width:0}
+#screenContent .relic-vault-card .relic-vault-icon{width:52px;height:52px;margin:0 auto}
+#screenContent .relic-vault-card .relic-vault-icon .art{width:48px;height:48px}
+#screenContent .relic-vault-card>strong{margin:3px 0 0;font-size:12px;line-height:1.3;word-break:keep-all}
+#screenContent .relic-vault-card>b{font-size:12px}
+#screenContent .relic-vault-card>em{font-size:11px;line-height:1.3;font-style:normal;word-break:keep-all}
+/* Forge: anvil, level and experience in one row. */
+/* Forge craft keeps its full layout (anvil, set note, experience, bag, actions, switches) and fits one phone screen by
+   trimming the anvil art and the gaps between blocks, not by dropping blocks. */
+#screenContent .forge-showcase{padding:10px 10px 8px}
+#screenContent .forge-showcase>.forge-hd{width:104px;height:104px;top:0}
+#screenContent .forge-showcase>strong{margin:2px 0 1px}
+#screenContent .forge-random-note{margin:8px 0}
+#screenContent .forge-random-note>button{min-height:34px;padding:5px 10px}
+#screenContent .forge-experience{margin:8px 3px}
+#screenContent .forge-showcase~.resource-note{margin:4px 0 6px}
+#screenContent .forge-actions button{padding:8px 2px;gap:3px}
+#screenContent .forge-actions~.action-row{margin:8px 0 0}
+#screenContent .forge-actions~.compact-switches{margin-top:8px}
+/* Growth upgrade cost: the gold coin and a short number (312.8M), like the gold count at the top of the screen. */
+#screenContent .growth-cost{display:flex;align-items:center;justify-content:center;gap:3px;font-variant-numeric:tabular-nums}
+#screenContent .growth-cost>.growth-coin{width:17px;height:17px;flex:none}

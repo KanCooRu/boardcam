@@ -1,0 +1,229 @@
+[
+  {
+    "key": "steel-fire",
+    "ids": [
+      0,
+      3,
+      12,
+      60
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: A sweeping greatsword contact on the edge of worn steel plate. Gouged steel curls exposing bright bare steel, flattened cold filings with warm glints; one muscular asymmetrical cut, no sword prop. ROW 2: Blade tempest: an eddy of very fine shaving ribbons, whirling metallic air and a few tumbling steel splinters sweeping in depth like a mini tornado with an open centre. ROW 3: Fireball impacting invisible target: dense tangerine fire kernel, turbulent lobed orange flame with a sooty rolling underside, rising ember ash, then cinders; localized at centre. ROW 4: Sonic pressure from an arrow passing through: a short side-on left-to-right wake of curling compressed air and a few tiny fibres, subtle blue-white refraction, a narrow hollow wake without a ring emblem."
+  },
+  {
+    "key": "shadow-1",
+    "ids": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: A low fast dagger thrust tears a wake of indigo soot and fine silver filings in one direction. ROW 2: Paired short sabre sweeps with two uneven crescent wakes of moonlit purple vapour and silvery fragments, staggered in depth. ROW 3: A lunar shadow brand develops like dark purple ink etching a concave moonglass surface and crumbles into black-violet grit. ROW 4: Eclipse flurry: nacreous black-violet dust is twisted into an off-centre helix by successive short knife cuts, with chipped obsidian edges."
+  },
+  {
+    "key": "paladin-1",
+    "ids": [
+      8,
+      9,
+      10,
+      11
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: A sunlit mace strikes bronze, dents the surface, amber-hot flakes spray from a focused impact wilting into brass dust. ROW 2: The ridged curved edge of an old embossed silver shield blocking a blow, a scrape travels across raised hammered metal, short sparks glance sideways. ROW 3: Healing oath: pale living leaves made of translucent emerald-gold light unfold from a single warm contact and lift as pollen, soft cream backlight. ROW 4: Heavenly judgment: several uneven shafts of warm sunlight break through golden illuminated dust and strike the ground in staggered bright impacts."
+  },
+  {
+    "key": "archer-1",
+    "ids": [
+      16,
+      17,
+      18,
+      19
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Wind arrow: pointed pressure wake with swirled green-grey air, small bowwood splinters drift downstream. ROW 2: Triple arrow: three successive small impacts in fibrous wood at different depths, snapped feather barbs and buff splinters flying in the same direction. ROW 3: Piercing shot: a compact bright steel bodkin punching through thin material left-to-right, peeled fibres and long compressed silver-blue wake behind the point. ROW 4: Starlit arrow rain: three staggered descending moon-silver arrowheads punching down at different heights, ice-bright dust and pale falling flecks."
+  },
+  {
+    "key": "warrior-2",
+    "ids": [
+      20,
+      21,
+      22,
+      23
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: A worn blackened steel armour plate buckles apart at the rivet, jagged bent lips reveal bright bare steel and rusty chips spring free. ROW 2: Battle cry: low expanding buff dust pressure wave drives grit and pebbles outward around an empty caster origin; no figure or face. ROW 3: Siphoning slash: garnet aura is pulled backward in a curling viscous red ribbon, dark metallic fragments following into the core, magical and bloodless. ROW 4: Seismic wave: a low rolling ridge of layered shale travelling sideways in a wave, overlapping shelves thrust upward in sequence, collapsing gravel behind."
+  },
+  {
+    "key": "shadow-2",
+    "ids": [
+      24,
+      25,
+      26,
+      27
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: A black thrown dagger tip sheds olive poison, oily translucent droplets stretching on impact and springing free. ROW 2: Smokeblade: a sweeping cut passes through a bank of dark smoke leaving folded violet shear layers and ash caught in the wake. ROW 3: Assassination contact: an almost invisible narrow edge slipping between steel scales, a brief pale nickel glint in a deep puncture and just two loosened fragments. ROW 4: Shadow veil: soft dark feather barbs wrapped in indigo smoke fold inward around a hollow sheltered centre then dissolve in strands."
+  },
+  {
+    "key": "paladin-2",
+    "ids": [
+      28,
+      29,
+      30,
+      31
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Sanctuary: warm honey light coming through a low wreath of textured gold leaf and curling sacred parchment, paper fibres lifting. ROW 2: Divine chain: a length of real ornate bronze chain whipping tight on the diagonal, individual oval links interlocking in perspective; burrs and gilt dust fall. ROW 3: Faith resolve: fragments of a small antique gilded shield crest draw together, embossed lion metal relief catches warm light. ROW 4: Purification: a slim column of ivory light washing pale ash upward in translucent ribbons through a few soft glowing feather filaments."
+  },
+  {
+    "key": "mage-2",
+    "ids": [
+      32,
+      33,
+      34,
+      35
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Flame field: a low crawling front of orange fire, charcoal breaking apart beneath many small tongues of fire, glowing embers drift up. ROW 2: Frost prison: jagged translucent ice bars growing inward from either side, refracted cold light, chipped points collide, traces of freezing vapour. ROW 3: Arcane focus: antique vellum folio fragments curl and spiral into a concentrated violet light, deckled edges and subtle unreadable luminous ink. ROW 4: Mana barrier: a curved translucent blue-violet lens of liquid magic deforms under one impact, rippling layers and iridescent reflections spread sideways like struck glass. No hexagons."
+  },
+  {
+    "key": "archer-2",
+    "ids": [
+      36,
+      37,
+      38,
+      39
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: An explosive arrowhead breaks open in a compact amber ignition, blackened wood splinters pitch out from the blast and sparks trail behind. ROW 2: Marked shot: a gilt hunting arrow bites and leaves a luminous ochre notch, flaking gold paint clings to the splintered notch; no crosshair. ROW 3: Venom snare: a sprung, dark twisted vine squeezing a soft pocket of translucent olive-green poison near the floor; three droplets arc away. ROW 4: Focused shot: a tightly aligned silver needle-tipped arrow punches a neat narrow exit through layered bark, straight pale fibre and one isolated shaft splinter."
+  },
+  {
+    "key": "warrior-3",
+    "ids": [
+      40,
+      41,
+      42,
+      43
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Hook cut: the hooked tip of a battered steel weapon rips a curled strip of iron outward from cracked armour with a few hot copper flakes. ROW 2: Rock surge: multiple chunky brown and slate boulders surge obliquely from the earth, their layered granular faces tumbling through dirt. ROW 3: Iron counter: an incoming edge skitters on a curved shield rim, a second sharp steel contact rebounds back; cold silver motes. ROW 4: Falling star cleave: a powerful downward iron strike strikes dark stone, excavating a small warm-lit notch and a fan of deep, heavy basalt chips."
+  },
+  {
+    "key": "shadow-3",
+    "ids": [
+      44,
+      45,
+      46,
+      47
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Jade dagger: thin translucent jade blade splinters release viscous emerald venom and tiny mineral needles. ROW 2: Mist veil: silver-lilac mist folds across the origin in two sideways receding banks around a briefly exposed blade notch. ROW 3: Crimson ambush: two very short staggered cuts erupt from wine-red smoke, black-iron flakes skid forward, narrow scarlet reflections. ROW 4: Night raven: separated ebony crow feathers and loose individual barbs spill from a curving dark wing-shaped impact, cool violet rim light."
+  },
+  {
+    "key": "paladin-3",
+    "ids": [
+      48,
+      49,
+      50,
+      51
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Solar spear point, filigree bronze aflame with honey sunlight, makes one horizontal puncture and sprays gold leaf forward. ROW 2: Silver sanctuary: luminous silver filigree relic fragments breathing out a pearly pool of soft light, moonlit frost dust floats up, cool not yellow. ROW 3: Judgment hammer: heavy square-faced engraved golden hammer impact compresses stone under it, granular chips roll out around a broad dent. ROW 4: Seraph spear: white-gold spear point passes through, soft white wing feathers stream backward off the shaft and catch the light."
+  },
+  {
+    "key": "mage-3",
+    "ids": [
+      52,
+      53,
+      54,
+      55
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Ice shards: a fast oblique cluster of long clear azure splinters bursts into refractive ice needles and bruised snow mist, no book or cage. ROW 2: Cinder ring: an irregular broken wreath of red-hot coal and ember dust spreads low outwards, localized tongues of flame in separate patches. ROW 3: Forked lightning: photographic branching blue-white dielectric plasma splits left and right into tree-like fine streamers, two unequal contact footpoints, short-lived sparks. ROW 4: Blue comet: a frozen blue-white comet nucleus with a long wispy cyan tail plummets from upper right to lower left, glittering ice debris lifts at the point of impact."
+  },
+  {
+    "key": "archer-3",
+    "ids": [
+      56,
+      57,
+      58,
+      59
+    ],
+    "cols": 4,
+    "rows": 4,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. Make exactly one SQUARE atlas, an exact 4 COLUMN by 4 ROW equally sized invisible grid of sixteen images. Each ROW is its own skill sprite animation, from left to right: (1) initiated contact small identifiable silhouette, (2) peak with concentrated mass and detail, (3) release with separate spreading material, (4) smaller but still visible aftermath wisps and returning fragments. Keep the origin at horizontal middle and 60 percent down the tile, no neighbouring cells touching. Make the four poses of each row genuinely progress. Do not show a single effect spread across cells. Row directives top to bottom: ROW 1: Wind feather: a long tawny flight feather rotates along a passing arrow wake, separated pale green barbs ride a slipstream. ROW 2: Twilight rain: low sun illuminates a staggered shower of descending dark arrowheads with fine rose-gold fletching dust near the ground. ROW 3: Frost snare: a twisted real hunting cord crusted with clear blue ice pulls tight near the floor and sheds snapped icicle fragments. ROW 4: Phoenix arrow: fiery bird-shaped fletching peels away from a glowing arrowhead as a spray of copper-gold feathers with detailed barbs and ember tips."
+  },
+  {
+    "key": "crushing-combo",
+    "ids": [
+      1
+    ],
+    "cols": 4,
+    "rows": 3,
+    "prompt": "High resolution, 4:3 landscape game VFX flipbook on pure BLACK matte. Precisely a FOUR-column, THREE-row equal invisible grid of 12 separate square images, read across rows in time. Paint ONLY the short-lived free-floating impact effects of a fantasy greatsword combo striking an invisible target. The target is invisible and the weapons are outside frame. No character, no body, NO ARMOUR OBJECT, NO SHOULDERPLATE, no slab, no shield, no surface or background. Art direction: macro slow-motion footage of flint and worn steel fragmenting into irregular torn wafer-thin, twisted chrome shavings, gritty pale friction dust, short fans of red-hot sparks where two surfaces dragged; a distinct sharp gouge suggested by two asymmetric ragged BURRS with a black narrow opening, not by drawing a line. The object's main bulk is NEVER pictured, only the little bits peeled off. A visible tangible impact plume in each tile, favor bright silver flakes against a few copper pinpricks, with tiny fine striations to give the viewer a sense of speed; no broad neon trails, no x, no lines crossing, no stars/beams or stylised logo. Sequence: row 1 a glancing cut ejects the first few bent shavings to one side, row 2 a slightly offset second scrape kicks heavier curled flakes and spatters sparks from the same contact, row 3 a third shorter glancing impact sends the last splinters sideways and they settle. Tight localized silhouette, same camera and contact pivot, natural asymmetry, isolated on perfectly even pure black 0,0,0 with generous margins. Sharp, photoreal material photography fused with high-budget game impact art; no text, labels or panels."
+  },
+  {
+    "key": "earthsplit",
+    "ids": [
+      2
+    ],
+    "cols": 4,
+    "rows": 3,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. LANDSCAPE 4:3 atlas, precisely FOUR COLUMNS and THREE ROWS OF SQUARE CELLS. Twelve separately painted sequential animation cels OF THE SAME EFFECT, reading left-to-right then top-to-bottom. Treat it like a high-budget VFX breakdown still. First row builds and makes contact, second row ruptures and fragments, third row material falls and dissipates; last frame preserve some visible residue. Same contact point in centre at 60% down each tile and same nominal scale; a localized effect with black space all around every cell. No environmental establishing shot; only the transient physical effect. Subject: Earth splitting under a greatsword ground strike seen at a low isometric 3/4 angle. A hairline seam breaks through compact brown shale, widens into an actual deep dark gap, chunky strata lift on both sides exposing fractured sedimentary cliffs, bits of coarse dirt arc upward then fall back; fine tan dust settles into a wide irregular fissure. Render tactile earth and the dark cavity itself. Never use a line to represent a crack. No magical light, lava or lava lines."
+  },
+  {
+    "key": "frozen-tome",
+    "ids": [
+      13
+    ],
+    "cols": 4,
+    "rows": 3,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. LANDSCAPE 4:3 atlas, precisely FOUR COLUMNS and THREE ROWS OF SQUARE CELLS. Twelve separately painted sequential animation cels OF THE SAME EFFECT, reading left-to-right then top-to-bottom. Treat it like a high-budget VFX breakdown still. First row builds and makes contact, second row ruptures and fragments, third row material falls and dissipates; last frame preserve some visible residue. Same contact point in centre at 60% down each tile and same nominal scale; a localized effect with black space all around every cell. No environmental establishing shot; only the transient physical effect. Subject: Frost spell from a grimoire: actual wind-torn thin vellum leaves, curling and folding in perspective with blue-black ancient ink and worn brown binding thread; ice nucleates along the deckled paper fibres into transparent angular blue ice fans, the frostbitten leaves shatter into small translucent flakes of hoarfrost. Oblique book-spine detail briefly visible, not a rigid rectangular book facing the camera; fluttering asymmetrical edges. Pale glacial cyan with blue-white rimlight."
+  },
+  {
+    "key": "lightning-chapter",
+    "ids": [
+      14
+    ],
+    "cols": 4,
+    "rows": 3,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. LANDSCAPE 4:3 atlas, precisely FOUR COLUMNS and THREE ROWS OF SQUARE CELLS. Twelve separately painted sequential animation cels OF THE SAME EFFECT, reading left-to-right then top-to-bottom. Treat it like a high-budget VFX breakdown still. First row builds and makes contact, second row ruptures and fragments, third row material falls and dissipates; last frame preserve some visible residue. Same contact point in centre at 60% down each tile and same nominal scale; a localized effect with black space all around every cell. No environmental establishing shot; only the transient physical effect. Subject: One localized natural lightning discharge with ultraviolet fringe, white hot irregular leader reaching downward from near the top to one focal impact, several hair-thin dendritic side branches and electric streamers, brief violet ionized haze and angular molten sand at its base. Show leader forming, bright return stroke, flickering shorter side streamers, and decaying corona. Natural tortuous filament at many scales, not a zigzag logo or wide flat bolt. No lettering, ground scenery or sky."
+  },
+  {
+    "key": "meteor-finale",
+    "ids": [
+      15
+    ],
+    "cols": 4,
+    "rows": 3,
+    "prompt": "Production RPG impact VFX raster flipbook, high-end physically detailed hand-painted/photographically informed miniature material study, readable silhouette at mobile game scale, selective warm and cool bounce light, colour and volume inside the subject. No UI, numbers, captions, text, labels, characters, border, tile outlines, vector graphics, flat symbols or rays. No background scene, no rectangular platforms or backplates. Orthographic 3/4 side game camera, stable center contact and consistent scale, broad breathing room in EVERY tile. Highest output resolution. Source is a matting pass: completely uniform solid PURE BLACK background RGB 0,0,0 over the whole sheet, no checkerboard. Deep material shadows are internal to the subject. Every tile is a different drawing. Leave a clear black margin between all cells. LANDSCAPE 4:3 atlas, precisely FOUR COLUMNS and THREE ROWS OF SQUARE CELLS. Twelve separately painted sequential animation cels OF THE SAME EFFECT, reading left-to-right then top-to-bottom. Treat it like a high-budget VFX breakdown still. First row builds and makes contact, second row ruptures and fragments, third row material falls and dissipates; last frame preserve some visible residue. Same contact point in centre at 60% down each tile and same nominal scale; a localized effect with black space all around every cell. No environmental establishing shot; only the transient physical effect. Subject: A single rugged dark iron meteor with brilliant orange cracks and a dense incandescent fire wake comes down diagonally FROM UPPER RIGHT TOWARD THE REGISTERED CENTRE; its recognizable pitted rock core reaches the same central point, splits dynamically into tumbling rough molten chunks, a localized dirty fireball and small dusty contact ejecta settle to cinders. Distinct physical stages entering, first contact, baked-rock fragmentation and cooling fallout, high-speed cinematic fantasy VFX. No simple streaks, rays or symbols."
+  },
+  {
+    "key": "costume-materials",
+    "cols": 3,
+    "rows": 3,
+    "prompt": "A material sprite atlas for realistic high-end fantasy RPG special effects compositing. SQUARE 3 by 3 atlas, nine individual isolated tiny impact fragments on a totally flat pure black matte, equally spaced in invisible aligned cells. No samples touch. Large black gaps on all sides; one fragment per cell, not a pile, no labels or outlines or swatches, no glow disc. Macro studio photography, natural asymmetry, raking light reveals surfaces at thumbnail scale. Top row left to right: (1) a longer curling spiral shaving of scraped pale steel with a folded jagged tip; (2) a flaky piece of layered earthy grey shale, unevenly chipped edges; (3) one jagged translucent aqua ice splinter with internal fissures and dendritic hoarfrost. Middle row: (4) one burnt charcoal fleck with a tiny irregular living orange glow trapped in its cracks; (5) a long ragged wood splinter with torn fibres; (6) a small soft white feather fragment with distinguishable broken barbs and bent shaft. Bottom row: (7) one skinny, twisting, torn strip of old vellum, curled like a loose S fibre, NEVER triangular; (8) a tiny glossy jade liquid droplet splashing apart with a tail; (9) a thin rose-gold metal leaf curl, battered and translucent at the edges. Consistent scale, dark neutral background RGB 0,0,0 throughout all cells, no shadows outside sprites. Production-ready high resolution material photography."
+  },
+  {
+    "key": "earth-ejecta",
+    "ids": [
+      2,
+      23
+    ],
+    "prompt": "undefined\n"
+  }
+]

@@ -1,0 +1,87 @@
+import {rankedAction} from './rank-simulation.js';
+import {worldTrial} from './world-trial.js';
+function reply(status, data) {
+ return Response.json(data, {status, headers: {'Cache-Control':'private, no-store'}});
+}
+const reasons=new Set(['욕설·괴롭힘','광고·도배','개인정보 노출','기타']);
+const normalize=value=>String(value||'').normalize('NFKC').toLowerCase();
+// Match unambiguous expressions, including punctuation between Korean syllables.
+export function prohibitedChat(text) {
+ const compact=normalize(text).replace(/[\s\p{P}\p{Cf}]/gu,'');
+ return ['씨발','시발놈','개새끼','병신새끼','꺼져죽어','죽여버리겠'].some(word=>compact.includes(word));
+}
+export async function community(request,env,path) {
+ const owner=request.headers.get('oai-authenticated-user-id'),db=env.DB;
+ if(!owner)return reply(401,{error:'로그인이 필요합니다.'});
+ const url=new URL(request.url);
+ if(!await db.prepare('SELECT 1 FROM nicknames WHERE owner=?').bind(owner).first())return reply(403,{error:'닉네임을 등록해 주세요.'});
+ if(path==='/api/community/worldboss')return worldTrial(request,db,owner,reply);
+ if(path==='/api/community/roster' && request.method==='GET'){
+  const guild=await db.prepare('SELECT m.guild_key,g.notice FROM chat_members m LEFT JOIN chat_guilds g ON g.guild_key=m.guild_key WHERE m.owner=?').bind(owner).first();
+  if(!guild?.guild_key)return reply(200,{guild:null,rows:[]});
+  const {results}=await db.prepare(`SELECT n.name, n.owner=? AS mine, m.role,
+    p.level,p.job,p.outfit,k.current_power AS power FROM chat_members m JOIN nicknames n ON n.owner=m.owner
+    JOIN chat_guilds g ON g.guild_key=m.guild_key LEFT JOIN raid_profiles p ON p.owner=m.owner
+    LEFT JOIN ranked_progress k ON k.owner=m.owner WHERE m.guild_key=? ORDER BY mine DESC,CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END,n.name`).bind(owner,guild.guild_key).all();
+  return reply(200,{guild:guild.guild_key,notice:guild.notice,rows:results});
+ }
+ if(path==='/api/community/guild-notice'&&request.method==='POST'){
+  if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return reply(403,{error:'게임에서 다시 시도해 주세요.'});
+  if(!request.headers.get('Content-Type')?.startsWith('application/json'))return reply(415,{error:'JSON 요청이 필요합니다.'});
+  const body=await request.json().catch(()=>null),notice=typeof body?.notice==='string'?body.notice.trim():'';
+  if(!notice||Array.from(notice).length>120||prohibitedChat(notice))return reply(400,{error:'공지를 1~120자로 입력하고 금칙어를 확인해 주세요.'});
+  const updated=await db.prepare(`UPDATE chat_guilds SET notice=? WHERE guild_key=(SELECT guild_key FROM chat_members WHERE owner=? AND role IN ('leader','officer')) RETURNING guild_key`).bind(notice,owner).first();
+  return updated?reply(200,{ok:true}):reply(403,{error:'길드장과 운영진만 공지를 작성할 수 있습니다.'});
+ }
+ if(path==='/api/community/arena' && request.method==='POST'){
+  if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return reply(403,{error:'게임에서 다시 시도해 주세요.'});
+  if(!request.headers.get('Content-Type')?.startsWith('application/json'))return reply(415,{error:'JSON 요청이 필요합니다.'});
+  const data=await request.json().catch(()=>null);
+  if(typeof data?.id!=='string'||!/^[a-f0-9-]{36}$/i.test(data.id)||typeof data.name!=='string'||Array.from(data.name).length>12)return reply(400,{error:'상대를 선택해 주세요.'});
+  const receipt=()=>db.prepare('SELECT result FROM arena_results WHERE owner=? AND id=?').bind(owner,data.id).first();
+  const prior=await receipt();if(prior)return reply(200,JSON.parse(prior.result));
+  const mine=await db.prepare('SELECT sheet FROM ranked_progress WHERE owner=?').bind(owner).first();
+  const target=await db.prepare('SELECT n.owner,n.name,r.sheet FROM nicknames n JOIN ranked_progress r ON n.owner=r.owner WHERE n.name_key=? AND n.owner<>?').bind(normalize(data.name),owner).first();
+  if(!mine||!target)return reply(404,{error:'인증된 대결 기록을 찾을 수 없습니다.'});
+  const fighter=rankedAction(JSON.parse(target.sheet),{action:'socialFighter'}).fighter;
+  const now=Date.now(),state=JSON.parse(mine.sheet);state.seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  const result={id:data.id,name:target.name,...rankedAction(state,{action:'socialDuel',enemy:fighter},now)};
+  const wrote=await db.prepare(`INSERT INTO arena_results(owner,id,opponent,at,result) SELECT ?,?,?,?,?
+   WHERE NOT EXISTS(SELECT 1 FROM arena_results WHERE owner=? AND at>?) ON CONFLICT DO NOTHING RETURNING id`)
+   .bind(owner,data.id,target.owner,now,JSON.stringify(result),owner,now-1000).first();
+  if(!wrote){const other=await receipt();return other?reply(200,JSON.parse(other.result)):reply(429,{error:'잠시 후 대결해 주세요.'})}
+  await db.prepare('DELETE FROM arena_results WHERE owner=? AND at<?').bind(owner,now-2*86400000).run();
+  return reply(200,result);
+ }
+ if(path==='/api/community/arena' && request.method==='GET'){
+  const {results}=await db.prepare(`SELECT n.name,r.current_power AS power,p.job,p.level,p.outfit,p.portrait FROM ranked_progress r JOIN nicknames n ON n.owner=r.owner
+    LEFT JOIN raid_profiles p ON p.owner=r.owner WHERE r.owner<>? AND r.current_power>0
+    ORDER BY ABS(r.current_power-COALESCE((SELECT current_power FROM ranked_progress WHERE owner=?),0)),n.name LIMIT 5`).bind(owner,owner).all();
+  return reply(200,{rows:results});
+ }
+ if(path!=='/api/chat/moderation')return reply(404,{error:'요청을 찾을 수 없습니다.'});
+ if(request.method==='GET'){
+  const {results}=await db.prepare('SELECT n.name FROM chat_blocks b JOIN nicknames n ON n.owner=b.blocked WHERE b.owner=? ORDER BY n.name').bind(owner).all();
+  return reply(200,{names:results.map(r=>r.name)});
+ }
+ if(request.method!=='POST')return reply(405,{error:'지원하지 않는 요청입니다.'});
+ if(request.headers.get('Origin') && request.headers.get('Origin')!==url.origin)return reply(403,{error:'게임에서 다시 시도해 주세요.'});
+ if(!request.headers.get('Content-Type')?.startsWith('application/json'))return reply(415,{error:'JSON 요청이 필요합니다.'});
+ const body=await request.json().catch(()=>null);
+ if(body?.action==='unblock' && typeof body.name==='string'){
+  await db.prepare('DELETE FROM chat_blocks WHERE owner=? AND blocked=(SELECT owner FROM nicknames WHERE name_key=?)').bind(owner,normalize(body.name)).run();
+  return reply(200,{ok:true});
+ }
+ if(!Number.isSafeInteger(body?.id)||body.id<1||!['block','report'].includes(body.action))return reply(400,{error:'메시지를 선택해 주세요.'});
+ const msg=await db.prepare(`SELECT sender FROM chat_messages WHERE id=? AND sender<>? AND
+   (channel='world' OR (channel='guild' AND guild_key=(SELECT guild_key FROM chat_members WHERE owner=?))
+   OR (channel='whisper' AND recipient=?))`).bind(body.id,owner,owner,owner).first();
+ if(!msg)return reply(404,{error:'해당 메시지를 확인할 수 없습니다.'});
+ if(body.action==='block'){
+  await db.prepare('INSERT OR IGNORE INTO chat_blocks(owner,blocked) VALUES(?,?)').bind(owner,msg.sender).run();
+ }else{
+  if(!reasons.has(body.reason))return reply(400,{error:'신고 사유를 선택해 주세요.'});
+  await db.prepare('INSERT OR IGNORE INTO chat_reports(message_id,reporter,reason,created_at) VALUES(?,?,?,?)').bind(body.id,owner,body.reason,Date.now()).run();
+ }
+ return reply(200,{ok:true});
+}

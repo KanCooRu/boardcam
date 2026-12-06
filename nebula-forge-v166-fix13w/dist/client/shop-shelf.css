@@ -1,0 +1,45 @@
+/* Shop shelves: a labelled shelf, small cells (picture with amount, name, price button), corner badges. */
+.shelf{margin:0 0 12px}
+.shelf-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;padding:0 2px}
+.shelf-head h3{margin:0;padding:3px 12px;border:1px solid #8a6c4c;border-radius:6px;background:linear-gradient(#4a3a2c,#33281f);color:#f6e3bd;font-size:14px;line-height:1.3}
+.shelf-head>span{display:inline-flex;align-items:center;gap:4px;color:#b9abc5;font-size:12px;white-space:nowrap}
+.shelf-head time{color:#8fe0a0;font-variant-numeric:tabular-nums}
+.shelf-link{display:inline-flex;align-items:center;gap:2px;margin:0;padding:3px 6px;border:0;background:none;color:#f5d595;font-size:12px}
+.shelf-grid{display:grid;gap:6px}
+.shelf-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shelf-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shelf-cell{position:relative;display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;margin:0;padding:6px 4px 5px;border:1px solid #74604d8c;border-radius:8px;background:linear-gradient(#2d2735,#221d29);color:#f3e6ce;text-align:center}
+.shelf-icon{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:8px;background:radial-gradient(circle at 50% 40%,#4b3f5e,#2a2333)}
+.shelf-icon .art,.shelf-icon img{width:38px;height:38px;object-fit:contain}
+.shelf-icon>b{position:absolute;right:-4px;bottom:-4px;padding:0 4px;border-radius:5px;background:#120e17d9;color:#fff2d6;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Names are never cut: they wrap (by word) and every cell keeps room for two lines so the buttons line up. */
+.shelf-cell>strong{display:grid;align-items:center;max-width:100%;min-height:2.6em;color:#eadff0;font-size:12px;font-weight:600;line-height:1.3;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.shelf-cell>.gold-button,.shelf-cell>.shelf-price{width:100%;min-height:30px;margin:2px 0 0;padding:0 2px;border-radius:6px;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:2px}
+.shelf-gem{width:15px!important;height:15px!important;flex:none}
+.shelf-badge{position:absolute;top:-5px;right:-3px;z-index:1;padding:1px 5px;border:1px solid #f1c986;border-radius:9px;background:#7b2334;color:#fff2d6;font-size:11px;font-style:normal;line-height:1.3;font-variant-numeric:tabular-nums}
+/* Diamond cells: larger picture, amount under it, price as a plain gold strip. */
+.shelf-gems{cursor:pointer;font:inherit}
+.shelf-gems .shelf-icon{width:64px;height:58px;background:none}
+.shelf-gems .shelf-icon .art,.shelf-gems .shelf-icon img{width:60px;height:54px}
+.shelf-gems{gap:3px}.shelf-gems>.shelf-amount{color:#9fe3ff;font-size:16px;line-height:1.2;font-variant-numeric:tabular-nums}
+.shelf-gems>.shelf-price{background:linear-gradient(#f4d995,#d6a957);color:#2a1c0e;font-weight:700}
+/* Package cards: title bar, contents as icon tiles, picture and price on the right. */
+.shelf-pack{display:grid;grid-template-columns:minmax(0,1fr) 92px;grid-template-rows:auto 1fr;gap:6px 8px;margin:0 0 8px;padding:8px;border:1px solid #8a6c4c;border-radius:10px;background:linear-gradient(110deg,#3a2f2a,#2a2330 60%)}
+.shelf-pack>header{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.shelf-pack h3{margin:0;color:#ffe3a8;font-size:15px;line-height:1.3}
+.shelf-pack header small{color:#cdb9a0;font-size:12px;white-space:nowrap}
+.shelf-pack-items{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;margin:0;padding:0;list-style:none}
+.shelf-pack-items li{display:grid;justify-items:center;gap:6px;width:52px}
+.shelf-pack-items .shelf-icon{width:44px;height:44px}
+.shelf-pack-items .shelf-icon .art,.shelf-pack-items .shelf-icon img{width:34px;height:34px}
+.shelf-pack-items small{max-width:56px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;color:#cfc4db;font-size:11px;line-height:1.2}
+.shelf-pack-buy{display:grid;justify-items:center;align-content:end;gap:4px}
+.shelf-pack-buy img{width:64px;height:64px;object-fit:contain}
+.shelf-pack-buy .shelf-price{width:100%;min-height:34px;margin:0;padding:0 4px;font-size:14px;white-space:nowrap}
+.shelf-empty{margin:0;padding:24px 8px;text-align:center;color:#cfc4db;font-size:var(--min-label,13px)}
+@media(max-width:359px){.shelf-grid{gap:4px}.shelf-icon{width:40px;height:40px}.shelf-icon .art,.shelf-icon img{width:32px;height:32px}.shelf-cell>.gold-button{font-size:12px}.shelf-pack{grid-template-columns:minmax(0,1fr) 82px}.shelf-pack-items li{width:46px}}
+.shelf-head h3 img,.shelf-head h3 .art{width:18px;height:18px;vertical-align:-3px}
+.shelf-cell>.gold-button img,.shelf-cell>.gold-button .art{width:16px;height:16px;flex:none}
+.shelf-source{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;margin:2px 0 0;padding:8px;border:1px dashed #74604d99;border-radius:8px;background:none;color:#d9cbe2;font-size:var(--min-label,13px)}
+#content .nebula-shop-tabs{margin-bottom:10px}
+.shelf-badge.first-buy{right:auto;left:50%;transform:translateX(-50%);white-space:nowrap}

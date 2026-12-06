@@ -1,0 +1,93 @@
+/* A single ceremonial hall for player, guild and training standings. */
+.ui-renewal .dialog:has(.rank-gallery) {overflow:hidden;border-color:#9e7e53}
+#content:has(>.rank-gallery) {padding:0;scroll-padding:6px 112px;background:#191923}
+.rank-gallery {color:#f0e6d4;isolation:isolate;background:linear-gradient(135deg,#252532,#181721 65%);font-variant-numeric:tabular-nums}
+.rank-gallery * {box-sizing:border-box}
+.rank-hall {position:relative;isolation:isolate;overflow:hidden;height:clamp(225px,37dvh,324px);margin:0;border-bottom:2px solid #a6875a;background:#132431}
+.rank-hall::before {content:"";position:absolute;z-index:-2;inset:0;background:linear-gradient(0deg,#0e0b1680,transparent 50%),url("./assets/ranking/celestial-hall.webp") center 45% / cover no-repeat}
+.rank-hall header {position:absolute;inset:0 0 auto;text-align:center;padding:11px 6px 18px;background:linear-gradient(#101322cf,transparent);z-index:2;pointer-events:none}
+.rank-hall h3 {display:flex;align-items:center;justify-content:center;gap:9px;margin:0;color:#fff0ca;font-size:clamp(17px,4.4vw,22px);letter-spacing:.015em;line-height:1.3;text-shadow:0 2px 5px #100e13}
+.rank-hall h3::before,.rank-hall h3::after {content:"";width:25px;height:1px;background:linear-gradient(90deg,transparent,#f1ca85)}
+.rank-hall h3::after {transform:rotate(180deg)}
+.rank-hall header small {display:block;margin-top:3px;color:#f0e3c8;font-weight:650;font-size:13px;text-shadow:0 1px 4px black}
+.rank-podium {position:absolute;inset:48px 3% 0;display:grid;grid-template-columns:1fr 1.13fr 1fr;align-items:end;gap:3px}
+.rank-seat {--metal:#d2a16e;--cap:#cf9767;--stone:#523a32;--rise:60px;--deck:clamp(15px,4.4vw,23px);position:relative;min-width:0;display:flex;height:88%;flex-direction:column;justify-content:flex-end;align-items:center}
+.seat-center {--rise:76px;height:100%;z-index:1}
+.seat-left {--rise:66px;height:89%}
+.seat-right {height:84%}
+.medal-silver {--metal:#c2d6e2;--cap:#a5bdcc;--stone:#3b515e}
+.medal-gold {--metal:#ffdb88;--cap:#e7c37b;--stone:#6a4a27}
+.rank-figure {position:relative;z-index:1;width:100%;flex:1;min-height:0;container-type:size;display:grid;place-items:end center}
+.rank-figure:has(.rank-champion)::before {content:"";position:absolute;left:50%;bottom:calc(var(--deck)*.49);transform:translate(-50%,50%);width:min(58cqw,40cqh);height:clamp(3px,5cqh,8px);background:radial-gradient(ellipse,#302119b8 10%,#35271c75 42%,transparent 74%);pointer-events:none}
+.rank-champion {position:absolute;left:50%;bottom:calc(var(--deck)*.49);width:min(var(--width-fit),calc(var(--height-fit) - var(--deck)*.65));height:auto;max-width:none;transform:translate(var(--foot-x),var(--foot-gap));filter:drop-shadow(0 1px 1px #100d1328)}
+.rank-figure .rank-portrait {position:relative;width:clamp(43px,16vw,70px);height:auto;margin-bottom:var(--deck);aspect-ratio:1}
+.rank-plinth {position:relative;flex:none;min-height:var(--rise);width:100%;padding:3px 3px 4px;border:1px solid color-mix(in srgb,var(--metal),#201825 55%);border-top:2px solid var(--metal);text-align:center;background:linear-gradient(110deg,#ffffff12,transparent 28% 70%,#090a1550),linear-gradient(var(--stone),#201b25);box-shadow:inset 0 0 0 3px #211c2526}
+.rank-plinth::before {content:"";position:absolute;bottom:100%;margin-bottom:2px;left:-1px;right:-1px;height:var(--deck);clip-path:polygon(10% 0,90% 0,100% 100%,0 100%);background:linear-gradient(100deg,#fff4da28,transparent 45%,#392b2838),linear-gradient(to bottom,var(--cap),var(--metal) 92%,var(--cap) 94%);box-shadow:inset 0 1px 0 #fff4d971}
+.rank-plinth strong,.rank-plinth b {display:block;position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-plinth strong {color:#fff5df;font-size:clamp(13px,3.6vw,16px);line-height:1.45}
+.rank-plinth b {color:var(--metal);font-size:clamp(13px,3.5vw,16px);line-height:1.35}
+.rank-medal {display:table;position:relative;margin:0 auto 2px;padding:1px 7px;border:1px solid var(--metal);border-radius:6px;background:linear-gradient(#383036,#201820);color:var(--metal);font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap;box-shadow:0 1px 2px #151018}
+.rank-seat.vacant {--metal:#88817b;--cap:#766d65;--stone:#494344;opacity:.55}
+.rank-standard {--cloth:#315563;--shade:#132b3d;position:relative;display:grid;place-items:center;background:linear-gradient(115deg,var(--cloth),var(--shade) 48%,var(--cloth));color:#ffe0a1;border-top:3px solid #ebc580;clip-path:polygon(0 0,100% 0,95% 78%,50% 100%,5% 78%);text-shadow:0 2px 3px #1f1825}
+.standard-1 {--cloth:#743844;--shade:#45222d}.standard-2 {--cloth:#705081;--shade:#38243e}.standard-3 {--cloth:#456c51;--shade:#263c31}.standard-4 {--cloth:#85613d;--shade:#483327}.standard-5 {--cloth:#46668b;--shade:#293956}
+.rank-standard i {display:grid;place-items:center;width:66%;aspect-ratio:1;border:1px solid #dbb468b5;border-radius:50%;font-family:serif;font-weight:800;font-style:normal}
+.rank-figure .rank-standard {height:min(88%,104px);aspect-ratio:3/4;align-self:center;font-size:28px}
+.rank-figure .rank-standard {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding-bottom:9px;filter:drop-shadow(0 2px 3px #121019)}
+.rank-figure .rank-standard::before {content:"";width:63%;max-height:52%;aspect-ratio:1;background:url("./assets/haven-guild.webp") center / contain no-repeat}
+.rank-gallery[data-board=training] .rank-figure .rank-standard::before {background-image:url("./assets/haven-worldBoss.webp")}
+.rank-figure .rank-standard i {width:auto;aspect-ratio:auto;border:0;font-size:17px;line-height:1}
+.rank-seal {display:grid;place-items:center;border:1px solid #b6915f;color:#ecd4a3;background:radial-gradient(circle,#506572,#1a202e 75%);border-radius:50%}
+.rank-figure .rank-seal {width:54px;height:54px;font-size:27px;align-self:center}
+.rank-list {padding:8px 10px 4px;display:grid;gap:4px}
+.rank-line {min-height:50px;display:grid;grid-template-columns:minmax(28px,auto) 34px minmax(0,1fr) auto;gap:9px;align-items:center;padding:5px 10px;color:#f3e6ce;border:1px solid #74604d85;border-radius:7px;background:linear-gradient(110deg,#39333a,#2b2831 58%,#363039)}
+.rank-position {color:#e3c595;text-align:center;font-size:15px;white-space:nowrap}
+.rank-icon {position:relative;width:34px;height:34px}
+.rank-icon>* {display:grid;width:100%;height:100%}
+.rank-portrait {border:1px solid #ac9065;border-radius:6px;object-fit:cover;object-position:center}
+.rank-icon .rank-standard {font-size:14px}
+.rank-identity {min-width:0}
+.rank-identity strong {display:block;color:inherit;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.rank-value {color:#f5d595;font-size:15px;white-space:nowrap}
+.rank-dock {position:sticky;z-index:3;bottom:0;display:grid;gap:7px;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:#201b27;border-top:1px solid #95764f;box-shadow:0 -6px 12px #1210194d}
+.rank-personal {background:linear-gradient(100deg,#683642,#442332);border:1px solid #b79164;color:#fbedda}
+.rank-personal small {display:block;color:#e3c3a7;font-size:12px;line-height:1.25}
+.rank-unplaced {display:flex;align-items:center;justify-content:space-between;min-height:40px;gap:8px;padding:6px 12px;border-radius:6px;font-size:14px}
+.rank-unplaced span {color:#f1d5b5}
+.rank-tabs {display:flex;gap:3px;padding:3px;border:1px solid #675045;border-radius:7px;background:#18151f}
+.rank-tabs button {flex:1;min-height:40px;color:#d8cabc;font-size:15px;font-weight:700;border-radius:5px}
+.rank-tabs button[aria-pressed=true] {background:linear-gradient(#e5ca95,#cda970);color:#30222a;box-shadow:inset 0 0 0 1px #f6e2b0}
+.rank-message {padding:14px 12px;margin:0;text-align:center;font-size:15px;color:#e1d3c3}
+.rank-message button {color:#ffe0a4;text-decoration:underline;font-size:inherit}
+.rank-gallery .tower-rank-entry {position:static;margin:0;padding:0;background:none}
+@media(max-width:359px){.rank-line{gap:5px;padding-inline:6px}.rank-identity strong,.rank-value{font-size:14px}.rank-podium{inset-inline:2%}.rank-list,.rank-dock{padding-inline:6px}}
+@media(max-height:550px){.rank-hall{height:184px}.rank-podium{top:32px}.rank-hall header{padding:4px 6px}.rank-hall header small{display:inline;margin-left:6px}.rank-hall h3{display:inline-flex;font-size:16px}.rank-tabs button{min-height:35px}}
+
+/* fix13h: tapping a knight opens its public card */
+.rank-seat[data-player],.rank-line[data-player]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rank-line[data-player]:active,.rank-seat[data-player]:active .rank-plinth{filter:brightness(1.15)}
+.rank-line[data-player]:focus-visible,.rank-seat[data-player]:focus-visible{outline:2px solid #ffe3a3;outline-offset:2px}
+.rank-player{display:grid;gap:10px;padding:2px 2px 6px;color:#f3e6ce}
+.rank-player .rp-hero{--deck:14px;position:relative;height:210px;container-type:size;border-radius:12px;overflow:hidden;display:grid;place-items:end center;
+ background:radial-gradient(ellipse at 50% 85%,color-mix(in srgb,var(--rp-color) 35%,transparent),transparent 60%),linear-gradient(#2a1f36,#140e1c);box-shadow:inset 0 0 0 1px #e9c37b33}
+.rank-player .rp-hero .rank-champion{position:absolute;bottom:4%;left:50%}
+.rank-player .rp-hero .rank-portrait{width:120px;height:120px;border-radius:50%;margin-bottom:40px;box-shadow:0 0 0 2px #e9c37b88}
+.rank-player header{text-align:center}
+.rank-player h3{margin:0;font-size:20px;font-weight:900;color:#fff4e2}
+.rank-player .rp-me{font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;background:#e9c37b;color:#2e2219;vertical-align:3px}
+.rank-player header p{margin:2px 0 0;font-size:13px;color:#cbbfd8}
+.rank-player .rp-job{font-weight:800}
+.rank-player .rp-guild{color:#ffe2a6}
+.rank-player .rp-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rank-player .rp-stats>div{padding:9px 10px;border-radius:10px;background:#ffffff0a;border:1px solid #ffffff1a;display:grid;gap:1px}
+.rank-player .rp-stats small{font-size:11px;color:#bfb0cf}
+.rank-player .rp-stats b{font-size:16px;font-weight:900;color:#fff}
+.rank-player .rp-stats em{font-style:normal;font-size:11px;font-weight:800;color:#ffd98a}
+.rank-player .rp-note{margin:0;text-align:center;font-size:11px;color:#9d90ad}
+.rank-player .rp-group{border-radius:12px;background:#ffffff08;border:1px solid #ffffff14;padding:8px 11px 6px}
+.rank-player .rp-group h4{margin:0 0 4px;font-size:12px;font-weight:900;letter-spacing:.04em;color:#e9c37b}
+.rank-player .rp-group ul{margin:0;padding:0;list-style:none;display:grid}
+.rank-player .rp-group li{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 10px;padding:5px 0;border-top:1px solid #ffffff0f}
+.rank-player .rp-group li:first-child{border-top:0}
+.rank-player .rp-group li span{font-size:13px;color:#d8cce4}
+.rank-player .rp-group li b{font-size:14px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.rank-player .rp-group li small{grid-column:1/-1;font-size:11px;color:#a597b6}
