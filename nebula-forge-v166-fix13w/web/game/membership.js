@@ -29,10 +29,7 @@ function grantMembership(state,now=Date.now()){
 // allowances); this claim pays the same amount again from the server's own clock: at most the offline cap, and at
 // most the time since the last doubled chest, so a forged chest cannot be doubled twice or for longer than real time.
 // Without membership the server first starts an ad (a nonce and its clock), like the shop's gift ads.
-// At most 4 hours of offline time are doubled per Korean day. A free player who watches the ad finished in 351-359
-// days with the whole chest doubled and 363 with 8 hours, under the 12-15 month target; 4 hours: 397 (plain: 405).
-const OFFLINE_AD_DAILY=8,OFFLINE_AD_MIN_SECONDS=60,OFFLINE_AD_DAY_SECONDS=4*3600;
-function offlineAdSecondsLeft(book){const used=Number.isSafeInteger(book?.seconds)?book.seconds:0;return Math.max(0,OFFLINE_AD_DAY_SECONDS-used)}
+const OFFLINE_AD_DAILY=8,OFFLINE_AD_MIN_SECONDS=60;
 function offlineAdSeconds(id){
  const n=Number(id);
  if(!Number.isSafeInteger(n)||String(n)!==String(id)||n<OFFLINE_AD_MIN_SECONDS||n>86400)throw Error('등록되지 않은 보상입니다.');
@@ -51,7 +48,7 @@ function membershipClaimRule(state,input,random,now,meta={}){
  }else{
   const asked=offlineAdSeconds(id),book=economyPeriod(ledger,'offlineAd',day);
   const used=Number.isSafeInteger(book.count)?book.count:0;
-  if(used>=OFFLINE_AD_DAILY||offlineAdSecondsLeft(book)<OFFLINE_AD_MIN_SECONDS)throw Error('오늘의 2배 보상을 모두 받았습니다. (하루 '+OFFLINE_AD_DAILY+'회 · 4시간까지)');
+  if(used>=OFFLINE_AD_DAILY)throw Error('오늘의 2배 보상을 모두 받았습니다. (하루 '+OFFLINE_AD_DAILY+'회)');
   if(source==='offlineAdStart'){
    if(member)return {source,id,rewards:{},count:0,ad:{seconds:0}};
    const nonce=Array.from({length:4},()=>Math.floor(random()*4294967296).toString(16).padStart(8,'0')).join('');
@@ -66,10 +63,10 @@ function membershipClaimRule(state,input,random,now,meta={}){
   }
   delete ledger.offlineAdStart;
   const last=Number.isSafeInteger(ledger.offlineAdAt)?ledger.offlineAdAt:0;
-  const seconds=Math.floor(Math.min(asked,offlineCap(),offlineAdSecondsLeft(book),Math.max(0,(now-last)/1000)));
+  const seconds=Math.floor(Math.min(asked,offlineCap(),Math.max(0,(now-last)/1000)));
   if(seconds<OFFLINE_AD_MIN_SECONDS)throw Error('2배로 받을 오프라인 보상이 없습니다.');
   const gain=offlineGains(seconds);
-  ledger.offlineAdAt=now;book.count=used+1;book.seconds=OFFLINE_AD_DAY_SECONDS-offlineAdSecondsLeft(book)+seconds;
+  ledger.offlineAdAt=now;book.count=used+1;
   rewards.gold=gain.gold;rewards.ore=gain.ore;
   // Experience and weapon practice of the doubled half, settled here like the shop's instant battle.
   state.xp=(state.xp||0)+Math.floor(gain.xp);

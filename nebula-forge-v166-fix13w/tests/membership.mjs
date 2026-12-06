@@ -78,23 +78,8 @@ try{
   member('paid');now+=10*HOUR;
   await ok(claim('paid','offlineAd','3600'),'no ad for a member');
   await ok(claim('paid','shopDaily','gems'),'free gift');await ok(claim('paid','shopAd','gems:1'),'gift ad without an ad');
-  // Eight chests a day (the first of an hour, then 20 minutes: three hours in all), never a ninth.
-  for(let n=2;n<=7;n++){now+=2*HOUR;await ok(claim('paid','offlineAd','1200'),'chest '+n)}
-  now+=2*HOUR;await ok(claim('paid','offlineAd','60'),'chest 8');
-  now+=2*HOUR;await refused(claim('paid','offlineAd','60'),'ninth chest in a day');
- });
-
- await check('B6 at most 4 hours a day are doubled',async()=>{
-  await join('capped');await ok(claim('capped','shopDaily','gems'),'open capped');
-  // Start of a Korean day plus 9 hours, so both chests fall on the same day.
-  now=(Math.floor((now+9*HOUR)/DAY)+1)*DAY-9*HOUR+9*HOUR;member('capped');
-  const first=await ok(claim('capped','offlineAd','10800'));
-  assert.equal(first.body.result.seconds,10800,'a 3 hour chest is doubled whole');
-  now+=3*HOUR;const rest=await ok(claim('capped','offlineAd','10800'));
-  assert.equal(rest.body.result.seconds,3600,'only the day\'s last hour is doubled');
-  now+=3*HOUR;await refused(claim('capped','offlineAd','10800'),'the day\'s 4 hours are used');
-  await refused(claim('capped','offlineAdStart','3600'),'no ad starts once the hours are used');
-  assert.equal(stored('capped').economyClaims.offlineAd.claims.seconds,14400);
+  for(let n=2;n<=8;n++){now+=2*HOUR;await ok(claim('paid','offlineAd','3600'),'chest '+n)}
+  now+=2*HOUR;await refused(claim('paid','offlineAd','3600'),'ninth chest in a day');
  });
 
  await check('B5 malformed chest requests are refused',async()=>{

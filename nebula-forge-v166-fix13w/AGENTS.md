@@ -122,7 +122,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 `web/game/membership.js`(규칙, 서버 번들에도 들어감), `web/game/membership-screens.js`(화면), `web/styles/membership.css`.
 
 - 월정액 장부 `economyClaims.membership={until,bought}`는 결제 훅(`grantMembership`)만 쓴다. 기기 업로드로 만들거나 늘릴 수 없다(장부 보호). 매일 보상 기록은 `memberDaily`(이름이 겹치지 않게 따로 둔다).
-- 보상 출처: `membership`(id=오늘 한국 날짜), `offlineAdStart`·`offlineAd`(id=오프라인 초, 60~86400). 비회원은 서버가 시작한 광고(nonce·시각)가 끝나야 받는다. 2배 몫은 `min(요청 초, 오프라인 상한, 오늘 남은 2배 시간, 마지막 2배 이후 서버 경과 초)`이고 하루 8회·4시간(`OFFLINE_AD_DAY_SECONDS`, 장부 `offlineAd.seconds`). 광고 보는 무과금 전사 완주: 하루 전체 2배 359일, 8시간 363일(목표 12~15개월 미만), 4시간 397일, 광고 안 봄 405일(r8 시뮬레이션).
+- 보상 출처: `membership`(id=오늘 한국 날짜), `offlineAdStart`·`offlineAd`(id=오프라인 초, 60~86400). 비회원은 서버가 시작한 광고(nonce·시각)가 끝나야 받는다. 2배 몫은 `min(요청 초, 오프라인 상한, 마지막 2배 이후 서버 경과 초)`이고 하루 8회. 시간 한도는 두지 않는다(운영 결정: 광고 보는 무과금 완주 351~359일, 안 보면 405~429일 — r7 시뮬레이션, 이후 콘텐츠 추가로 늘어날 것을 전제).
 - 회원은 상점 선물 광고(`shopAd`)도 광고 없이 받는다(`economy-rules.js`). 결제 연결 전에는 구매 버튼이 안내만 한다. 시험: `tests/membership.mjs`.
 
 ## 별빛 시장 (2026-12-06, 무기 시스템 4단계)

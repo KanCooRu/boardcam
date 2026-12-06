@@ -37,10 +37,7 @@ startGiftAd=function(kind){
 };
 
 // The offline chest: claim it as it is, or watch an ad (members: no ad) and take it twice.
-function offlineAdBook(){const book=s.economyClaims?.offlineAd;return book?.period===today()?book.claims:null}
-function offlineAdLeft(){const book=offlineAdBook(),used=Number(book?.count)||0;return offlineAdSecondsLeft(book)<OFFLINE_AD_MIN_SECONDS?0:Math.max(0,OFFLINE_AD_DAILY-used)}
-function offlineSpan(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h?h+'시간'+(m?' '+m+'분':''):m+'분'}
-function offlineAdHoursLeft(){return offlineSpan(offlineAdSecondsLeft(offlineAdBook()))}
+function offlineAdLeft(){const book=s.economyClaims?.offlineAd,used=book?.period===today()?Number(book.claims?.count)||0:0;return Math.max(0,OFFLINE_AD_DAILY-used)}
 let offlineAd=null;
 function settleOfflineDouble(ad){
  if(offlineAd!==ad||ad.settling)return false;
@@ -56,9 +53,8 @@ function settleOfflineDouble(ad){
   offlineAd=null;
   if(view==='offlineAd')dismissPopup();
   if(!receipt){if(view==='offline')render();return false}
-  const whole=!(receipt.seconds<ad.seconds);
   claimOffline();
-  notice(whole?'오프라인 보상을 2배로 받았습니다':'오프라인 보상 중 '+offlineSpan(receipt.seconds)+'만큼을 한 번 더 받았습니다 (2배는 하루 4시간까지)');
+  notice('오프라인 보상을 2배로 받았습니다');
   if(view==='offline')render();
   return true;
  });
@@ -89,7 +85,7 @@ EXTRA_POPUPS.offlineAd=['광고 보상',()=>{
 const offlinePopupBeforeMembership=EXTRA_POPUPS.offline[1];
 EXTRA_POPUPS.offline[1]=function(){
  const html=offlinePopupBeforeMembership(),ready=(s.offlineRewards?.seconds||0)>=OFFLINE_AD_MIN_SECONDS,member=memberNow(),left=offlineAdLeft();
- const double=`<button class="gold-button purple offline-double" onclick="claimOfflineDouble()" ${ready&&left&&!offlineAd?'':'disabled'}>${member?'2배 받기':'광고 보고 2배'}<small>${(member?'광고 없음 · ':'')+'오늘 '+(left?offlineAdHoursLeft()+' 남음':'모두 받음')}</small></button>`;
+ const double=`<button class="gold-button purple offline-double" onclick="claimOfflineDouble()" ${ready&&left&&!offlineAd?'':'disabled'}>${member?'2배 받기':'광고 보고 2배'}<small>${member?'월정액 · 광고 없음':'오늘 '+left+'/'+OFFLINE_AD_DAILY}</small></button>`;
  return html.replace(/(<button class="gold-button profile-wide" onclick="claimOffline\(\)"[^>]*>[^<]*<\/button>)/,'<div class="offline-claims">$1'+double+'</div>');
 };
 const closeBeforeOfflineAd=closeMenu,dismissBeforeOfflineAd=dismissPopup;
