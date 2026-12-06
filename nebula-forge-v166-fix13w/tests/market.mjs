@@ -68,10 +68,10 @@ try{
  for(const [o,opt] of [['buyer',{}],['rival',{}],['mage',{job:'mage'}],['young',{days:3,items:[W()]}],['novice',{level:20,items:[W()]}],['poor',{gold:10}]])await seed(o,opt);
 
  let swordListing;
- await check('M1 listing: price range, worn/locked/bound items, level and account age are checked; the item leaves the bag',async()=>{
+ await check('M1 listing: free price (1 ~ 1조), worn/locked/bound items, level and account age are checked; the item leaves the bag',async()=>{
   const b=base(sword);assert.equal(b,Math.round(120000*1.24*1.5));
-  await refused(send('seller',{op:'mlist',id:sword.id,price:Math.ceil(b*.5)-1}),'below half','가격은');
-  await refused(send('seller',{op:'mlist',id:sword.id,price:Math.floor(b*5)+1}),'above five times','가격은');
+  // The seller sets any whole price from 1 to 1조; the guide price is stored only for display and review.
+  for(const price of [0,-5,1e12+1,1.5])await refused(send('seller',{op:'mlist',id:sword.id,price}),'price '+price);
   await refused(send('seller',{op:'mlist',id:locked.id,price:b}),'locked','잠긴');
   await refused(send('seller',{op:'mlist',id:worn.id,price:b}),'worn','장착');
   await refused(send('seller',{op:'mlist',id:bound.id,price:base(bound)}),'bound','귀속');
@@ -79,12 +79,18 @@ try{
   await refused(send('novice',{op:'mlist',id:Object.keys(bag('novice'))[0],price:base(sword)}),'low level','Lv.30');
   await refused(send('seller',{op:'mlist',id:'nothere',price:b}),'unknown item');
   const r=await ok(send('seller',{op:'mlist',id:sword.id,price:b*2}));
+  assert.equal(r.body.result.listing.base,b,'the guide price is kept beside the listing');
   swordListing=r.body.result.listing.id;
   assert.equal(bag('seller')[sword.id],undefined,'the item left the bag');
   const listed=row(swordListing);
   assert.equal(listed.status,'open');assert.equal(listed.price,b*2);assert.equal(listed.expires_at,now+48*HOUR);
   assert.equal(JSON.parse(listed.item).id,sword.id);
   await refused(send('seller',{op:'mlist',id:sword.id,price:b}),'listed twice');
+  // Far from the guide price in either direction is allowed (the market sets the going rate).
+  const cheap=W(),dear=W();setState('seller',s=>{s.economyClaims.arsenal.items[cheap.id]=cheap;s.economyClaims.arsenal.items[dear.id]=dear});
+  const low=(await ok(send('seller',{op:'mlist',id:cheap.id,price:1}),'1 gold')).body.result.listing.id;
+  const high=(await ok(send('seller',{op:'mlist',id:dear.id,price:base(dear)*50}),'fifty times the guide')).body.result.listing.id;
+  await ok(send('seller',{op:'mcancel',listing:low}));await ok(send('seller',{op:'mcancel',listing:high}));
  });
 
  await check('M2 the market lists show open rows with filters, my stall and recent prices; bad queries are refused',async()=>{

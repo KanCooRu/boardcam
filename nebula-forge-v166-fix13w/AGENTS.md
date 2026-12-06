@@ -131,8 +131,8 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 
 - 명령: `POST /api/arsenal`의 `mlist {id,price}`·`mcancel {listing}`·`mbuy {listing,price}`·`mcollect {}`. 목록: `GET /api/market`(조건 검색)·`/api/market/mine`·`/api/market/prices`.
 - 불변식: 아이템은 가방 아니면 판매대 한 곳에만 있다. 판매대 행(`market_listings`)의 변경은 그 명령을 낸 플레이어 기록의 CAS와 같은 트랜잭션에서만, 그리고 기대한 상태(`status='open'`, `settled=0`)에서만 일어난다. 바뀐 행 수가 기대와 다르면 `market_checks`에 넣는 행의 CHECK가 실패해 기록까지 모두 되돌린다(`marketStatements`의 `guard`). 모든 쓰기는 이 시도의 영수증(`player_action_receipts`의 request_id·새 리비전·nonce)이 있을 때만 실행되어 CAS에 진 요청은 아무것도 바꾸지 못한다. `EXISTS(새 리비전)`만 보면 안 된다: 다른 쓰기(자동 저장 등)가 먼저 그 리비전을 만들면 진 요청의 시장 행이 함께 써져 아이템 복제·골드 생성이 된다(`tests/market.mjs` M14). 이 구조를 깨는 지름길(행을 먼저 바꾸고 기록을 나중에 쓰기 등)을 만들지 않는다.
-- 규칙: 등록 하루 10(`economyClaims.marketList`), 동시 20(열린 행), 48시간, Lv.30, 서버가 처음 본 날(`player_visit_origin`)부터 7일, 가격 `arsenalBasePrice`의 0.5~5배, 수수료 10% 올림(소멸), 거래 5회(`tr`) 후 귀속, 무기는 같은 직업만, 장착·잠금 불가. 대금과 만료품은 `mcollect`로만 받는다(한 번에 50건).
-- 감시: `market_log`에 등록·회수·구매·만료·정산. 같은 두 계정 7일 3회 이상이면 `flag='pair'`, 같은 판매자에게서 7일 6번째 구매는 거절(`MARKET.pairWeek=5`, 부계정 골드 이동 제한), 가격이 기준가 0.55배 이하·4.5배 이상이면 `'edge'`. 조회: `SELECT * FROM market_log WHERE flag IS NOT NULL ORDER BY at DESC`.
+- 규칙: 등록 하루 10(`economyClaims.marketList`), 동시 20(열린 행), 48시간, Lv.30, 서버가 처음 본 날(`player_visit_origin`)부터 7일, 가격은 판매자가 자유롭게 1~1조(운영 결정: 경매장은 유저가 시세를 정함). `arsenalBasePrice`는 적정가(`marketGuidePrice`)로 화면에 글씨로만 보이고 `base` 열에 함께 저장된다. 적정가에서 가격 범위를 다시 만들지 않는다. 수수료 10% 올림(소멸), 거래 5회(`tr`) 후 귀속, 무기는 같은 직업만, 장착·잠금 불가. 대금과 만료품은 `mcollect`로만 받는다(한 번에 50건).
+- 감시: `market_log`에 등록·회수·구매·만료·정산. 같은 두 계정 7일 3회 이상이면 `flag='pair'`, 같은 판매자에게서 7일 6번째 구매는 거절(`MARKET.pairWeek=5`, 부계정 골드 이동 제한), 가격이 적정가 0.3배 이하·5배 이상이면 `'edge'`(표시만, 거절하지 않음). 조회: `SELECT * FROM market_log WHERE flag IS NOT NULL ORDER BY at DESC`.
 - 시험: `tests/market.mjs`(SQLite, 동시 구매·회수 경쟁 포함). PostgreSQL에서도 같은 경쟁을 돌려 확인했다.
 
 ## 미니게임 (2026-11-26)

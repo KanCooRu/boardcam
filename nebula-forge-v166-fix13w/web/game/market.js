@@ -11,15 +11,13 @@ const MARKET={
  hours:48,          // how long a listing stays on sale
  level:30,          // account level to trade
  days:7,            // days since the server first saw the account
- minRatio:.5,maxRatio:5,
+ maxPrice:1e12,      // the seller sets the price freely (1 ~ 1조); the guide price is only shown
  collect:50,        // rows settled by one collection
  pairWeek:5         // purchases from one seller in 7 days (limits moving gold between one's own accounts)
 };
 const MARKET_LISTING_ID=/^[0-9a-f]{16}$/;
-function marketPriceRange(item){
- const base=arsenalBasePrice(item);
- return {base,min:Math.max(1,Math.ceil(base*MARKET.minRatio)),max:Math.floor(base*MARKET.maxRatio)};
-}
+// The guide price (적정가) shown beside every listing. Sellers set the real price; the market finds the going rate.
+function marketGuidePrice(item){return arsenalBasePrice(item)}
 function marketFee(price){return Math.ceil(price*MARKET.fee)}
 function marketProceeds(price){return price-marketFee(price)}
 function marketTradesLeft(item){return Number.isInteger(item?.tr)?item.tr:5}
@@ -50,9 +48,8 @@ function marketCommand(state,book,input,random,now,meta){
    if(m.seasoned!==true)throw Error('처음 접속한 날부터 '+MARKET.days+'일이 지나야 시장에 등록할 수 있습니다');
    const item=arsenalItem(book,input.id),block=marketListBlock(book,item);
    if(block)throw Error(block);
-   const range=marketPriceRange(item);
-   if(!Number.isSafeInteger(input.price)||input.price<range.min||input.price>range.max)
-    throw Error('가격은 '+range.min.toLocaleString('ko-KR')+' ~ '+range.max.toLocaleString('ko-KR')+' 골드 사이로 정해 주세요');
+   if(!Number.isSafeInteger(input.price)||input.price<1||input.price>MARKET.maxPrice)
+    throw Error('가격은 1 ~ '+MARKET.maxPrice.toLocaleString('ko-KR')+' 골드 사이로 정해 주세요');
    const ledger=initializeEconomyClaims(state),daily=economyPeriod(ledger,'marketList',today());
    const used=Number.isSafeInteger(daily.count)?daily.count:0;
    if(used>=MARKET.daily)throw Error('오늘은 더 등록할 수 없습니다 (하루 '+MARKET.daily+'회)');
@@ -60,7 +57,7 @@ function marketCommand(state,book,input,random,now,meta){
    daily.count=used+1;
    delete book.items[item.id];
    let id='';for(let i=0;i<4;i++)id+=Math.floor(random()*0x10000).toString(16).padStart(4,'0');
-   const listing={id,item,price:input.price,base:range.base,...marketFields(item),listed:now,expires:now+MARKET.hours*3600000};
+   const listing={id,item,price:input.price,base:marketGuidePrice(item),...marketFields(item),listed:now,expires:now+MARKET.hours*3600000};
    return {op:'mlist',listing,left:MARKET.daily-used-1};
   }
   case 'mcancel':{

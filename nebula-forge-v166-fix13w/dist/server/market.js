@@ -71,7 +71,8 @@ export function marketStatements(db,owner,result,market,now){
    ];
   case 'mbuy':{
    const base=market.listing.base,price=result.price;
-   const flag=market.pair+1>=PAIR_FLAG?'pair':price<=base*.55||price>=base*4.5?'edge':null;
+   // Prices are free; a sale far from the guide price is only marked for review.
+   const flag=market.pair+1>=PAIR_FLAG?'pair':price<=base*.3||price>=base*5?'edge':null;
    if(flag)console.warn('[market] '+flag+' sale',result.listing,'price',price,'base',base);
    return token=>[
     db.prepare(`UPDATE market_listings SET status='sold',buyer=?,sold_at=? WHERE id=? AND status='open' AND expires_at>? AND seller<>? AND price=? AND ${won}`)

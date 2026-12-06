@@ -46,6 +46,7 @@
 .mk-price-line input{flex:1;min-width:0;min-height:38px;padding:0 10px;font:inherit;font-size:18px;color:#ffe2a8;background:#1a1426;border:1px solid #c9a46e88;border-radius:8px}
 .mk-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.mk-steps button{min-height:32px;padding:0;font-size:13px}
 .mk-proceeds{margin:6px 0;font-size:13px;color:#cdb9d8}.mk-proceeds b{font-size:16px;color:#9ff0b0}
+.mk-warn{margin:4px 0 0;font-size:12px;color:#ffcf7a}
 .mk-block{margin:6px 0;padding:6px 9px;font-size:13px;color:#ffd0b0;background:#3a1d1d99;border-radius:8px}
 .mk-rules{margin:0 0 8px;line-height:1.5}
 .mk-collect{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.mk-collect button{min-height:36px;padding:0 14px}
