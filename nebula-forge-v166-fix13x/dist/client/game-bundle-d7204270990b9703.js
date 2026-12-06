@@ -3257,7 +3257,9 @@ function presetCards(kind){
  return '<div class="preset-list"><div class="preset-strip" role="group" aria-label="'+PRESET_LABEL[kind]+' 프리셋 선택">'+book.list.map((card,i)=>
   '<button type="button" class="preset-chip'+(i===open?' active':'')+(i===hunt?' live':'')+'" aria-pressed="'+(i===open)+'" aria-label="'+(i+1)+'번 '+safeText(card.name)+(i===hunt?' · 사냥에 사용 중':'')+'" onclick="openPresetCard(\''+kind+'\','+i+')">'+(i+1)+'</button>').join('')+'</div>'+presetCard(kind,open)+'</div>';
 }
-function openPresetCard(kind,i){if(!presetBook(kind)?.list[i])return false;presetOpen[kind]=i;render();return true}
+// The presets sit on the skills/companion screen, not in a popup: render() alone repaints only popups,
+// so the screen must be redrawn too or the number buttons do nothing.
+function openPresetCard(kind,i){if(!presetBook(kind)?.list[i])return false;presetOpen[kind]=i;if(view)render();else renderScreen();return true}
 // Entry screens: one row per loadout; the row opens a sheet that changes it in one tap.
 function contentPresetPicker(content){
  if(!s?.classId||!CONTENT_NAMES[content])return '';
