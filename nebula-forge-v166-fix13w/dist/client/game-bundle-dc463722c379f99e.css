@@ -3177,6 +3177,9 @@ body.ui-renewal button.is-claiming:disabled::after{content:'';position:absolute;
 #screenContent .forge-actions button{padding:8px 2px;gap:3px}
 #screenContent .forge-actions~.action-row{margin:8px 0 0}
 #screenContent .forge-actions~.compact-switches{margin-top:8px}
+/* Growth upgrade cost: the gold coin and a short number (312.8M), like the gold count at the top of the screen. */
+#screenContent .growth-cost{display:flex;align-items:center;justify-content:center;gap:3px;font-variant-numeric:tabular-nums}
+#screenContent .growth-cost>.growth-coin{width:17px;height:17px;flex:none}
 
 /* page */
 /* Keep the top controls outside the entire notification area, including long reward lists. */
