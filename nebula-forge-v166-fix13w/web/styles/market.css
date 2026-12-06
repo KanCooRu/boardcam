@@ -6,7 +6,7 @@
 .mk-scene{position:relative;height:150px;margin:-4px -4px 8px;border-radius:12px;overflow:hidden;isolation:isolate;border:1px solid #c9a46e66}
 .mk-street{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%;filter:brightness(.78)}
 .mk-scene:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#120d1ef0 0,#120d1eb0 52%,#120d1e10 80%);z-index:0}
-.mk-ella{position:absolute;right:2%;bottom:-38%;height:150%;z-index:1;filter:drop-shadow(0 4px 6px #000a);transition:transform .2s}
+.mk-ella{position:absolute;right:2%;top:6px;height:220%;z-index:1;filter:drop-shadow(0 4px 6px #000a);transition:transform .2s}
 .mk-ella.pose-stamp{transform:translateY(-3px) rotate(-2deg)}
 .mk-head{position:absolute;left:12px;top:9px;z-index:2;display:flex;align-items:baseline;gap:6px}
 .mk-head b{font-size:17px;color:#ffe2a8;text-shadow:0 2px 3px #000}.mk-head small{font-size:12px;color:#d9c2a0}
@@ -20,7 +20,6 @@
 @keyframes mkStamp{0%{transform:scale(2.2) rotate(-18deg);opacity:0}60%{transform:scale(.92) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
 @keyframes mkFade{0%,70%{opacity:1}100%{opacity:0}}
 .mk-tabs{margin-bottom:8px}.mk-tabs button{position:relative}
-.mk-kinds{margin-bottom:6px}
 .mk-filters{display:flex;gap:5px;margin-bottom:6px}
 .mk-filters select{flex:1;min-width:0;min-height:35px;padding:0 6px;color:#efe2f5;background:#251e31;border:1px solid #ad91c655;border-radius:7px;font:inherit;font-size:13px}
 .mk-filters button{flex:none;min-height:35px;padding:0 9px;font-size:13px}.mk-filters button.active{border-color:#e8c27a;color:#ffe2a8}
@@ -44,13 +43,12 @@
 .mk-price-line>span{font-size:13px;color:#cdb9d8}.mk-price-line>b{display:inline-flex;align-items:center;gap:4px;font-size:20px;color:#ffe2a8}.mk-price-line>b .art{width:20px;height:20px}
 .mk-price-line>small{width:100%;font-size:12px;color:#a998b5}
 .mk-price-line input{flex:1;min-width:0;min-height:38px;padding:0 10px;font:inherit;font-size:18px;color:#ffe2a8;background:#1a1426;border:1px solid #c9a46e88;border-radius:8px}
-.mk-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.mk-steps button{min-height:32px;padding:0;font-size:13px}
 .mk-proceeds{margin:6px 0;font-size:13px;color:#cdb9d8}.mk-proceeds b{font-size:16px;color:#9ff0b0}
 .mk-warn{margin:4px 0 0;font-size:12px;color:#ffcf7a}
 .mk-block{margin:6px 0;padding:6px 9px;font-size:13px;color:#ffd0b0;background:#3a1d1d99;border-radius:8px}
 .mk-rules{margin:0 0 8px;line-height:1.5}
 .mk-collect{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.mk-collect button{min-height:36px;padding:0 14px}
 .action-row button img{width:18px;height:18px;vertical-align:-4px;margin-right:3px}
-@media (max-width:360px){.mk-scene{height:136px}.mk-say{font-size:12px}.mk-row>img{width:40px;height:40px}.mk-steps button{font-size:12px}}
+@media (max-width:360px){.mk-scene{height:136px}.mk-say{font-size:12px}.mk-row>img{width:40px;height:40px}}
 .mk-tabs{grid-template-columns:repeat(3,1fr)}
 .mk-from-bag{margin-top:6px}.mk-from-bag button{width:100%}

@@ -100,6 +100,11 @@ try{
   assert.equal((await ok(get('buyer','/api/market?color=fire&res=2'))).body.rows.length,1,'two fire lines');
   assert.equal((await ok(get('buyer','/api/market?color=fire&res=3'))).body.rows.length,0,'not three');
   assert.equal((await ok(get('seller','/api/market'))).body.rows.length,0,'my own rows are on my stall, not in the list');
+  // usable=<class>: that class's weapons and all named armour; another class sees no warrior weapon.
+  const usable=job=>get('buyer','/api/market?usable='+job).then(r=>r.body.rows.map(row=>row.item));
+  assert.ok((await usable('warrior')).some(item=>item.job==='warrior'),'warrior weapons for a warrior');
+  assert.ok((await usable('mage')).every(item=>item.job!=='warrior'),'no warrior weapon for a mage');
+  await refused(get('buyer','/api/market?usable=knight'),'unknown class');
   assert.equal((await ok(get('seller','/api/market/mine'))).body.rows.length,1);
   for(const q of ['kind=5','job=dragon','grade=x','color=pink','res=2','sort=random','offset=9999','plusMin=-1'])
    await refused(get('buyer','/api/market?'+q),q);

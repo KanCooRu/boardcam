@@ -17,11 +17,11 @@ openTownPlace=function(id){
 
 const ELLA_LINES={
  hello:['어서 와요! 오늘은 뭘 찾으세요?','좋은 물건은 금방 팔려요. 서두르세요!','저울은 거짓말을 안 해요. 공정 거래!'],
- sell:['가격은 제가 정해 둔 범위 안에서만 받아요.','수수료 10%는 시장 운영비로 사라져요.'],
+ sell:['가격은 자유롭게 정하세요. 적정가도 적어 둘게요.','수수료 10%는 시장 운영비로 사라져요.'],
  sold:['도장 쾅! 거래 성립이에요.','좋은 물건 고르셨네요!']
 };
 let marketTab='buy',marketSay='',marketPose='idle';
-let marketQuery={kind:0,grade:'',sort:'new',more:false,plusMin:'',plusMax:'',tier:'',color:'',res:''};
+let marketQuery={kind:'',grade:'',sort:'new',more:false,plusMin:'',plusMax:'',tier:'',color:'',res:''};
 let marketRows=null,marketMore=false,marketMine=null,marketPrices={};
 // Each list loads on its own: a newer request of the same list wins; a failed load waits for the player.
 const marketLoads={buy:{seq:0,loading:false,error:''},mine:{seq:0,loading:false,error:''}};
@@ -40,9 +40,10 @@ async function marketGet(path){
  if(!response.ok)throw Error(value.error||'시장 목록을 불러오지 못했습니다');
  return value;
 }
+// Only what this knight can use: weapons of their class and named armour (all classes wear it).
 function marketSearch(){
- const q=marketQuery,params=new URLSearchParams({kind:String(q.kind),sort:q.sort});
- if(q.kind===0)params.set('job',marketJob());
+ const q=marketQuery,params=new URLSearchParams({sort:q.sort,usable:marketJob()});
+ if(q.kind!=='')params.set('kind',String(q.kind));
  for(const key of ['grade','plusMin','plusMax','tier','color','res'])if(q[key]!==''&&!(key==='res'&&!q.color))params.set(key,String(q[key]));
  return params.toString();
 }
@@ -101,7 +102,7 @@ function marketPopup(){
 }
 function marketFilterSet(key,value){
  if(!Object.hasOwn(marketQuery,key))return;
- marketQuery[key]=key==='kind'?Number(value):key==='more'?!marketQuery.more:value;
+ marketQuery[key]=key==='more'?!marketQuery.more:value;
  if(key!=='more'){marketRows=null;marketLoad('buy')}
  render();
 }
@@ -111,6 +112,7 @@ function marketBuyList(){
  const more=q.more?`<div class="mk-more">
   <label>강화 ${select('plusMin',[['','하한'],...[0,5,10,15,20].map(n=>[String(n),'+'+n+' 이상'])])}</label>
   <label>${select('plusMax',[['','상한'],...[5,10,15,20,25].map(n=>[String(n),'+'+n+' 이하'])])}</label>
+  <label>종류 ${select('kind',[['','전체'],['0','무기'],['1','네임드 방어구']])}</label>
   <label>성흔 ${select('tier',[['','전체'],...STIGMA_TIERS.map((t,i)=>[String(i),t[0]])])}</label>
   <label>색 ${select('color',[['','전체'],...STIGMA_COLORS.map(c=>[c[0],c[1]])])}</label>
   <label>공명 ${select('res',[['','전체'],['2','같은 색 2줄'],['3','같은 색 3줄']])}</label></div>`:'';
@@ -118,8 +120,7 @@ function marketBuyList(){
  const error=marketLoads.buy.error;
  const list=error?`<div class="empty-state">${escapeHtml(error)}</div>`:!marketRows?'<div class="empty-state">물건을 불러오는 중…</div>':
   rows.length?`<div class="mk-list">${rows.map(marketRow).join('')}</div>`:'<div class="empty-state">조건에 맞는 물건이 없습니다.</div>';
- return `<div class="filter-chips mk-kinds">${[[0,'내 직업 무기'],[1,'네임드 방어구']].map(([k,n])=>`<button class="${q.kind===k?'active':''}" onclick="marketFilterSet('kind',${k})">${n}</button>`).join('')}</div>
- <div class="mk-filters">${select('grade',grades)}${select('sort',[['new','최신순'],['price','낮은 가격'],['priceDesc','높은 가격']])}
+ return `<div class="mk-filters">${select('grade',grades)}${select('sort',[['new','최신순'],['price','낮은 가격'],['priceDesc','높은 가격']])}
   <button class="muted-button ${q.more?'active':''}" onclick="marketFilterSet('more')">상세 조건</button><button class="muted-button" onclick="marketRows=null;marketLoad('buy');render()" aria-label="새로 고침">↻</button></div>
  ${more}${list}`;
 }
@@ -197,12 +198,9 @@ function marketSellPopup(){
  const book=arsenalOf(),item=book.items[marketPick?.id];
  if(!item)return '<div class="empty-state">가방에 없는 장비입니다.</div>';
  const guide=marketGuidePrice(item),block=marketListBlock(book,item)||((s.level||1)<MARKET.level?'Lv.'+MARKET.level+'부터 등록할 수 있습니다':'')||(!marketLeftToday()?'오늘 등록 횟수를 모두 썼습니다':'');
- // Shortcuts around the guide price; any price can be typed.
- const steps=[.5,1,1.5,2,3,5].map(x=>`<button class="${marketPrice===Math.max(1,Math.round(guide*x))?'active':''}" onclick="marketPriceSet(${Math.max(1,Math.round(guide*x))})">${x===1?'적정가':'×'+x}</button>`).join('');
  const far=marketPrice<guide*.5?'<p class="mk-warn">적정가의 절반보다 낮은 가격입니다</p>':marketPrice>guide*5?'<p class="mk-warn">적정가의 5배보다 높은 가격입니다</p>':'';
  return arsenalItemSheet(item)+marketPriceHistory(item)+`
- <div class="mk-sell"><div class="mk-price-line"><span>판매가</span><input type="number" inputmode="numeric" min="1" max="${MARKET.maxPrice}" step="1" value="${marketPrice}" onchange="marketPriceSet(this.value)" aria-label="판매가"><small>적정가 ${num(guide)} (참고)</small></div>
- <div class="filter-chips mk-steps">${steps}</div>${far}
+ <div class="mk-sell"><div class="mk-price-line"><span>판매가</span><input type="number" inputmode="numeric" min="1" max="${MARKET.maxPrice}" step="1" value="${marketPrice}" onchange="marketPriceSet(this.value)" aria-label="판매가"><small>적정가 ${num(guide)}</small></div>${far}
  <p class="mk-proceeds">수수료 ${num(marketFee(marketPrice))} (10%, 소멸) · 받을 골드 <b>${num(marketProceeds(marketPrice))}</b></p></div>
  ${block?`<p class="mk-block">${block}</p>`:''}
  <div class="action-row"><button class="muted-button" onclick="closeMenu()">닫기</button><button class="gold-button" ${block||marketBusy?'disabled':''} onclick="marketList()">${marketBusy?'등록 중…':'시장에 등록'}</button></div>`;

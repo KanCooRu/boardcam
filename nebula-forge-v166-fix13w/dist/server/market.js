@@ -127,8 +127,8 @@ export async function marketRoute(request,db,path){
   return reply(200,{rows:rows.map(row=>({...shown(row),status:row.status,soldAt:row.sold_at===null?null:Number(row.sold_at)}))});
  }
  const kind=intParam(params,'kind',0,1),slot=intParam(params,'slot',0,6),grade=intParam(params,'grade',0,4);
- const job=params.get('job')||'',named=params.get('named')||'';
- if(kind===null||slot===null||grade===null||job&&!JOBS.has(job)||named&&!SETS.has(named))return reply(400,{error:'검색 조건을 확인해 주세요.'});
+ const job=params.get('job')||'',named=params.get('named')||'',usable=params.get('usable')||'';
+ if(kind===null||slot===null||grade===null||job&&!JOBS.has(job)||usable&&!JOBS.has(usable)||named&&!SETS.has(named))return reply(400,{error:'검색 조건을 확인해 주세요.'});
  if(path==='/api/market/prices'){
   if(kind===undefined||slot===undefined||grade===undefined)return reply(400,{error:'검색 조건을 확인해 주세요.'});
   const rows=(await db.prepare(`SELECT price,plus,tier,sold_at FROM market_listings WHERE kind=? AND job=? AND slot=? AND grade=? AND named=? AND status='sold'
@@ -142,7 +142,9 @@ export async function marketRoute(request,db,path){
   return reply(400,{error:'검색 조건을 확인해 주세요.'});
  const where=[`l.status='open'`,'l.expires_at>?','l.seller<>?'],args=[now,owner];
  const add=(sql,value)=>{if(value!==undefined&&value!==''){where.push(sql);args.push(value)}};
- add('l.kind=?',kind);add('l.job=?',job);add('l.slot=?',slot);add('l.grade=?',grade);add('l.named=?',named);
+ add('l.kind=?',kind);add('l.job=?',job);
+ // usable=<class>: that class's weapons and every named armour.
+ if(usable){where.push('(l.kind=1 OR l.job=?)');args.push(usable)}add('l.slot=?',slot);add('l.grade=?',grade);add('l.named=?',named);
  add('l.plus>=?',plusMin);add('l.plus<=?',plusMax);add('l.tier=?',tier);
  if(color)add('l.colors LIKE ?','%'+Array(res||1).fill(color).join(',')+'%');
  const order=sort==='price'?'l.price ASC,l.listed_at DESC':sort==='priceDesc'?'l.price DESC,l.listed_at DESC':'l.listed_at DESC';
