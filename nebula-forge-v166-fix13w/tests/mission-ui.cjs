@@ -222,7 +222,7 @@ test('forge missions use fixed targets and payouts at every tier while the exist
 test('three settled manual perfect strikes pay five iron once from either screen and share the other two daily claims',`
  const random=Math.random,now=performance.now;
  let clock=1000;performance.now=()=>clock;Math.random=()=>.99;
- const forge=()=>{navigate('forge','weapon');return forgeScreen()};
+ const forge=()=>{navigate('forge','weapon');smithMode='enhance';return forgeScreen()};
  const quests=()=>{openMissions('daily');return questsPopup()};
  const button=(html,id)=>[...html.matchAll(/onclick="([^"]+)"/g)].map(m=>m[1]).find(action=>action==="claimAdventure('daily','"+id+"')");
  try{

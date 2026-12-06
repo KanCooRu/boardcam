@@ -283,7 +283,7 @@ function installSimulation() {
   // ARSENAL=1: the day's expedition stamina is spent on the hardest tier the character clears in two minutes,
   // through the shipped rule (the server's own), and the best weapon and named pieces are worn.
   const arsenalStats={runs:0,weapons:[0,0,0,0,0],named:0};
-  function simArsenal(){
+  function simArsenal(day){
     if(typeof economyArsenalRule!=='function')return;
     statsCache.clear();
     for(let guard=0;guard<60;guard++){
@@ -296,6 +296,42 @@ function installSimulation() {
       const r=economyArsenalRule(s,{op:'finish',run:run.run,win:true},Math.random,clock+60000);
       arsenalStats.runs++;
       for(const item of r.loot?.items||[]){if(item.ns)arsenalStats.named++;else arsenalStats.weapons[item.g]++}
+    }
+    // Stage 2: two daily entries in each material dungeon (sweep at three stars), then the blacksmith.
+    if(typeof materialOpen==='function'){
+      for(let m=0;m<MATERIAL_DUNGEONS.length;m++){
+        let lvl=-1;for(let l=MATERIAL_LEVELS-1;l>=0;l--)if(materialOpen(s,m,l)&&materialRatio(m,l)>=1){lvl=l;break}
+        if(lvl<0)continue;
+        const type=arsenalStats.craftType??0;
+        for(let n=0;n<MATERIAL_DAILY;n++){
+          try{
+            if((arsenalOf(s).md?.stars?.[MATERIAL_DUNGEONS[m].key]?.[lvl]||0)>=3)economyArsenalRule(s,{op:'msweep',m,lvl,color:0,type},Math.random,clock);
+            else{const r=economyArsenalRule(s,{op:'mstart',m,lvl,color:0,type},Math.random,clock);economyArsenalRule(s,{op:'mfinish',run:r.run,win:true},Math.random,clock+30000)}
+          }catch(e){break}
+        }
+      }
+      const own=()=>Object.values(arsenalOf(s).items).filter(item=>item.job===s.classId&&Number.isInteger(item.t));
+      const worn=arsenalEquipped(s).weapon;
+      arsenalStats.craftType=worn?worn.t:0;
+      for(let guard=0;guard<20;guard++){
+        const mats=arsenalOf(s).mats,color=STIGMA_COLORS.map(c=>c[0]).sort((a,b)=>mats.crystal[b]-mats.crystal[a])[0];
+        if(s.gold<SMITH_CRAFT.gold*3)break;
+        try{const r=economyArsenalRule(s,{op:'craft',type:arsenalStats.craftType,color:STIGMA_COLORS.findIndex(c=>c[0]===color)},Math.random,clock);
+          arsenalStats.crafted=(arsenalStats.crafted||0)+1;arsenalStats.craftGrades=arsenalStats.craftGrades||[0,0,0,0,0];arsenalStats.craftGrades[r.item.g]++}catch(e){break}
+      }
+      // Refine the worn weapon's weakest line with a quarter of the stones; awaken when ready.
+      if(worn){
+        for(let guard=0;guard<10;guard++){
+          const w=arsenalOf(s).items[worn.id];if(!w||arsenalOf(s).mats.stone<SMITH_REFINE_STONE[w.st]*4||s.gold<SMITH_REFINE_GOLD[w.st]*5)break;
+          let low=0;w.l.forEach((row,i)=>{if(row[1]<w.l[low][1])low=i});
+          try{economyArsenalRule(s,{op:'refine',id:w.id,line:low},Math.random,clock);arsenalStats.refined=(arsenalStats.refined||0)+1}catch(e){break}
+        }
+        const w=arsenalOf(s).items[worn.id],need=w&&SMITH_AWAKEN[w.aw||0];
+        if(need){
+          const fodder=own().filter(x=>x.id!==w.id&&x.t===w.t&&x.g>=need.grade&&!x.lk&&!arsenalWorn(arsenalOf(s),x.id)).sort((a,b)=>a.g-b.g)[0];
+          if(fodder)try{economyArsenalRule(s,{op:'awaken',id:w.id,fodder:fodder.id},Math.random,clock);arsenalStats.awakened=(arsenalStats.awakened||0)+1;arsenalStats.awakenDay=arsenalStats.awakenDay||[];arsenalStats.awakenDay.push(day)}catch(e){}
+        }
+      }
     }
     const book=arsenalOf(s),score=item=>item.g*100+(item.ns?50:0)+item.st*10+(item.l||[]).reduce((n,[k,v])=>n+([0,3,1,2].includes(k)?v:0),0);
     const mine=Object.values(book.items).filter(item=>item.job===s.classId).sort((a,b)=>score(b)-score(a));
@@ -317,7 +353,7 @@ function installSimulation() {
         checkpoint();heroCurrentHp=health();
       }
       if(config.stipend)stipend(day);
-      if(config.arsenal)simArsenal();
+      if(config.arsenal)simArsenal(day);
       routines();grow();
       if(config.orderAudit){
         s.speed=config.speed;

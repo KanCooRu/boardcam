@@ -95,8 +95,8 @@ try{
   assert.equal(r.body.result.win,false);assert.equal(r.body.result.loot,null);
  });
 
- await check('X5 300 runs without a named piece make the next one certain, and it is announced in the world chat',async()=>{
-  setLedger('hunter',book=>{book.pity.tomb=299});
+ await check('X5 800 runs without a named piece make the next one certain, and it is announced in the world chat',async()=>{
+  setLedger('hunter',book=>{book.pity.tomb=799});
   const r=await run('hunter');
   const named=r.body.result.loot.items.filter(item=>item.ns==='warden');
   assert.equal(named.length,1);assert.equal(ledger('hunter').pity.tomb,0);

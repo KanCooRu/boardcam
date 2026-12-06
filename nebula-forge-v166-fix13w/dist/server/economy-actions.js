@@ -100,7 +100,7 @@ function parseCommand(kind,input,headers){
    break;
   case 'arsenal':{
    // Expedition runs and the weapon bag. The server rolls every drop; a request names only what to do.
-   const id=value=>typeof value==='string'&&/^[a-z0-9]{1,40}$/.test(value);
+   const id=value=>typeof value==='string'&&/^[a-z0-9]{1,40}$/.test(value),small=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max;
    switch(input.op){
     case 'start':
      if(!Number.isInteger(input.d)||input.d<0||input.d>7||!Number.isInteger(input.t)||input.t<0||input.t>4)return null;
@@ -116,6 +116,25 @@ function parseCommand(kind,input,headers){
     case 'dismantle':
      if(!Array.isArray(input.ids)||input.ids.length<1||input.ids.length>50||!input.ids.every(id)||new Set(input.ids).size!==input.ids.length)return null;
      body={op:'dismantle',ids:[...input.ids]};break;
+    // The blacksmith and the material dungeons (web/game/smithy.js). Only choices travel; the server rolls.
+    case 'craft':
+     if(!small(input.type,2)||!small(input.color,4))return null;
+     body={op:'craft',type:input.type,color:input.color};break;
+    case 'refine':
+     if(!id(input.id)||!small(input.line,3))return null;
+     body={op:'refine',id:input.id,line:input.line};break;
+    case 'recolor':
+     if(!id(input.id)||!small(input.line,3)||!small(input.color,4))return null;
+     body={op:'recolor',id:input.id,line:input.line,color:input.color};break;
+    case 'awaken':
+     if(!id(input.id)||!id(input.fodder)||input.id===input.fodder)return null;
+     body={op:'awaken',id:input.id,fodder:input.fodder};break;
+    case 'mstart':case 'msweep':
+     if(!small(input.m,2)||!small(input.lvl,9)||input.color!==undefined&&!small(input.color,4)||input.type!==undefined&&!small(input.type,2))return null;
+     body={op:input.op,m:input.m,lvl:input.lvl,...(input.color!==undefined?{color:input.color}:{}),...(input.type!==undefined?{type:input.type}:{})};break;
+    case 'mfinish':
+     if(!/^[0-9a-f]{16}$/.test(String(input.run))||typeof input.win!=='boolean')return null;
+     body={op:'mfinish',run:input.run,win:input.win};break;
     default:return null;
    }
    break;
@@ -199,6 +218,8 @@ export async function economyRoute(request,db,path,options={}){
 // world boss damage, a replay of the boss rush, guild membership, an ad network's proof of a viewed ad,
 // and (only where enabled) the test reward codes.
 async function serverFacts(db,owner,kind,body,state,now,options){
+ // A crafted weapon carries its maker's registered name for good.
+ if(kind==='arsenal'&&body.op==='craft')return {maker:(await db.prepare('SELECT name FROM nicknames WHERE owner=?').bind(owner).first())?.name||''};
  if(kind!=='claim')return {};
  switch(body.source){
   case 'guildMission':return {guildMember:!!(await memberOf(db,owner))?.key};
@@ -224,9 +245,9 @@ const ARSENAL_PLACES=['망각의 병기 묘역','잿불 제련소','서리왕의
 function arsenalAnnouncements(db,owner,result,now){
  const found=(Array.isArray(result.announce)?result.announce:[]).filter(row=>typeof row?.id==='string'&&typeof row.name==='string').slice(0,2);
  if(!found.length)return undefined;
- const place=ARSENAL_PLACES[result.d]||'원정';
+ const text=row=>result.op==='craft'?`[대장간] 대장장이 브론과 [${row.name}] 제작`:`[원정] ${ARSENAL_PLACES[result.d]||'원정'}에서 [${row.name}] 획득`;
  return ()=>found.map((row,i)=>db.prepare(`INSERT INTO chat_messages(channel,sender,recipient,guild_key,nonce,body,portrait,sent_at)
-  VALUES('world',?,NULL,NULL,?,?,0,?) ON CONFLICT(sender,nonce) DO NOTHING`).bind(owner,'arsenal-'+row.id,`[원정] ${place}에서 [${row.name}] 획득`.slice(0,200),now+i));
+  VALUES('world',?,NULL,NULL,?,?,0,?) ON CONFLICT(sender,nonce) DO NOTHING`).bind(owner,'arsenal-'+row.id,text(row).slice(0,200),now+i));
 }
 async function matchesAutosave(db,owner,command,save){
  const previous=command.progress?.previousHash;
@@ -280,7 +301,7 @@ async function settle(db,owner,kind,command,save,options={}){
    const facts=await serverFacts(db,owner,kind,command.body,record.state,now,options);
    resolved=rankedAction(record,{action:'economy',kind,input:command.body,meta:{...command.meta,...facts,server:true,...(activity?{activity}:{})}},now);
    // Automatic crafting sends a request every few seconds. Only its latest receipts can still be asked for again.
-   if(kind==='arsenal'&&resolved.result?.op==='finish'&&resolved.result.loot)resolved.statements=arsenalAnnouncements(db,owner,resolved.result,now);
+   if(kind==='arsenal'&&(resolved.result?.op==='finish'&&resolved.result.loot||resolved.result?.op==='craft'))resolved.statements=arsenalAnnouncements(db,owner,resolved.result,now);
    if(kind==='craft')resolved.statements=token=>[db.prepare(`DELETE FROM player_action_receipts WHERE owner=? AND revision<? AND command LIKE '["craft",%'`)
     .bind(owner,token.revision-CRAFT_RECEIPTS)];
   }

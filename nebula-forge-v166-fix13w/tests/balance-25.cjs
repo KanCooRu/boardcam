@@ -64,14 +64,14 @@ check('starter weapon attack keeps its precision in combat and rounds the same w
    if(!plain(ritualContent('weaponEnhance')).includes(transition)||!attemptWeaponEnhance()||w.plus!==level||
       !plain(ritualContent('weaponEnhance')).includes(transition))return false;
    if(Math.abs(weaponAttack(w)-attack)>1e-7||gearValue(equippedItem(0))!==weaponAttack(w)||w.legacyAttack!==0)return false;
-   navigate('forge','weapon');
+   navigate('forge','weapon');smithMode='enhance';
    if(!forgeScreen().includes('무기 공격력 '+to+'</span>'))return false;
   }
   currentWeapon().plus=24;s=migrate(JSON.parse(JSON.stringify(s)));
   openWeaponRitual('weaponEnhance');setForgeGuard(false);Math.random=()=>.05;
   if(!attemptWeaponEnhance()||!confirmForgeRisk()||weaponRitual.result.outcome!=='destroy')return false;
   if(currentWeapon().plus!==0||weaponAttack(currentWeapon())!==0||gearValue(equippedItem(0))!==0)return false;
-  navigate('forge','weapon');if(!forgeScreen().includes('무기 공격력 0</span>'))return false;
+  navigate('forge','weapon');smithMode='enhance';if(!forgeScreen().includes('무기 공격력 0</span>'))return false;
   openWeaponRitual('weaponEnhance');
   return plain(ritualContent('weaponEnhance')).includes('무기 공격력 0 → 5');
  }finally{Math.random=random}

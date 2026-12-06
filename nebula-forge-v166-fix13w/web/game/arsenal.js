@@ -81,10 +81,10 @@ const ARSENAL_DUNGEONS=[
  {key:'frost',name:'서리왕의 무덤',stage:160,set:'frost',region:5,mobs:['서리 해골','얼음 늑대','눈보라 유령'],elite:'서리 근위대장',boss:'서리왕의 그림자'}
 ];
 const EXPEDITION_TIERS=[
- ['보통',8,[72,22,5,1,0],.05,0],['숙련',10,[64,26,8,2,0],.1,240],['명장',12,[56,30,11,3,0],.2,600],
- ['전설',14,[48,33,15,4,0],.4,1200],['심연',16,[42,35,17,6,0],.6,2100]
+ ['보통',8,[86,12,1.8,.2,0],.02,0],['숙련',10,[83,14,2.6,.4,0],.04,240],['명장',12,[80,16,3.5,.5,0],.07,600],
+ ['전설',14,[76,19,4.3,.7,0],.12,1200],['심연',16,[72,22,5,1,0],.2,2100]
 ];
-const EXPEDITION_STAMINA=300,EXPEDITION_WEAPON_CHANCE=.35,EXPEDITION_PITY=300,ARSENAL_CAPACITY=100;
+const EXPEDITION_STAMINA=300,EXPEDITION_WEAPON_CHANCE=.12,EXPEDITION_PITY=800,ARSENAL_CAPACITY=100;
 const EXPEDITION_MIN_MS=25000,EXPEDITION_STALE_MS=30*60000,EXPEDITION_TIME=150;
 // Dismantle: ingots and refining stones by grade, plus one ingot per enhancement step.
 const ARSENAL_DISMANTLE=[[1,1],[2,3],[4,8],[8,20],[16,50]];
@@ -198,11 +198,7 @@ function expeditionLoot(state,book,d,t,random,now){
  const mats=book.mats,ingot=1+t+Math.floor(random()*2),stone=1+Math.floor(t/2)+Math.floor(random()*2),crystal=STIGMA_COLORS[Math.floor(random()*5)][0];
  mats.ingot+=ingot;mats.stone+=stone;mats.crystal[crystal]++;
  out.mats={ingot,stone,crystal};
- // One armour piece in the ordinary grade system, a little better on harder tiers.
- if(state.gear.length<GEAR_CAPACITY){
-  const g={id:'xg_'+now.toString(36)+'_'+book.seq,p:1+Math.floor(random()*6),r:Math.min(10,craftGrade(state,random)+Math.floor(t/2)),plus:0,set:rollCraftSet(random()),locked:false};
-  book.seq++;out.gear=obtainGear(g);
- }
+ // No ordinary armour here: that comes from the anvil, so the two never compete.
  const job=ARSENAL_JOBS.includes(state.classId)?state.classId:'warrior';
  const add=item=>{
   if(arsenalWeaponCount(book)<ARSENAL_CAPACITY){book.items[item.id]=item;out.items.push(item)}
@@ -225,12 +221,12 @@ function dismantleArsenal(book,item){
 }
 // Commands -------------------------------------------------------------------------------------------------
 // input.op: 'start' {d,t} · 'finish' {run,win} · 'equip' {id} · 'unequip' {slot} · 'lock' {id,on} · 'dismantle' {ids}
-function economyArsenalRule(state,input,random,now){
+function economyArsenalRule(state,input,random,now,meta={}){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('요청을 확인하세요');
  const active=s;s=state;
  try{
   const book=arsenalOf(state,true);
-  const result=arsenalCommand(state,book,input,random,now);
+  const result=arsenalCommand(state,book,input,random,now,meta);
   book.rev++;
   return result;
  }finally{s=active}
@@ -240,7 +236,7 @@ function arsenalItem(book,id){
  return book.items[id];
 }
 function arsenalWorn(book,id){return Object.values(book.equip).includes(id)||Object.values(book.named).includes(id)}
-function arsenalCommand(state,book,input,random,now){
+function arsenalCommand(state,book,input,random,now,meta={}){
  switch(input.op){
   case 'start':{
    const {d,t}=input;
@@ -309,7 +305,7 @@ function arsenalCommand(state,book,input,random,now){
 }
 const economyRuleBeforeArsenal=runEconomyRule;
 runEconomyRule=function(state,action,input,random,now,meta={}){
- return action==='arsenal'?economyArsenalRule(state,input,random,now):economyRuleBeforeArsenal(state,action,input,random,now,meta);
+ return action==='arsenal'?economyArsenalRule(state,input,random,now,meta):economyRuleBeforeArsenal(state,action,input,random,now,meta);
 };
 
 // Effects of the equipped items ----------------------------------------------------------------------------
