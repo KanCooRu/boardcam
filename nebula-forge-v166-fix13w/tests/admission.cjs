@@ -172,11 +172,11 @@ scenario('each shop sells three of every pass independently, including after rel
   if(!first()||!first()||!first()||first())return false;
   if(!second()||!second()||!second()||second())return false;
   if(s[entry.resource]!==6||o[wallet]!==coins-120||s.gems!==gems-150)return false;
-  const shopCard=shopScreen().split('<div class="offer-card">').find(card=>card.includes("buyAdmissionPass('"+key+"')"));
+  const shopCard=shopScreen().split('<div class="shelf-cell">').find(card=>card.includes("buyAdmissionPass('"+key+"')"));
   tab=entry.market;
-  const havenCard=EXTRA_POPUPS.havenShop[1]().split('<article class="nebula-shop-item">').find(card=>card.includes("exchangeHavenItem('"+entry.shopId+"')"));
-  if(!shopCard?.includes('오늘 0/3회 남음')||!shopCard.includes('disabled>오늘 구매 완료'))return false;
-  if(!havenCard?.includes('하루 3회 · 오늘 0회 남음')||!havenCard.includes('disabled>오늘 교환 완료'))return false;
+  const havenCard=EXTRA_POPUPS.havenShop[1]().split('<div class="shelf-cell">').find(card=>card.includes("exchangeHavenItem('"+entry.shopId+"')"));
+  if(!shopCard?.includes('<i class="shelf-badge">0/3</i>')||!shopCard.includes('disabled>구매 완료'))return false;
+  if(!havenCard?.includes('<i class="shelf-badge">0/3</i>')||!havenCard.includes('disabled>교환 완료'))return false;
  }
  s=migrate(JSON.parse(localStorage.getItem(saveTarget())));
  return Object.entries(ENTRY_PASSES).every(([key,e])=>s[e.resource]===6&&!buyAdmissionPass(key)&&!exchangeHavenItem(e.shopId));

@@ -138,7 +138,7 @@ function constellationMap(){
 }
 function constellationScreen(){
  const level=constellationLevel(),max=level>=CONSTELLATION.max,block=constellationBlock();
- return `<div class="masterwork-intro constellation-intro"><h2>성좌 각인</h2><p>별을 눌러 별철로 밝히세요. 밝힌 만큼 모든 직업의 공격력과 체력이 함께 오릅니다.</p></div>
+ return `
  <div class="constellation-summary"><div><span>밝힌 별빛</span><b>${level} / ${CONSTELLATION.max}</b></div><div><span>공격력·체력</span><b>+${constellationPercent(constellationBonus(level))}</b></div><div><span>별빛</span><b>${constellationCharge()} / ${CONSTELLATION.bank}</b></div></div>
  ${constellationMap()}
  <div class="masterwork-costs constellation-costs">${constellationCostHTML(constellationCost(),max)}</div>

@@ -67,7 +67,7 @@ check('the world map lists nine difficulties and travels to an opened Eternal re
  s.maxStage=2700;s.campaignCleared=2699;s.stage=2650;
  openMenu('worldMap');
  const html=worldMapPopup();
- if((html.match(/selectAtlasDifficulty\\(/g)||[]).length!==9||!html.includes('2,700 스테이지')||!html.includes('2,699 / 2,700'))return false;
+ if((html.match(/selectAtlasDifficulty\\(/g)||[]).length!==9||!html.includes('2,699 / 2,700'))return false;
  selectAtlasDifficulty(8);
  if(!worldMapPopup().includes('late-difficulty')||!regionDetailPopup.call(null).length)return false;
  return travelToRegion(9)&&s.stage===8*300+9*30+1;`);

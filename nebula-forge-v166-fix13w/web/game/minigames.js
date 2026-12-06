@@ -502,8 +502,7 @@ function minigameHub(){
   return `<section class="mini-card${open?'':' locked'}${painted?' painted':''}">${minigameArt(painted,key==='furnace'?'hub-furnace':'hub-board','mini-thumb',64,64)}<div><h3>${open?'':lockMark()+' '}${title}</h3><p>${copy}</p><small>${open?status:minigameLockText(key)}</small></div>
   <button class="${open?'gold-button':'muted-button'}" onclick="openMinigame('${key}')">${open?label:'잠김'}</button></section>`;
  };
- return `<div class="masterwork-intro"><h2>미니게임</h2><p>하루에 정해진 횟수만 즐기는 짧은 놀이입니다. 전투력과 상관없이 같은 조건으로 진행합니다.</p></div>`+
-  card('furnace','용광로 제련','성운석을 넣어 순도를 올리고, 과열되기 전에 꺼내세요.','오늘 남은 제련 '+(FURNACE.runs-furnace.runs+(furnace.run?1:0))+' / '+FURNACE.runs,furnace.run?'이어 하기':'입장')+
+ return card('furnace','용광로 제련','성운석을 넣어 순도를 올리고, 과열되기 전에 꺼내세요.','오늘 남은 제련 '+(FURNACE.runs-furnace.runs+(furnace.run?1:0))+' / '+FURNACE.runs,furnace.run?'이어 하기':'입장')+
   card('petBoard','동료 배치전','카드로 동료를 영입해 배치하세요. 전투가 시작되면 동료들이 스스로 싸웁니다.','오늘 클리어 '+board.cleared.length+' / '+BOARD_STAGES.length,'입장');
 }
 function furnaceScreen(){

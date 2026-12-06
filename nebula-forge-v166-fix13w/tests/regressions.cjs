@@ -18,6 +18,16 @@ reset();test('arena plays its battle before the result and ignores a second star
  if(!enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold<=gold||!arenaDuel.busy()||view!=='online')return false;
  const paid=s.gold;if(enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold!==paid)return false;
  arenaDuel.skip();return !arenaDuel.busy()&&view==='onlineResult'&&onlineState().lastResult.events.length>0})()`);
+reset();test('packages show only the next step of each series, the server ledger moves it on, and no step asks for a stage',`(()=>{activeScreen='shop';screenTab='packages';s.maxStage=1;
+ const shown=()=>[...shopScreen().matchAll(/data-package="([^"]+)"/g)].map(m=>m[1]).join(',');
+ if(shown()!=='starter-1,daily,ore-1,growth-1'||/스테이지|STAGE/.test(shopScreen()))return false;
+ if(PACKAGE_SERIES.find(x=>x.key==='starter').steps.length!==3)return false;
+ s.economyClaims={...(s.economyClaims||{}),packages:{'starter-1':1,'ore-1':1,'growth-1':1,'growth-2':1}};
+ if(shown()!=='starter-2,daily,ore-2,growth-3')return false;
+ s.economyClaims.packages={'starter-1':1,'starter-2':1,'starter-3':1,'ore-1':1,'ore-2':1,daily:1,'growth-1':1,'growth-2':1,'growth-3':1,'growth-4':1,'growth-5':1};
+ if(shown()!=='daily')return false;
+ // Buying is not wired until payments are connected: the button says so and changes nothing.
+ const before=JSON.stringify(s);return packagePurchase('daily')===false&&packagePurchase('nope')===false&&JSON.stringify(s)===before})()`);
 reset();test('the arena opens on its board: own line and three buttons, and a duel starts from the opponent sheet',`(()=>{s.maxStage=41;openMenu('online','arena');
  const board=EXTRA_POPUPS.online[1]();
  if(view!=='online'||tab!=='arena'||!board.includes('arena-list')||!board.includes('arena-mine')||board.includes('online-header')||board.includes('player-reset')||board.includes('haven-return'))return false;

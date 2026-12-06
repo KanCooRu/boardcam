@@ -2581,10 +2581,10 @@ body #game:has(#mineView.mining):not(:has(#testRibbon:not([hidden]))) #featureSc
 .arena-line{min-height:48px;grid-template-columns:30px 34px minmax(0,1fr) auto}
 .arena-line .rank-identity small,.arena-mine .rank-identity small{display:block;color:#b9abc5;font-size:12px;line-height:1.25}
 .arena-line .rank-position{font-size:16px}
-.arena-medal-1{border-color:#d9b25f;background:linear-gradient(100deg,#5a4826,#3a3027 60%,#4a3c25)}
-.arena-medal-2{border-color:#a9b4c6;background:linear-gradient(100deg,#414a5a,#2e3038 60%,#3a4150)}
-.arena-medal-3{border-color:#b98a63;background:linear-gradient(100deg,#553a2a,#33292a 60%,#48332a)}
-.arena-medal-1 .rank-position{color:#ffd774}.arena-medal-2 .rank-position{color:#d5deea}.arena-medal-3 .rank-position{color:#e2a878}
+.arena-medal-1,.rank-medal-1{border-color:#d9b25f;background:linear-gradient(100deg,#5a4826,#3a3027 60%,#4a3c25)}
+.arena-medal-2,.rank-medal-2{border-color:#a9b4c6;background:linear-gradient(100deg,#414a5a,#2e3038 60%,#3a4150)}
+.arena-medal-3,.rank-medal-3{border-color:#b98a63;background:linear-gradient(100deg,#553a2a,#33292a 60%,#48332a)}
+:is(.arena-medal-1,.rank-medal-1) .rank-position{color:#ffd774}:is(.arena-medal-2,.rank-medal-2) .rank-position{color:#d5deea}:is(.arena-medal-3,.rank-medal-3) .rank-position{color:#e2a878}
 .arena-own{box-shadow:inset 3px 0 0 #e9c37b}
 .arena-mine{min-height:52px;grid-template-columns:30px 34px minmax(0,1fr) auto}
 .arena-mine .rank-identity small{color:#e3c3a7}
@@ -2623,6 +2623,7 @@ body #game:has(#mineView.mining):not(:has(#testRibbon:not([hidden]))) #featureSc
 .arena-help dt{color:#f5d595;white-space:nowrap}.arena-help dd{margin:0;color:#eadff0;word-break:keep-all}
 .arena-preset .online-note{margin-top:0}
 @media(max-width:359px){.arena-foe{gap:6px;grid-template-columns:34px minmax(0,1fr) auto auto}.arena-foe .rank-icon{width:34px;height:34px}.arena-foe>button{padding-inline:9px}.arena-log-line{grid-template-columns:28px minmax(0,1fr) auto 56px;gap:6px;padding-inline:7px}.arena-actions{gap:6px}}
+.rank-caption{margin:0;padding:8px 12px 0;color:#b9abc5;font-size:12px}
 
 /* battle-presentation.css */
 /* Battle presentation layer (v166 fix8). Pictures listed in battle-presentation.js are optional:
@@ -3038,6 +3039,144 @@ body.ui-renewal button.is-claiming:disabled{opacity:1!important;filter:none!impo
 body.ui-renewal button.is-claiming:disabled::after{content:'';position:absolute;inset:0;pointer-events:none;
  background:linear-gradient(100deg,transparent 30%,#ffffff55 50%,transparent 70%);background-size:220% 100%;animation:claim-sheen .7s linear infinite}
 @keyframes claim-sheen{from{background-position:120% 0}to{background-position:-120% 0}}
+
+/* screen-dock.css */
+/* Screen frame: one row of tabs at the bottom (above the main menu); no title row. Help sits beside each section. */
+.ui-renewal #featureScreen>.screen-head{display:none}
+#featureScreen>.screen-dock{flex:none;display:flex;align-items:center;gap:6px;padding:5px 8px 5px 6px;border-top:1px solid #74604d99;background:linear-gradient(#2c2536,#1f1a27);box-shadow:0 -6px 14px #0000004d}
+#featureScreen #screenTabs{display:flex;flex:1 1 auto;flex-wrap:nowrap;align-items:stretch;gap:2px;min-width:0;min-height:0;margin:0;padding:3px;border:1px solid #74604d80;border-radius:10px;background:#16121d;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+#featureScreen #screenTabs::-webkit-scrollbar{display:none}
+#featureScreen #screenTabs>button{position:relative;flex:1 0 auto;min-width:38px;min-height:36px;margin:0;padding:0 6px;border:1px solid transparent;border-radius:7px;background:transparent;box-shadow:none;color:#cbbdd8;font-size:var(--min-label,13px);font-weight:700;line-height:1.1;white-space:nowrap;text-shadow:none}
+#featureScreen #screenTabs>button.active{background:linear-gradient(#f4d995,#d6a957);border-color:#fde7ad;color:#2a1c0e}
+#featureScreen #screenTabs>button:after{content:none}
+#featureScreen #screenTabs .screen-dock-title{flex:1;display:grid;place-items:center;min-height:36px;color:#f3e6cb;font-size:15px}
+.ui-renewal .town-screen>.screen-dock,#featureScreen:has(#mineView.mining)>.screen-dock{display:none}
+@media(max-width:359px){#featureScreen #screenTabs>button{min-width:36px;padding:0 5px}#featureScreen>.screen-dock{gap:4px;padding-inline:4px}}
+/* Section help: a small ? beside the heading it explains. */
+#screenContent .section-help,.popup .section-help{display:inline-grid;place-items:center;width:22px;height:22px;margin:0 0 0 5px;padding:0;border:1px solid #9e795099;border-radius:50%;background:#16121d;color:var(--gold,#f1c986);vertical-align:middle;line-height:1;flex:none;min-height:0;box-shadow:none}
+#screenContent .section-help>b,.popup .section-help>b{font-size:13px;font-weight:800;color:inherit}
+#screenContent .section-help:before{content:'';position:absolute;inset:-10px}
+#screenContent .section-help{position:relative}
+
+/* shop-shelf.css */
+/* Shop shelves: a labelled shelf, small cells (picture with amount, name, price button), corner badges. */
+.shelf{margin:0 0 12px}
+.shelf-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;padding:0 2px}
+.shelf-head h3{margin:0;padding:3px 12px;border:1px solid #8a6c4c;border-radius:6px;background:linear-gradient(#4a3a2c,#33281f);color:#f6e3bd;font-size:14px;line-height:1.3}
+.shelf-head>span{display:inline-flex;align-items:center;gap:4px;color:#b9abc5;font-size:12px;white-space:nowrap}
+.shelf-head time{color:#8fe0a0;font-variant-numeric:tabular-nums}
+.shelf-link{display:inline-flex;align-items:center;gap:2px;margin:0;padding:3px 6px;border:0;background:none;color:#f5d595;font-size:12px}
+.shelf-grid{display:grid;gap:6px}
+.shelf-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shelf-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shelf-cell{position:relative;display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;margin:0;padding:6px 4px 5px;border:1px solid #74604d8c;border-radius:8px;background:linear-gradient(#2d2735,#221d29);color:#f3e6ce;text-align:center}
+.shelf-icon{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:8px;background:radial-gradient(circle at 50% 40%,#4b3f5e,#2a2333)}
+.shelf-icon .art,.shelf-icon img{width:38px;height:38px;object-fit:contain}
+.shelf-icon>b{position:absolute;right:-4px;bottom:-4px;padding:0 4px;border-radius:5px;background:#120e17d9;color:#fff2d6;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Names are never cut: they wrap (by word) and every cell keeps room for two lines so the buttons line up. */
+.shelf-cell>strong{display:grid;align-items:center;max-width:100%;min-height:2.6em;color:#eadff0;font-size:12px;font-weight:600;line-height:1.3;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.shelf-cell>.gold-button,.shelf-cell>.shelf-price{width:100%;min-height:30px;margin:2px 0 0;padding:0 2px;border-radius:6px;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:2px}
+.shelf-gem{width:15px!important;height:15px!important;flex:none}
+.shelf-badge{position:absolute;top:-5px;right:-3px;z-index:1;padding:1px 5px;border:1px solid #f1c986;border-radius:9px;background:#7b2334;color:#fff2d6;font-size:11px;font-style:normal;line-height:1.3;font-variant-numeric:tabular-nums}
+/* Diamond cells: larger picture, amount under it, price as a plain gold strip. */
+.shelf-gems{cursor:pointer;font:inherit}
+.shelf-gems .shelf-icon{width:64px;height:58px;background:none}
+.shelf-gems .shelf-icon .art,.shelf-gems .shelf-icon img{width:60px;height:54px}
+.shelf-gems{gap:3px}.shelf-gems>.shelf-amount{color:#9fe3ff;font-size:16px;line-height:1.2;font-variant-numeric:tabular-nums}
+.shelf-gems>.shelf-price{background:linear-gradient(#f4d995,#d6a957);color:#2a1c0e;font-weight:700}
+/* Package cards: title bar, contents as icon tiles, picture and price on the right. */
+.shelf-pack{display:grid;grid-template-columns:minmax(0,1fr) 92px;grid-template-rows:auto 1fr;gap:6px 8px;margin:0 0 8px;padding:8px;border:1px solid #8a6c4c;border-radius:10px;background:linear-gradient(110deg,#3a2f2a,#2a2330 60%)}
+.shelf-pack>header{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.shelf-pack h3{margin:0;color:#ffe3a8;font-size:15px;line-height:1.3}
+.shelf-pack header small{color:#cdb9a0;font-size:12px;white-space:nowrap}
+.shelf-pack-items{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;margin:0;padding:0;list-style:none}
+.shelf-pack-items li{display:grid;justify-items:center;gap:6px;width:52px}
+.shelf-pack-items .shelf-icon{width:44px;height:44px}
+.shelf-pack-items .shelf-icon .art,.shelf-pack-items .shelf-icon img{width:34px;height:34px}
+.shelf-pack-items small{max-width:56px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;color:#cfc4db;font-size:11px;line-height:1.2}
+.shelf-pack-buy{display:grid;justify-items:center;align-content:end;gap:4px}
+.shelf-pack-buy img{width:64px;height:64px;object-fit:contain}
+.shelf-pack-buy .shelf-price{width:100%;min-height:34px;margin:0;padding:0 4px;font-size:14px;white-space:nowrap}
+.shelf-empty{margin:0;padding:24px 8px;text-align:center;color:#cfc4db;font-size:var(--min-label,13px)}
+@media(max-width:359px){.shelf-grid{gap:4px}.shelf-icon{width:40px;height:40px}.shelf-icon .art,.shelf-icon img{width:32px;height:32px}.shelf-cell>.gold-button{font-size:12px}.shelf-pack{grid-template-columns:minmax(0,1fr) 82px}.shelf-pack-items li{width:46px}}
+.shelf-head h3 img,.shelf-head h3 .art{width:18px;height:18px;vertical-align:-3px}
+.shelf-cell>.gold-button img,.shelf-cell>.gold-button .art{width:16px;height:16px;flex:none}
+.shelf-source{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;margin:2px 0 0;padding:8px;border:1px dashed #74604d99;border-radius:8px;background:none;color:#d9cbe2;font-size:var(--min-label,13px)}
+#content .nebula-shop-tabs{margin-bottom:10px}
+.shelf-badge.first-buy{right:auto;left:50%;transform:translateX(-50%);white-space:nowrap}
+
+/* screen-tidy.css */
+/* Screen tidy-up: one-line headers, thin rows, folded detail. Shared rule: what is read every visit stays, the rest opens on tap. */
+/* Titles: what is worn on one line, filters and the owned count on one line, thin rows. */
+.honor-now{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 0 8px;padding:4px 6px 4px 12px;border:1px solid #74604d8c;border-radius:8px;background:#2b2634}
+.honor-now>small{color:#b9abc5;font-size:12px;white-space:nowrap}
+.honor-now>.honor-badge,.honor-now>b{flex:1;min-width:0}
+.honor-now>.gold-button{width:auto;min-height:32px;margin:0;padding:0 12px}
+.honor-bar{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.honor-bar>.honor-filters{flex:1;flex-wrap:nowrap;min-width:0;margin:0;overflow-x:auto;scrollbar-width:none}
+.honor-bar>.honor-filters>button{flex:none;min-height:32px;padding:0 9px}
+.honor-count{flex:none;color:#f5d595;font-size:var(--min-label,13px);font-variant-numeric:tabular-nums}
+#content .honor-list{gap:5px}
+#content .honor-card{min-height:0;padding:6px 8px;gap:8px;grid-template-columns:28px minmax(0,1fr) 64px}
+#content .honor-card>.art{width:28px;height:28px}
+#content .honor-card small{font-size:12px;line-height:1.3}
+#content .honor-card>.gold-button{min-height:32px;margin:0;padding:0 4px;font-size:13px}
+#content .honor-card.honor-card-premium{grid-template-columns:minmax(0,1fr) 64px}
+/* Set guide: each set one line, opened on tap; worn sets start open. */
+#content .set-fold{padding:0;margin:0 0 6px}
+#content .set-fold>summary{display:grid;grid-template-columns:36px minmax(0,1fr) auto 14px;align-items:center;gap:8px;min-height:46px;padding:5px 10px;list-style:none;cursor:pointer}
+#content .set-fold>summary::-webkit-details-marker{display:none}
+#content .set-fold>summary:after{content:'';width:8px;height:8px;border-right:2px solid #b9abc5;border-bottom:2px solid #b9abc5;transform:rotate(45deg);margin-top:-4px}
+#content .set-fold[open]>summary:after{transform:rotate(-135deg);margin-top:4px}
+#content .set-fold>summary .equipment-art,#content .set-fold>summary .art{width:36px;height:36px}
+#content .set-fold>summary h3{display:flex;align-items:baseline;gap:6px;min-width:0;margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#content .set-fold>summary h3 small{color:#c9b6dc;font-size:12px;font-weight:500}
+#content .set-fold>summary>span{color:#f5d595;font-size:var(--min-label,13px);font-variant-numeric:tabular-nums}
+#content .set-fold>:not(summary){margin-inline:10px}
+#content .set-fold>small{display:block;margin-bottom:8px}
+#content .set-rules{margin:0 0 8px;padding:8px 10px;font-size:12px;line-height:1.45}
+#content .set-group{display:flex;align-items:baseline;gap:6px;margin:10px 0 6px;font-size:15px}
+#content .set-group small{color:#b9abc5;font-size:12px;font-weight:500}
+/* Growth: the six current values in one compact 3x2 block, the batch choice on the section line. */
+#screenContent .growth-glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 8px}
+#screenContent .growth-glance>.stat-reading{min-height:0;padding:5px 4px;gap:1px}
+#screenContent .growth-glance .stat-reading b,#screenContent .growth-glance>div b{font-size:15px;line-height:1.25}
+#screenContent .growth-glance small,#screenContent .growth-glance .term-button{font-size:12px;line-height:1.25}
+#screenContent .growth-batch-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+#screenContent .growth-batch-line>span{color:#f3e6cb;font-size:15px;font-weight:700;white-space:nowrap}
+#screenContent .growth-batch-line>.batch-controls{display:flex;gap:4px;margin:0}
+#screenContent .growth-batch-line>.batch-controls>button{min-width:48px;min-height:32px;margin:0;padding:0 8px}
+/* One-line status rows that replace header cards and reset banners. */
+.tidy-line{display:flex;align-items:center;gap:8px;min-height:38px;margin:0 0 8px;padding:4px 6px 4px 10px;border:1px solid #74604d8c;border-radius:8px;background:#2b2634;color:#eadff0;font-size:var(--min-label,13px)}
+.tidy-line>.art,.tidy-line>img{width:22px;height:22px;flex:none}
+.tidy-line>span{flex:1;min-width:0}
+.tidy-line b,.tidy-line strong{color:#f5d595;font-variant-numeric:tabular-nums}
+.tidy-line>small{color:#b9abc5;font-size:12px;white-space:nowrap}
+.tidy-line>.gold-button{width:auto;min-height:32px;margin:0;padding:0 12px}
+/* Presets: the open one is the full card; the others are single lines with their icons. */
+#screenContent .preset-fold{width:100%;margin:0}
+#screenContent .preset-fold.on{border-color:#e9c37b}
+/* Relics: four to a row; the unlock stage shows only while locked, the effect stays under the level. */
+#screenContent .relic-vault-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#screenContent .relic-vault-card{padding:6px 3px;gap:2px;min-width:0}
+#screenContent .relic-vault-card .relic-vault-icon{width:52px;height:52px;margin:0 auto}
+#screenContent .relic-vault-card .relic-vault-icon .art{width:48px;height:48px}
+#screenContent .relic-vault-card>strong{margin:3px 0 0;font-size:12px;line-height:1.3;word-break:keep-all}
+#screenContent .relic-vault-card>b{font-size:12px}
+#screenContent .relic-vault-card>em{font-size:11px;line-height:1.3;font-style:normal;word-break:keep-all}
+/* Forge: anvil, level and experience in one row. */
+/* Forge craft keeps its full layout (anvil, set note, experience, bag, actions, switches) and fits one phone screen by
+   trimming the anvil art and the gaps between blocks, not by dropping blocks. */
+#screenContent .forge-showcase{padding:10px 10px 8px}
+#screenContent .forge-showcase>.forge-hd{width:104px;height:104px;top:0}
+#screenContent .forge-showcase>strong{margin:2px 0 1px}
+#screenContent .forge-random-note{margin:8px 0}
+#screenContent .forge-random-note>button{min-height:34px;padding:5px 10px}
+#screenContent .forge-experience{margin:8px 3px}
+#screenContent .forge-showcase~.resource-note{margin:4px 0 6px}
+#screenContent .forge-actions button{padding:8px 2px;gap:3px}
+#screenContent .forge-actions~.action-row{margin:8px 0 0}
+#screenContent .forge-actions~.compact-switches{margin-top:8px}
 
 /* page */
 /* Keep the top controls outside the entire notification area, including long reward lists. */

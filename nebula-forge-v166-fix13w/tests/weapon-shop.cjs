@@ -58,8 +58,8 @@ check('weapon summons, equip actions and skin stat bonuses are gone from player 
 
 check('guard exchange requires confirmation for each 1,500 diamonds and has no daily cap',String.raw`
  s=starter();s.gems=9000;activeScreen='shop';screenTab='exchange';
- const card=shopScreen().split('<div class="offer-card">').find(text=>text.includes('<strong>파괴 방지권 1장</strong>'));
- if(!card?.includes(art(RESOURCE_ART.forgeGuards))||!card.includes('다이아 1,500'))return false;
+ const card=shopScreen().split('<div class="shelf-cell">').find(text=>text.includes('<strong>파괴 방지권</strong>'));
+ if(!card?.includes(art(RESOURCE_ART.forgeGuards))||!card.includes(art('gem','shelf-gem')+'1,500'))return false;
  const handler=card.match(/onclick="([^"]+)"/)[1];
  if(!eval(handler)||s.gems!==9000||s.forgeGuards!==0||$('diamondPurpose').textContent!=='파괴 방지권 1장')return false;
  cancelDiamondUse();if(acceptDiamondUse()||s.gems!==9000||s.forgeGuards!==0)return false;

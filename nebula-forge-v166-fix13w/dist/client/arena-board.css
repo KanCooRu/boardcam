@@ -10,10 +10,10 @@
 .arena-line{min-height:48px;grid-template-columns:30px 34px minmax(0,1fr) auto}
 .arena-line .rank-identity small,.arena-mine .rank-identity small{display:block;color:#b9abc5;font-size:12px;line-height:1.25}
 .arena-line .rank-position{font-size:16px}
-.arena-medal-1{border-color:#d9b25f;background:linear-gradient(100deg,#5a4826,#3a3027 60%,#4a3c25)}
-.arena-medal-2{border-color:#a9b4c6;background:linear-gradient(100deg,#414a5a,#2e3038 60%,#3a4150)}
-.arena-medal-3{border-color:#b98a63;background:linear-gradient(100deg,#553a2a,#33292a 60%,#48332a)}
-.arena-medal-1 .rank-position{color:#ffd774}.arena-medal-2 .rank-position{color:#d5deea}.arena-medal-3 .rank-position{color:#e2a878}
+.arena-medal-1,.rank-medal-1{border-color:#d9b25f;background:linear-gradient(100deg,#5a4826,#3a3027 60%,#4a3c25)}
+.arena-medal-2,.rank-medal-2{border-color:#a9b4c6;background:linear-gradient(100deg,#414a5a,#2e3038 60%,#3a4150)}
+.arena-medal-3,.rank-medal-3{border-color:#b98a63;background:linear-gradient(100deg,#553a2a,#33292a 60%,#48332a)}
+:is(.arena-medal-1,.rank-medal-1) .rank-position{color:#ffd774}:is(.arena-medal-2,.rank-medal-2) .rank-position{color:#d5deea}:is(.arena-medal-3,.rank-medal-3) .rank-position{color:#e2a878}
 .arena-own{box-shadow:inset 3px 0 0 #e9c37b}
 .arena-mine{min-height:52px;grid-template-columns:30px 34px minmax(0,1fr) auto}
 .arena-mine .rank-identity small{color:#e3c3a7}
@@ -52,3 +52,4 @@
 .arena-help dt{color:#f5d595;white-space:nowrap}.arena-help dd{margin:0;color:#eadff0;word-break:keep-all}
 .arena-preset .online-note{margin-top:0}
 @media(max-width:359px){.arena-foe{gap:6px;grid-template-columns:34px minmax(0,1fr) auto auto}.arena-foe .rank-icon{width:34px;height:34px}.arena-foe>button{padding-inline:9px}.arena-log-line{grid-template-columns:28px minmax(0,1fr) auto 56px;gap:6px;padding-inline:7px}.arena-actions{gap:6px}}
+.rank-caption{margin:0;padding:8px 12px 0;color:#b9abc5;font-size:12px}

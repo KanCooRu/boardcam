@@ -45,42 +45,18 @@ const rankBoard=(()=>{
   for(const c of name)tone=(tone*31+c.codePointAt(0))%6;
   return '<span class="rank-standard standard-'+tone+'" aria-hidden="true"><i>'+(name?safeText(Array.from(name)[0]):'<ui-mark data-shape=spark aria-hidden=true></ui-mark>')+'</i></span>';
  }
- // The season-two display art is also square. These contact points use its own standing pose.
- const seasonPodium={
-  archer:{x:.476,y:.934,height:.844,span:.477},mage:{x:.535,y:.934,height:.854,span:.426},
-  paladin:{x:.536,y:.934,height:.848,span:.569},shadow:{x:.463,y:.932,height:.860,span:.895},
-  warrior:{x:.477,y:.938,height:.848,span:.584}
- };
- function standingPortrait(src,pose){
-  const size='--height-fit:'+(100/pose.height).toFixed(2)+'cqh;--width-fit:'+(95/pose.span).toFixed(2)+'cqw';
-  const contact='--foot-x:'+(-100*pose.x).toFixed(2)+'%;--foot-gap:'+((1-pose.y)*100).toFixed(2)+'%';
-  return '<img class="rank-champion" style="'+size+';'+contact+'" src="'+src+'" alt="">';
- }
- function figure(key,row,large){
+ function figure(key,row){
   if(key==='guild')return crest(row.name);
   const profile=row.mine?raidRecords.snapshot():row;
   if(profile&&CLASSES.some(c=>c.id===profile.job)){
-   const outfit=profile.job+'-'+profile.outfit;
-   const face=faceURL(displayFaceIndex(profile.portrait,profile.job));
-   const body=profile.outfit==='season2'?seasonTwoArt(profile.job,'display'):Object.hasOwn(MATURE_ART,outfit)?matureArtURL(outfit):null;
-   if(large&&body)return standingPortrait(body,profile.outfit==='season2'?seasonPodium[profile.job]:MATURE_ART[outfit]);
-   return '<img class="rank-portrait" src="'+face+'" alt="">';
+   return '<img class="rank-portrait" src="'+faceURL(displayFaceIndex(profile.portrait,profile.job))+'" alt="">';
   }
   return '<span class="rank-seal" aria-hidden="true"><ui-mark data-shape=spark aria-hidden=true></ui-mark></span>';
  }
- function podium(key,rows,title,subtitle){
-  const slots=[1,0,2].map(i=>{
-   const row=rows[i],slot=['center','left','right'][i];
-   if(!row||row.place==null)return '<div class="rank-seat seat-'+slot+' vacant" aria-hidden="true"><div class="rank-plinth"></div></div>';
-   const medal=row.place===1?'gold':row.place===2?'silver':'bronze';
-   return '<div class="rank-seat seat-'+slot+' medal-'+medal+'"'+playerAttrs(key,row)+'><div class="rank-figure">'+figure(key,row,true)+'</div>'+
-    '<div class="rank-plinth"><span class="rank-medal">'+row.place+'위</span><strong>'+safeText(row.name)+'</strong><b>'+displayScore(key,row.score)+'</b></div></div>';
-  }).join('');
-  return '<section class="rank-hall" aria-label="상위 순위"><header><h3>'+title+'</h3>'+(subtitle?'<small>'+subtitle+'</small>':'')+'</header><div class="rank-podium">'+slots+'</div></section>';
- }
  function entryRow(key,row,mine=false){
-  return '<div class="rank-line'+(mine?' rank-personal':'')+'"'+(mine?'':' role="listitem"')+playerAttrs(key,row)+'><b class="rank-position">'+(row.place==null?'—':row.place+'위')+'</b>'+
-   '<span class="rank-icon">'+figure(key,row,false)+'</span><span class="rank-identity">'+(mine?'<small>'+(key==='guild'?'내 길드':'내 순위')+'</small>':'')+
+  const medal=!mine&&row.place>=1&&row.place<=3?' rank-medal-'+row.place:'';
+  return '<div class="rank-line'+medal+(mine?' rank-personal':'')+'"'+(mine?'':' role="listitem"')+playerAttrs(key,row)+'><b class="rank-position">'+(row.place==null?'—':row.place+'위')+'</b>'+
+   '<span class="rank-icon">'+figure(key,row)+'</span><span class="rank-identity">'+(mine?'<small>'+(key==='guild'?'내 길드':'내 순위')+'</small>':'')+
    '<strong>'+safeText(row.name)+'</strong></span><b class="rank-value">'+displayScore(key,row.score)+'</b></div>';
  }
  // fix13h: tap a knight on any personal board to open its public card (rankings, raids and guild data only).
@@ -129,18 +105,19 @@ const rankBoard=(()=>{
  function gallery(key,title,subtitle,rows,status,controls='',personalRow=null){
   const ranked=Array.isArray(rows),records=ranked?rows:[],mine=personalRow||records.find(row=>row.mine);
   // The API includes the current account after the top 50 when necessary.
-  const rest=records.slice(0,50).filter((row,index)=>index>=3||row.place==null);
-  const list=rest.length?'<div class="rank-list" role="list" aria-label="순위 목록">'+rest.map(row=>entryRow(key,row)).join('')+'</div>':'';
+  // Every place is a line, the first three in medal colours, as on the arena board; the knight's own line is fixed below.
+  const rest=records.slice(0,50);
+  const list=rest.length?'<div class="rank-list" role="list">'+rest.map(row=>entryRow(key,row)).join('')+'</div>':'';
   const personal=mine?entryRow(key,mine,true):ranked?
    '<div class="rank-personal rank-unplaced"><strong>'+(key==='guild'?'내 길드':'내 순위')+'</strong><span>'+(key==='guild'?'가입한 길드 없음':'순위 미등록')+'</span></div>':'';
-  return '<section class="rank-gallery" data-board="'+key+'">'+podium(key,records,title,subtitle)+list+status+
+  return '<section class="rank-gallery" data-board="'+key+'" aria-label="'+safeText(title)+'">'+(subtitle?'<p class="rank-caption">'+subtitle+'</p>':'')+list+status+
    '<footer class="rank-dock">'+personal+controls+'</footer></section>';
  }
  function panel(){
   const key=selected();
   const tabs='<nav class="rank-tabs" aria-label="랭킹 종류">'+Object.entries(boards).map(([id,[label]])=>
    '<button type="button" onclick="rankBoard.choose(\''+id+'\')" aria-pressed="'+(id===key)+'">'+label+'</button>').join('')+'</nav>';
-  return onlineGallery(key,boards[key][1],key==='guild'?'길드원의 현재 전투력 합계':key==='stage'?'모험에서 클리어한 단계':'모험 기록 기준 최고 전투력',tabs);
+  return onlineGallery(key,boards[key][1],'',tabs);
  }
  function onlineGallery(key,title,subtitle,controls){
   ensurePlayer();

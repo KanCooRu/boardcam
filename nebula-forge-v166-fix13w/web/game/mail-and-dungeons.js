@@ -94,7 +94,8 @@ function dungeonBanner(key,featured=false){
  </article>`;
 }
 function resetCountdown(kind='daily',now=Date.now()){const next=nextGameReset(kind,now),total=Math.max(0,Math.ceil((next-now)/1000)),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60),sec=total%60;return (days?days+'일 ':'')+[hours,mins,sec].map(v=>String(v).padStart(2,'0')).join(':')}
-function dungeonResetBanner(content=false){return `<div class="dungeon-reset-banner">${art('attendance')}<div><b>${content?'매일 00:00 도전 횟수 갱신':'매일 00:00 일일 입장권 충전'}</b>${content?'':'<small>콘텐츠별 3장 충전</small>'}</div><span><small>다음 초기화까지</small><strong data-reset-clock="daily">${resetCountdown()}</strong></span></div>`}
+// One line: what renews and when. The longer card took a quarter of the list's height for a timer.
+function dungeonResetBanner(content=false){return `<div class="tidy-line reset-line">${art('attendance')}<span>${content?'도전 횟수 갱신':'일일 입장권 3장 충전'}</span><small>00:00까지 <strong data-reset-clock="daily">${resetCountdown()}</strong></small></div>`}
 const priorDungeonList=dungeonScreen;
 dungeonScreen=function(){if(screenTab==='challenges')return dungeonResetBanner()+dungeonBanner('rush',true)+`<div class="realm-section-title"><b>일일 던전</b><span>제한 30초</span></div>`+['gold','armory','library'].map(k=>dungeonBanner(k)).join('')+`<button class="realm-more" onclick="switchScreenTab('content')">오늘의 탑 · 광산 · 탐험 <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span>${rewardDot('tab:content')}</button>`;if(screenTab==='content')return contentHub();return priorDungeonList()};
 contentHub=function(){trialRankingUI.visit();return dungeonResetBanner(true)+['trial','mine','explore'].map(k=>dungeonBanner(k,k==='trial')).join('')};

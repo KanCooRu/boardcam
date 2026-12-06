@@ -5067,42 +5067,18 @@ const rankBoard=(()=>{
   for(const c of name)tone=(tone*31+c.codePointAt(0))%6;
   return '<span class="rank-standard standard-'+tone+'" aria-hidden="true"><i>'+(name?safeText(Array.from(name)[0]):'<ui-mark data-shape=spark aria-hidden=true></ui-mark>')+'</i></span>';
  }
- // The season-two display art is also square. These contact points use its own standing pose.
- const seasonPodium={
-  archer:{x:.476,y:.934,height:.844,span:.477},mage:{x:.535,y:.934,height:.854,span:.426},
-  paladin:{x:.536,y:.934,height:.848,span:.569},shadow:{x:.463,y:.932,height:.860,span:.895},
-  warrior:{x:.477,y:.938,height:.848,span:.584}
- };
- function standingPortrait(src,pose){
-  const size='--height-fit:'+(100/pose.height).toFixed(2)+'cqh;--width-fit:'+(95/pose.span).toFixed(2)+'cqw';
-  const contact='--foot-x:'+(-100*pose.x).toFixed(2)+'%;--foot-gap:'+((1-pose.y)*100).toFixed(2)+'%';
-  return '<img class="rank-champion" style="'+size+';'+contact+'" src="'+src+'" alt="">';
- }
- function figure(key,row,large){
+ function figure(key,row){
   if(key==='guild')return crest(row.name);
   const profile=row.mine?raidRecords.snapshot():row;
   if(profile&&CLASSES.some(c=>c.id===profile.job)){
-   const outfit=profile.job+'-'+profile.outfit;
-   const face=faceURL(displayFaceIndex(profile.portrait,profile.job));
-   const body=profile.outfit==='season2'?seasonTwoArt(profile.job,'display'):Object.hasOwn(MATURE_ART,outfit)?matureArtURL(outfit):null;
-   if(large&&body)return standingPortrait(body,profile.outfit==='season2'?seasonPodium[profile.job]:MATURE_ART[outfit]);
-   return '<img class="rank-portrait" src="'+face+'" alt="">';
+   return '<img class="rank-portrait" src="'+faceURL(displayFaceIndex(profile.portrait,profile.job))+'" alt="">';
   }
   return '<span class="rank-seal" aria-hidden="true"><ui-mark data-shape=spark aria-hidden=true></ui-mark></span>';
  }
- function podium(key,rows,title,subtitle){
-  const slots=[1,0,2].map(i=>{
-   const row=rows[i],slot=['center','left','right'][i];
-   if(!row||row.place==null)return '<div class="rank-seat seat-'+slot+' vacant" aria-hidden="true"><div class="rank-plinth"></div></div>';
-   const medal=row.place===1?'gold':row.place===2?'silver':'bronze';
-   return '<div class="rank-seat seat-'+slot+' medal-'+medal+'"'+playerAttrs(key,row)+'><div class="rank-figure">'+figure(key,row,true)+'</div>'+
-    '<div class="rank-plinth"><span class="rank-medal">'+row.place+'위</span><strong>'+safeText(row.name)+'</strong><b>'+displayScore(key,row.score)+'</b></div></div>';
-  }).join('');
-  return '<section class="rank-hall" aria-label="상위 순위"><header><h3>'+title+'</h3>'+(subtitle?'<small>'+subtitle+'</small>':'')+'</header><div class="rank-podium">'+slots+'</div></section>';
- }
  function entryRow(key,row,mine=false){
-  return '<div class="rank-line'+(mine?' rank-personal':'')+'"'+(mine?'':' role="listitem"')+playerAttrs(key,row)+'><b class="rank-position">'+(row.place==null?'—':row.place+'위')+'</b>'+
-   '<span class="rank-icon">'+figure(key,row,false)+'</span><span class="rank-identity">'+(mine?'<small>'+(key==='guild'?'내 길드':'내 순위')+'</small>':'')+
+  const medal=!mine&&row.place>=1&&row.place<=3?' rank-medal-'+row.place:'';
+  return '<div class="rank-line'+medal+(mine?' rank-personal':'')+'"'+(mine?'':' role="listitem"')+playerAttrs(key,row)+'><b class="rank-position">'+(row.place==null?'—':row.place+'위')+'</b>'+
+   '<span class="rank-icon">'+figure(key,row)+'</span><span class="rank-identity">'+(mine?'<small>'+(key==='guild'?'내 길드':'내 순위')+'</small>':'')+
    '<strong>'+safeText(row.name)+'</strong></span><b class="rank-value">'+displayScore(key,row.score)+'</b></div>';
  }
  // fix13h: tap a knight on any personal board to open its public card (rankings, raids and guild data only).
@@ -5151,18 +5127,19 @@ const rankBoard=(()=>{
  function gallery(key,title,subtitle,rows,status,controls='',personalRow=null){
   const ranked=Array.isArray(rows),records=ranked?rows:[],mine=personalRow||records.find(row=>row.mine);
   // The API includes the current account after the top 50 when necessary.
-  const rest=records.slice(0,50).filter((row,index)=>index>=3||row.place==null);
-  const list=rest.length?'<div class="rank-list" role="list" aria-label="순위 목록">'+rest.map(row=>entryRow(key,row)).join('')+'</div>':'';
+  // Every place is a line, the first three in medal colours, as on the arena board; the knight's own line is fixed below.
+  const rest=records.slice(0,50);
+  const list=rest.length?'<div class="rank-list" role="list">'+rest.map(row=>entryRow(key,row)).join('')+'</div>':'';
   const personal=mine?entryRow(key,mine,true):ranked?
    '<div class="rank-personal rank-unplaced"><strong>'+(key==='guild'?'내 길드':'내 순위')+'</strong><span>'+(key==='guild'?'가입한 길드 없음':'순위 미등록')+'</span></div>':'';
-  return '<section class="rank-gallery" data-board="'+key+'">'+podium(key,records,title,subtitle)+list+status+
+  return '<section class="rank-gallery" data-board="'+key+'" aria-label="'+safeText(title)+'">'+(subtitle?'<p class="rank-caption">'+subtitle+'</p>':'')+list+status+
    '<footer class="rank-dock">'+personal+controls+'</footer></section>';
  }
  function panel(){
   const key=selected();
   const tabs='<nav class="rank-tabs" aria-label="랭킹 종류">'+Object.entries(boards).map(([id,[label]])=>
    '<button type="button" onclick="rankBoard.choose(\''+id+'\')" aria-pressed="'+(id===key)+'">'+label+'</button>').join('')+'</nav>';
-  return onlineGallery(key,boards[key][1],key==='guild'?'길드원의 현재 전투력 합계':key==='stage'?'모험에서 클리어한 단계':'모험 기록 기준 최고 전투력',tabs);
+  return onlineGallery(key,boards[key][1],'',tabs);
  }
  function onlineGallery(key,title,subtitle,controls){
   ensurePlayer();
@@ -5788,5 +5765,195 @@ const battlePresentation=(()=>{
  install();
  return {paintRoute,paintHud,castBanner,mineResult,minerSwing,mineContact,routeMarkup,damageFloat,damageNumber,hitSpark};
 })();
+
+;
+/* ./screen-dock.js */
+'use strict';
+// Screen frame: the page's tabs sit in one row at the bottom, right above the main menu. The old title row only
+// repeated the tab and the menu button already lit, so it is hidden; the heading stays in the page for screen readers.
+// A page without tabs (skills) shows its name in the row.
+//
+// Help is not one button for the whole page: each section carries a small ? beside its own heading, and it opens
+// only what that section needs. SECTION_HELP names, per page/tab, where the mark goes (selector, optionally the
+// heading text it must contain) and which SCREEN_GUIDES rows it shows.
+const SECTION_HELP={
+ 'character/growth':[['.growth-batch-line>span','character',['능력']]],
+ 'character/equipment':[['.codex-heading>h3','character',['장비','슬롯 강화']]],
+ 'character/relics':[['.tidy-line>span','character',['유물']]],
+ 'character/collection':[['.summary-strip','character',['진열장 등록']]],
+ 'character/constellation':[['.constellation-summary>div>span','character',['성좌']]],
+ 'skills/':[['.codex-heading>h3','skills',['장착','대상과 재사용']]],
+ 'forge/craft':[['.forge-showcase>strong','forge',['장비 제작','모루 경험치']]],
+ 'forge/weapon':[['.weapon-page h3','forge',['무기 숙련'],'무기 숙련']],
+ 'forge/masterwork':[['.masterwork-hero h3','forge',['명장 제작']]],
+ 'dungeon/challenges':[['.reset-line>span:not(.art)','dungeon',['입장 전','도전 중']]],
+ 'dungeon/content':[['.reset-line>span:not(.art)','dungeon',['입장 전','도전 중']]],
+ 'dungeon/regions':[['#screenContent>p.small','dungeon',['지역과 난이도']]],
+ 'dungeon/minigames':[['.mini-card h3','dungeon',['미니게임']]],
+ 'shop/diamonds':[['.shelf-head>h3','shop',['다이아 사용']]],
+ 'shop/summon':[['.skill-observatory h2','shop',['소환 순서']]],
+ 'content/':[['.haven-heading','content',['거점 개방']]],
+ 'popup/havenShop':[['','content',['성운의 상점']]]
+};
+function sectionHelpButton(key,i){
+ return '<button type="button" class="section-help" aria-label="설명" onclick="event.stopPropagation();openMenu(\'sectionHelp\',\''+key+'#'+i+'\')"><b aria-hidden=true>?</b></button>';
+}
+function sectionHelpRows(id){
+ const [key,i]=String(id).split('#'),entry=SECTION_HELP[key]?.[+i];
+ if(!entry)return [];
+ const [,page,names]=entry;
+ return (SCREEN_GUIDES[page]||[]).filter(([name])=>names.includes(name));
+}
+EXTRA_POPUPS.sectionHelp=['안내',()=>sectionHelpRows(tab).map(([name,line])=>'<section class="guide-reading"><h3>'+name+'</h3><p>'+line+'</p></section>').join('')||'<p>안내가 없습니다.</p>'];
+function placeSectionHelp(){
+ const root=$('screenContent');if(!root)return;
+ const key=activeScreen+'/'+((SCREEN_TABS[activeScreen]||[]).length?screenTab:'');
+ (SECTION_HELP[key]||[]).forEach(([selector,,,text],i)=>{
+  const anchor=[...root.querySelectorAll(selector)].find(el=>!text||el.textContent.includes(text));
+  if(!anchor||anchor.querySelector('.section-help'))return;
+  anchor.insertAdjacentHTML('beforeend',sectionHelpButton(key,i));
+ });
+}
+const dockBeforeRender=renderScreen;
+renderScreen=function(keepScroll=true){
+ dockBeforeRender(keepScroll);
+ if(activeScreen==='home')return;
+ const bar=$('screenTabs');
+ if(bar&&!(SCREEN_TABS[activeScreen]||[]).length){bar.hidden=false;setMarkup(bar,'<b class="screen-dock-title">'+safeText($('screenHeading').textContent)+'</b>')}
+ placeSectionHelp();
+};
+
+;
+/* ./shop-shelf.js */
+'use strict';
+// Shop shelves. Each tab is a few labelled shelves of small cells: the item's picture with its amount, a short name
+// and the price on the button. Nothing else stays on screen; detail opens on tap (diamond products) or lives in the
+// screen's help.
+//
+// Packages come in series (beginner I-III, ore I-II, growth I-V). Only the next step of each series is on the shelf;
+// buying it puts the following step in the same place. What has been bought is read from economyClaims.packages,
+// the ledger only the server writes (a save that changes it is refused), so the payment hook fills it once payments
+// are connected and a device cannot skip a step.
+const PACKAGE_SERIES=[
+ {key:'starter',name:'초보자 패키지',steps:[
+  {id:'starter-1',price:1200,art:'starter',items:[['gems',100],['gold',10000],['ore',50],['summonTickets',2]]},
+  {id:'starter-2',price:3900,art:'starter',items:[['gems',300],['gold',30000],['ore',150],['summonTickets',5]]},
+  {id:'starter-3',price:9900,art:'starter',items:[['gems',800],['gold',80000],['ore',400],['summonTickets',10],['petTickets',5]]}]},
+ {key:'daily',name:'일일 패키지',daily:true,steps:[
+  {id:'daily',price:1200,art:'daily',items:[['gems',100],['ore',100],['minePass',2]]}]},
+ {key:'ore',name:'광석 패키지',steps:[
+  {id:'ore-1',price:5900,art:'ore-1',items:[['ore',300],['starIron',30],['gems',300]]},
+  {id:'ore-2',price:19000,art:'ore-2',items:[['ore',600],['starIron',100],['minePass',5],['gems',1500]]}]},
+ {key:'growth',name:'성장 패키지',steps:[
+  {id:'growth-1',price:5900,art:'growth-1',items:[['gems',300],['starIron',50],['stones',300],['gold',30000]]},
+  {id:'growth-2',price:12000,art:'growth-2',items:[['gems',700],['shards',100],['relicShards',30],['summonTickets',10]]},
+  {id:'growth-3',price:33000,art:'growth-3',items:[['gems',3000],['starIron',200],['stones',1500],['ore',500],['gold',150000]]},
+  {id:'growth-4',price:55000,art:'growth-4',items:[['gems',5000],['starIron',350],['stones',2500],['ore',900],['gold',250000]]},
+  {id:'growth-5',price:89000,art:'growth-5',items:[['gems',8500],['starIron',600],['stones',4500],['ore',1500],['gold',450000]]}]}
+];
+const ROMAN=['I','II','III','IV','V','VI'];
+function packageBought(id){return Math.max(0,Math.floor(Number(s.economyClaims?.packages?.[id])||0))>0}
+// The step a series shows now, or null once every step is bought. A daily package never runs out.
+function packageStep(series){
+ if(series.daily)return {series,step:series.steps[0],index:0};
+ const index=series.steps.findIndex(step=>!packageBought(step.id));
+ return index<0?null:{series,step:series.steps[index],index};
+}
+function packageTitle({series,index}){return series.name+(series.steps.length>1?' '+ROMAN[index]:'')}
+function packagePurchase(id){
+ if(!PACKAGE_SERIES.some(series=>series.steps.some(step=>step.id===id)))return false;
+ notice('결제 연결 후 구매할 수 있습니다');return false;
+}
+const shopShelf=(()=>{
+ const won=n=>num(n)+'원';
+ const gemPrice=n=>art('gem','shelf-gem')+num(n);
+ function shelf(title,side,cells,cls=''){
+  return '<section class="shelf"><header class="shelf-head"><h3>'+title+'</h3>'+(side?'<span>'+side+'</span>':'')+'</header>'+
+   '<div class="shelf-grid'+(cls?' '+cls:'')+'">'+cells.join('')+'</div></section>';
+ }
+ // One cell: picture with the amount on it, the name, an optional corner badge and the action.
+ function cell({picture,count,name,badge,action}){
+  return '<div class="shelf-cell">'+(badge?'<i class="shelf-badge">'+badge+'</i>':'')+
+   '<span class="shelf-icon">'+art(picture)+(count?'<b>'+count+'</b>':'')+'</span><strong>'+name+'</strong>'+action+'</div>';
+ }
+ function diamonds(){
+  const cells=DIAMOND_PRODUCTS.map((p,i)=>'<button type="button" class="shelf-cell shelf-gems" onclick="openMenu(\'diamondProduct\','+i+')">'+
+   '<i class="shelf-badge first-buy">첫 구매 2배</i><span class="shelf-icon">'+art(p.art)+'</span><b class="shelf-amount">'+num(p.gems)+'</b><strong>'+p.name+'</strong>'+
+   '<span class="shelf-price">'+won(p.price)+'</span></button>');
+  return shelf('다이아','결제 연결 전',cells,'three');
+ }
+ function gifts(){
+  return Object.entries(dailyGifts).map(([kind,g])=>{
+   const free=!!s.daily[g.flag],n=giftAds(kind),action=free?"startGiftAd('"+kind+"')":"claimFreeGift('"+kind+"')";
+   return cell({picture:g.art,count:compact(g.amount()),name:g.label,badge:'무료',
+    action:button(!free?'무료 수령':n<2?'광고 '+(2-n)+'회':'수령 완료',action,n>=2)});
+  });
+ }
+ function exchange(){
+  return SHOP_EXCHANGE_OFFERS.map(([key,amount,price,unit=''])=>{
+   const label=RESOURCE_NAMES[key]+' '+amount;
+   const purchase=`askDiamondUse('${label}${unit||'개'}',${price},()=>buyItem('${key}',${amount},${price}))`;
+   return cell({picture:RESOURCE_ART[key],count:num(amount),name:RESOURCE_NAMES[key],action:purchaseButton(gemPrice(price),purchase,s.gems<price,true)});
+  });
+ }
+ function passes(){
+  const shop=onlineState();
+  return Object.entries(ENTRY_PASSES).map(([id,entry])=>{
+   const left=ENTRY_PASS_DAILY_LIMIT-shop.daily.diamondPassPurchases[entry.shopId];
+   return cell({picture:entry.resource,count:num(s[entry.resource]),name:entry.name,badge:left+'/'+ENTRY_PASS_DAILY_LIMIT,
+    action:purchaseButton(left?gemPrice(ENTRY_PASS_PRICE):'구매 완료',`askDiamondUse('${entry.name} 입장권 1장',${ENTRY_PASS_PRICE},()=>buyAdmissionPass('${id}'))`,!left||s.gems<ENTRY_PASS_PRICE,true)});
+  });
+ }
+ function goldBoxes(){
+  return SHOP_GOLD_BOXES.map(([h,c,b])=>cell({picture:'coin',count:compact(goldBoxAmount(h,b)),name:h+'시간',badge:b>1?'+'+Math.round((b-1)*100)+'%':'',
+   action:purchaseButton(gemPrice(c),`askDiamondUse('골드 상자 ${h}시간',${c},()=>buyGoldBox(${h},${c},${b}))`,s.gems<c,true)}));
+ }
+ function exchangeTab(){
+  const shop=onlineState();
+  return shelf('일일 선물','',gifts(),'four')+
+   shelf('재화 교환','<button type="button" class="shelf-link" onclick="openMenu(\'passExchange\')">패스 코인 '+num(s.passCoins)+' <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>',exchange(),'four')+
+   '<div data-pass-shop-day="'+shop.day+'">'+shelf('추가 입장권','하루 3회 · <time data-reset-clock="online">'+resetCountdown('online')+'</time>',passes(),'four')+'</div>'+
+   shelf('골드 상자','',goldBoxes(),'four');
+ }
+ function packageCard(current){
+  const {step,index,series}=current;
+  const items=step.items.map(([key,amount])=>'<li><span class="shelf-icon">'+art(RESOURCE_ART[key])+'<b>'+compact(amount)+'</b></span><small>'+RESOURCE_NAMES[key]+'</small></li>').join('');
+  return '<article class="shelf-pack" data-package="'+step.id+'"><header><h3>'+packageTitle(current)+'</h3>'+
+   (series.daily?'<small>매일 1회</small>':series.steps.length>1?'<small>'+(index+1)+' / '+series.steps.length+'단계</small>':'')+'</header>'+
+   '<ul class="shelf-pack-items">'+items+'</ul>'+
+   '<div class="shelf-pack-buy"><img src="./assets/package-loot/'+step.art+'.webp" width="64" height="64" alt="" loading="lazy" decoding="async">'+
+   '<button type="button" class="gold-button shelf-price" onclick="packagePurchase(\''+step.id+'\')">'+won(step.price)+'</button></div></article>';
+ }
+ function packages(){
+  const cards=PACKAGE_SERIES.map(packageStep).filter(Boolean).map(packageCard).join('');
+  return '<section class="shelf"><header class="shelf-head"><h3>패키지</h3><span>결제 연결 전</span></header>'+
+   (cards||'<p class="shelf-empty">모든 패키지를 구매했습니다.</p>')+'</section>';
+ }
+ return {diamonds,exchange:exchangeTab,packages,shelf,cell};
+})();
+const shopBeforeShelves=shopScreen;
+shopScreen=function(){
+ if(screenTab==='diamonds')return shopShelf.diamonds();
+ if(screenTab==='exchange')return shopShelf.exchange();
+ if(screenTab==='packages')return shopShelf.packages();
+ return shopBeforeShelves();
+};
+
+// Nebula Shop: the four coin markets as tabs, the chosen coin and the reset time on the shelf, items as cells. The
+// coin's source doubles as the way to it, so the old wallet of four coins, the source note, the reset banner and the
+// separate "go earn" button fold into the shelf header and one link.
+havenShopPopup=function(){
+ const o=OnlineService.snapshot(),kind=Object.hasOwn(HAVEN_COINS,tab)?tab:'guild',c=HAVEN_COINS[kind];
+ const tabs='<nav class="nebula-shop-tabs" aria-label="교환 코인">'+[['guild','길드'],['arena','아레나'],['worldBoss','월드보스'],['raid','레이드']].map(([id,n])=>
+  '<button class="'+(kind===id?'active':'')+'" onclick="selectHavenShop(\''+id+'\')" aria-pressed="'+(kind===id)+'">'+n+'</button>').join('')+'</nav>';
+ const cells=TOWN_SHOP_ITEMS.filter(i=>i.kind===kind).map(item=>{
+  const count=o.daily.shopPurchases[item.id],sold=count>=item.limit,missing=Math.max(0,item.cost-o[c.key]);
+  return shopShelf.cell({picture:item.art,count:'×'+num(item.quantity),name:item.name,badge:Math.max(0,item.limit-count)+'/'+item.limit,
+   action:'<button class="gold-button purple" onclick="exchangeHavenItem(\''+item.id+'\')" '+transactionAttrs(sold||missing)+'>'+(sold?'교환 완료':havenCoin(kind)+num(item.cost))+'</button>'});
+ });
+ return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+num(o[c.key])+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
+  '<button type="button" class="shelf-source" onclick="acquireHavenCoin(\''+kind+'\')">'+c.source+' <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>';
+};
+EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 
 ;

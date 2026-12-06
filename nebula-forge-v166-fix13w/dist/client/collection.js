@@ -18,7 +18,7 @@ function slotTile(i,k,choosing){
 skillsScreen=function(){
  unlockClassSkills();
  const ids=classSkillIds();
- return skillMaterialHUD()+'<section class="codex-block"><div class="codex-heading"><h3>스킬 프리셋</h3><div class="skill-build-actions"><button type="button" class="gold-button" data-guide="hunt" onclick="autoEquipSkills()">'+(guidance().status==='active'&&guidance().step===2?'사냥 구성 장착':'추천 스킬')+'</button></div></div>'+presetSwitch('skill')+presetCards('skill')+'</section><section class="codex-block"><div class="codex-heading"><h3>스킬 도감</h3><span>'+ids.filter(k=>s.skills[k]).length+' / '+ids.length+'</span></div><div class="collection-grid4">'+ids.sort((a,b)=>SKILL_RULES[a].tier-SKILL_RULES[b].tier).map(skillTile).join('')+'</div></section>';
+ return skillMaterialHUD()+'<section class="codex-block"><div class="codex-heading"><h3>스킬 프리셋</h3><div class="skill-build-actions"><button type="button" class="gold-button" data-guide="hunt" onclick="autoEquipSkills()">'+(guidance().status==='active'&&guidance().step===2?'사냥 구성 장착':'추천 스킬')+'</button></div></div>'+presetCards('skill')+'</section><section class="codex-block"><div class="codex-heading"><h3>스킬 도감</h3><span>'+ids.filter(k=>s.skills[k]).length+' / '+ids.length+'</span></div><div class="collection-grid4">'+ids.sort((a,b)=>SKILL_RULES[a].tier-SKILL_RULES[b].tier).map(skillTile).join('')+'</div></section>';
 };
 function equipAt(i,k){if(!setSlot(i,k))return false;dismissPopup();renderScreen();return true}
 function removeAt(i){
@@ -61,7 +61,7 @@ summonScreen=function(){
 EXTRA_POPUPS.summonResult=['스킬 소환 결과',summonResult];
 petsScreen=function(){
  const count=PETS.filter((_,i)=>s.pets[i]>0).length,j=s.activePet;
- return petMaterialHUD()+'<section class="codex-block"><div class="codex-heading"><h3>동료 프리셋</h3><button class="muted-button" onclick="openShopSummons(\'pet\')">상점에서 소환</button></div>'+(count?presetSwitch('pet')+presetCards('pet'):'<div class="no-partner">'+skillLock()+' 동행할 동료를 소환하세요</div>')+'</section><section class="codex-block"><div class="codex-heading"><h3>동료 도감</h3><span>'+count+' / '+PETS.length+'</span></div><div class="collection-grid4">'+petDisplayOrder().map(i=>collectionTile({name:PETS[i],icon:petArt(i),grade:petTier(i).name,color:petTier(i).color,level:s.pets[i]||0,equipped:i===j,upgrade:s.pets[i]>0&&s.pets[i]<50&&s.petShards>=petCost(i),action:"openMenu('petDetail',"+i+")"})).join('')+'</div></section>';
+ return petMaterialHUD()+'<section class="codex-block"><div class="codex-heading"><h3>동료 프리셋</h3><button class="muted-button" onclick="openShopSummons(\'pet\')">상점에서 소환</button></div>'+(count?presetCards('pet'):'<div class="no-partner">'+skillLock()+' 동행할 동료를 소환하세요</div>')+'</section><section class="codex-block"><div class="codex-heading"><h3>동료 도감</h3><span>'+count+' / '+PETS.length+'</span></div><div class="collection-grid4">'+petDisplayOrder().map(i=>collectionTile({name:PETS[i],icon:petArt(i),grade:petTier(i).name,color:petTier(i).color,level:s.pets[i]||0,equipped:i===j,upgrade:s.pets[i]>0&&s.pets[i]<50&&s.petShards>=petCost(i),action:"openMenu('petDetail',"+i+")"})).join('')+'</div></section>';
 };
 const dailyGifts={gems:{art:'gem',label:'다이아',flag:'shopGift',amount:()=>30},gold:{art:'coin',label:'골드',flag:'shopGold',amount:()=>Math.max(100,Math.round(goldGain()*6))}};
 function giftAds(kind){return Math.min(2,Math.max(0,Math.floor(Number(s.daily.giftAds?.[kind])||0)))}
@@ -136,10 +136,6 @@ function presetIcons(kind,i){
  if(kind==='pet'){const pet=presetPet(i);return '<span class="preset-mini">'+(pet<0?'<i class="preset-mini-empty"></i>':petArt(pet))+'</span>'}
  return '<span class="preset-mini">'+presetSlots(i).map(k=>k<0?'<i class="preset-mini-empty"></i>':skillArt(k)).join('')+'</span>';
 }
-function presetSwitch(kind){
- const i=contentPresetIndex('hunt',kind);
- return '<button type="button" class="preset-switch" onclick="openMenu(\'presetPick\',\''+kind+':hunt\')" aria-label="사냥 '+PRESET_LABEL[kind]+' 프리셋 바꾸기"><small>사냥에 사용 중</small><b>'+safeText(presetBook(kind).list[i].name)+'</b><ui-mark data-shape=chevron-up aria-hidden=true></ui-mark></button>';
-}
 function presetSlotTile(i,slot,k){
  if(!slotOpen(slot))return '<button class="collection-tile slot-off" disabled><span class="tile-art">'+skillLock()+'</span><span class="tile-name">STAGE '+SLOT_GATES[slot]+'</span></button>';
  return collectionTile({name:k<0?'빈 슬롯':SK[k][0],icon:k<0?'<span class="slot-plus"><ui-mark data-shape=plus aria-hidden=true></ui-mark></span>':skillArt(k),level:k<0?0:s.skills[k],grade:k<0?'':SKILL_GRADES[SKILL_RULES[k].tier],color:k<0?'#625769':gradeColors[SKILL_RULES[k].tier],empty:k<0,action:"openMenu('presetSlot','"+i+':'+slot+"')"});
@@ -153,7 +149,14 @@ function presetCard(kind,i){
   '<footer><button type="button" class="preset-uses" onclick="openMenu(\'presetUse\',\''+kind+':'+i+'\')"><small>사용처</small><b>'+presetUseNames(kind,i)+'</b><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>'+
   (live?'':'<button type="button" class="muted-button" onclick="copyCurrentToPreset(\''+kind+'\','+i+')">현재 장착 복사</button>')+'</footer></article>';
 }
-function presetCards(kind){return '<div class="preset-list">'+presetBook(kind).list.map((_,i)=>presetCard(kind,i)).join('')+'</div>'}
+// One preset is open at a time (the hunting one at first); the others are one line each with their icons and open on tap.
+const presetOpen={skill:null,pet:null};
+function presetCards(kind){
+ const book=presetBook(kind),open=book.list[presetOpen[kind]]?presetOpen[kind]:contentPresetIndex('hunt',kind);
+ return '<div class="preset-list">'+book.list.map((card,i)=>i===open?presetCard(kind,i):
+  '<button type="button" class="preset-pick-row preset-fold'+(contentPresetIndex('hunt',kind)===i?' on':'')+'" onclick="openPresetCard(\''+kind+'\','+i+')" aria-expanded="false"><i>'+(i+1)+'</i><span class="preset-pick-text"><b>'+safeText(card.name)+'</b><small>'+presetUseNames(kind,i)+'</small></span>'+presetIcons(kind,i)+'</button>').join('')+'</div>';
+}
+function openPresetCard(kind,i){if(!presetBook(kind)?.list[i])return false;presetOpen[kind]=i;render();return true}
 // Entry screens: one row per loadout; the row opens a sheet that changes it in one tap.
 function contentPresetPicker(content){
  if(!s?.classId||!CONTENT_NAMES[content])return '';
