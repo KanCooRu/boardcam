@@ -17,8 +17,8 @@ const spellTrails=(()=>{
  const bank=new Map();
  const layers={
   upheaval:['boss-fx/fault','adventure-fx/dust'],brand:['skill-motion/mist','boss-fx/rift'],
-  venomKnife:['adventure-fx/dagger','adventure-fx/mist'],jadeKnife:['weapon-forge/shadow-5','skill-motion/wind','adventure-fx/mist'],
-  raven:['weapon-forge/shadow-2','boss-fx/souls'],judgment:['boss-fx/lances','adventure-fx/gold'],
+  venomKnife:['adventure-fx/dagger','adventure-fx/mist'],jadeKnife:['season-weapons/shadow-3','skill-motion/wind','adventure-fx/mist'],
+  raven:['season-weapons/shadow-4','boss-fx/souls'],judgment:['boss-fx/lances','adventure-fx/gold'],
   sanctuary:['skill-motion/heal','skill-motion/ward'],chains:[],
   purify:['skill-motion/heal','adventure-fx/gold'],sunLance:['boss-fx/lances','adventure-fx/gold'],
   silverSeal:['skill-motion/snare','skill-motion/ward'],seraph:['boss-fx/lances','skill-motion/wind'],
@@ -107,8 +107,9 @@ const spellTrails=(()=>{
     if(jade)tex('skill-motion/wind',p.x,p.y,58,15,angle,.63,.93,.51);
     const roll=.69+.31*Math.abs(Math.cos(t*Math.PI*2));
     if(jade||raven){
-     const blade=jade?'weapon-forge/shadow-5':'weapon-forge/shadow-2';
-     tex(blade,p.x,p.y,(jade?19:22)*roll,jade?54:65,angle+Math.PI*.5,1,jade?.35:.47,0);
+     // Current season daggers that match each skill's colour: green thorn for jade, violet moon for raven.
+     const blade=jade?'season-weapons/shadow-3':'season-weapons/shadow-4';
+     tex(blade,p.x,p.y,(jade?20:26)*roll,jade?54:65,angle+Math.PI*.5,1,jade?.35:.47,0);
     }else tex('adventure-fx/dagger',p.x,p.y,45,10*roll,angle,1,.99,.50);
     break;
    }

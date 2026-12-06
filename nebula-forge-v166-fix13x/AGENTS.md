@@ -144,7 +144,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 - 프리셋(스킬·동료): 번호 5칸 줄 + 선택한 프리셋 카드 1장만 보인다. 접힌 행을 늘어놓지 않는다.
 - 원정 반복 입장: 이기면 같은 던전·단계로 다시 들어가고, 게임을 켜 둔 동안만 돈다. 행동력 부족·포기 시 멈춘다.
 - 상점 교환 골드 상자(`SHOP_GOLD_BOXES`): 1·5·15·24시간 = 다이아 50·200·500·750, 보너스 배율 없음.
-- 무기 그림: 모든 무기 그림(도감·스킨 목록·성장 카드·대장간)은 `weaponArtSource()`(`dist/client/weapon-forge.js`) 하나로 정한다. 기본 무기는 `weapon-forge/<직업>-0`(궁수·암살자는 `weapon-icons/`), 시즌 무기는 `season-weapons/`. 옛 `ui-regalia/weapon-*` 아이콘은 지웠으니 다시 만들지 않는다.
+- 무기 그림: 모든 무기 그림(도감·스킨 목록·성장 카드·대장간)은 `weaponArtSource()`(`dist/client/weapon-forge.js`) 하나로 정한다. 기본 무기는 `weapon-forge/<직업>-0`(궁수·암살자는 `weapon-icons/`), 시즌 무기는 `season-weapons/`. 옛 `ui-regalia/weapon-*` 아이콘과 `weapon-forge/<직업>-1~5`는 지웠으니 다시 만들지 않는다(`weapon-forge`에는 기본 무기 `-0`과 대장간 소품만 남음). 스킬이 무기 그림을 날릴 때도 `season-weapons/`를 쓴다(`spell-flight.js`: 비취 단검 `shadow-3`, 까마귀 `shadow-4`).
 - 화풍 바꾼 그림: 캐릭터·동료·칭호·스킬·초상화는 바꾸지 않는다(운영자 결정). 적 포즈 줄(`art/enemy-poses`, `art/enemy-attacks`)을 바꾸면 `tools/bake-enemy-motion.py`의 `pack()`으로 그 키만 다시 묶고 `registration.js`의 그 키만 바꾼다(전체 bake는 Unity 곡선 파일이 없어서 실패). `pack()`이 "original paint was clipped"를 내면 그 줄은 원본을 유지한다.
 
 ## 미니게임 (2026-11-26)
