@@ -8,10 +8,15 @@
 // the ledger only the server writes (a save that changes it is refused), so the payment hook fills it once payments
 // are connected and a device cannot skip a step.
 const PACKAGE_SERIES=[
+ // Beginner packages are priced for the first days: each step is a clear treat next to the plain diamond rate
+ // (1,200원 = 100 다이아, about 12원 per diamond; shop exchange puts a skill ticket at 90, a companion ticket or a
+ // skin coin at about 120, ore at 4 and a relic shard at 30 diamonds). Step I is the hook (about 16x the plain rate:
+ // one full 10-draw of skills), II about 9x (a 10-draw of companions plus forging stock), III about 7x (both 10-draws,
+ // five skin draws and relic shards). Growth packages stay near 2-3x, so the beginner line is the best value and runs out.
  {key:'starter',name:'초보자 패키지',steps:[
-  {id:'starter-1',price:1200,art:'starter',items:[['gems',100],['gold',10000],['ore',50],['summonTickets',2]]},
-  {id:'starter-2',price:3900,art:'starter',items:[['gems',300],['gold',30000],['ore',150],['summonTickets',5]]},
-  {id:'starter-3',price:9900,art:'starter',items:[['gems',800],['gold',80000],['ore',400],['summonTickets',10],['petTickets',5]]}]},
+  {id:'starter-1',price:1200,art:'starter',items:[['summonTickets',10],['gems',300],['ore',100],['gold',50000]]},
+  {id:'starter-2',price:4900,art:'starter',items:[['petTickets',10],['gems',800],['ore',300],['stones',300],['gold',150000]]},
+  {id:'starter-3',price:9900,art:'starter',items:[['summonTickets',10],['petTickets',10],['rouletteCoins',5],['relicShards',50],['gems',1500]]}]},
  {key:'daily',name:'일일 패키지',daily:true,steps:[
   {id:'daily',price:1200,art:'daily',items:[['gems',100],['ore',100],['minePass',2]]}]},
  {key:'ore',name:'광석 패키지',steps:[
