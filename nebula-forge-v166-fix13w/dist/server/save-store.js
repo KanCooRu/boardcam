@@ -1,4 +1,4 @@
-import {limitedUpload,promotedSnapshot} from './economy-protection.js';
+import {limitedUpload,promotedSnapshot,UNREADABLE} from './economy-protection.js';
 import {readLimitMemory,limitMemoryStatement} from './progress-limits.js';
 import {queueAdventureRecord} from './rank-records.js';
 // One authoritative revision per account. Device snapshots never select an older revision.
@@ -170,8 +170,15 @@ export async function playerSaveRoute(request,db){
   const retryAfterMs=SAVE_INTERVAL_MS-(now-current.updatedAt);
   return reply(429,{error:'잠시 후 다시 저장해 주세요.',retryAfterMs},{'Retry-After':String(Math.ceil(retryAfterMs/1000))});
  }
- const checked=limitedUpload(current,input.data,now,await readLimitMemory(db,owner));
- if(checked===null)return reply(409,current);
+ const limits=await readLimitMemory(db,owner);
+ let checked;
+ try{checked=limitedUpload(current,input.data,now,limits)}
+ catch(error){
+  // A record the game rules cannot read is not a save.
+  if(error?.code===UNREADABLE)return reply(400,{error:'정상적인 본 플레이 기록이 필요합니다.'});
+  throw error;
+ }
+ if(checked===null)return current?conflictReply(db,owner,current):reply(400,{error:'정상적인 본 플레이 기록이 필요합니다.'});
  const {data,memory:limitMemory}=checked;
  const uploadHash=await hashSaveData(input.data);
  const result=await compareAndSwapPlayerSave(db,owner,input.baseRevision,data,{minIntervalMs:SAVE_INTERVAL_MS,now,uploadHash,limitMemory});

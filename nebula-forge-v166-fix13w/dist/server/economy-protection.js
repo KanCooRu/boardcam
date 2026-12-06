@@ -76,20 +76,44 @@ const profileKeys={nickname:value=>typeof value==='string'&&value.length<=24,
  sound:value=>typeof value==='boolean',music:value=>typeof value==='boolean',effects:value=>typeof value==='boolean',
  haptics:value=>typeof value==='boolean',powerSaving:value=>typeof value==='boolean',
  soundVolume:value=>Number.isInteger(value)&&value>=0&&value<=100,musicVolume:value=>Number.isInteger(value)&&value>=0&&value<=100};
+// A new game has fought no world boss and holds no run waiting for its reward. A first record that says otherwise
+// would become the account's reward ledger (worldLegacy in initializeEconomyClaims), so it starts again as well.
+function earnedElsewhere(state){
+ const positive=value=>Number.isFinite(value)?value>0:value!==undefined&&value!==null&&value!==0&&value!==false;
+ const filled=value=>!!value&&typeof value==='object'&&Object.keys(value).length>0;
+ const online=object(state.onlineTest),daily=object(online.daily);
+ return positive(daily.raid)||positive(daily.raidDamage)||positive(daily.bossMax)||positive(daily.legacyBossCleared)||filled(daily.raidClaimed)||filled(daily.raidLoot)||
+  filled(online.lastRaidResult)||online.lastResult?.kind==='raid'||positive(online.raidBest)||positive(online.raidLastCleared)||
+  Object.values(object(state.pendingEconomyRuns)).some(filled);
+}
 function firstUpload(proposed,data,now){
  // An account's first record is compared with the server's own new game. A device
  // file with purchased or drawn goods the server never issued starts again instead.
  const fresh=rankedAction(null,{action:'economyStarter'},now);
  const carriedLedger=Object.hasOwn(proposed,'economyClaims');
  delete proposed.economyClaims;
- if(sameEconomy(fresh,proposed,now))return {data:carriedLedger?JSON.stringify(proposed):data,before:fresh,proposed};
+ if(sameEconomy(fresh,proposed,now)&&!earnedElsewhere(proposed))return {data:carriedLedger?JSON.stringify(proposed):data,before:fresh,proposed};
  const profile={};
  for(const [key,valid] of Object.entries(profileKeys))if(valid(proposed[key]))profile[key]=proposed[key];
  const restart=rankedAction(null,{action:'economyStarter',job:jobs.includes(proposed.classId)?proposed.classId:null,profile},now);
  return {data:JSON.stringify(restart),before:restart,proposed:restart};
 }
-function inspectUpload(existing,data,now){
- const proposed=JSON.parse(data);
+// An upload is checked, and stored, in the form the game's own migration leaves alone (canonicalUpload in
+// tools/rank-simulation/run.js). An honest device uploads exactly that form. A record whose guarded values the
+// migration would change (a removed version marker, a legacy field, a stage above the best stage) is replaced by
+// its migrated form before any check, so no later read derives a value that was never checked.
+// A record the migration cannot read is refused (UNREADABLE).
+export const UNREADABLE='unreadable_record';
+function canonical(data,now){
+ let read;
+ try{read=rankedAction({state:JSON.parse(data)},{action:'canonicalUpload'},now)}
+ catch(error){throw Object.assign(Error('The upload cannot be read by the game rules.'),{code:UNREADABLE})}
+ // Today's game never uploads such a record; a tab still open on an earlier version, or an edited record, does.
+ if(read.drift.length)console.error('[limits] upload read through the migration:',read.drift.slice(0,12).join(','));
+ return {proposed:read.state,data:read.drift.length?JSON.stringify(read.state):data,drift:read.drift};
+}
+function inspectUpload(existing,sent,now){
+ const {proposed,data}=canonical(sent,now);
  if(!existing)return firstUpload(proposed,data,now);
  let before=JSON.parse(existing.data);
  // Compare a legitimately upgraded device with the server's own migration of
@@ -117,10 +141,11 @@ function inspectUpload(existing,data,now){
 // A snapshot from the retired backup store is promoted to an account's first record under the same rule as a
 // first upload: goods the server never issued start again. Returns the record to store.
 export function promotedSnapshot(snapshot,now){
- let proposed;
- try{proposed=JSON.parse(snapshot)}catch{proposed=null}
- if(!proposed||typeof proposed!=='object'||Array.isArray(proposed))proposed={};
- return firstUpload(proposed,snapshot,now).data;
+ let proposed=null,data=snapshot;
+ // Read like an upload: an old snapshot is stored in the form today's game loads it.
+ try{const parsed=JSON.parse(snapshot);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))({proposed,data}=canonical(snapshot,now))}catch{proposed=null}
+ if(!proposed){proposed={};data=snapshot}
+ return firstUpload(proposed,data,now).data;
 }
 // Returns the record to store, or null when the upload changes a value only the server issues.
 export function protectedUpload(existing,data,now){
@@ -135,5 +160,8 @@ export function limitedUpload(existing,data,now,limits){
  const limited=limitUpload(checked.before,checked.proposed,limits.memory,existing?.updatedAt,now,!!existing,{guildLevel:limits.guildLevel});
  if(!limited)return null;
  const {trimmed,memory}=limited;
+ // What is stored is again a record the migration leaves alone: no trim may leave it a value to derive.
+ const settled=rankedAction({state:checked.proposed},{action:'canonicalUpload'},now);
+ if(settled.drift.length){console.error('[limits] trimmed record refused, not canonical:',settled.drift.join(','));return null}
  return {data:trimmed.length?JSON.stringify(checked.proposed):checked.data,memory};
 }

@@ -168,6 +168,15 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
   - 기존 저장은 그대로 기준값이 된다(초기화 없음). 예전 버전 기기가 직접 만든 장비는 저장되지 않고 재료를 돌려준다.
 - 남은 과제: 미션 가운데 분해·진열·완벽한 타격 판정, 던전 클리어 횟수(서버가 본 날마다 무료 9회와 단계 상승·입장권 사용분까지만 인정), 광산 한 판의 시간은 기기 보고를 서버 한도 안에서 받는다. 슬롯 강화·룬 가격은 재화 허용량(`progressPace`)에 기대어 확인하므로, 허용량만큼의 여유는 남는다.
 
+### 2차 재점검에서 추가한 규칙 (2026-12-06, 회귀 테스트 `tests/security-review2.mjs`)
+
+- 업로드는 "게임의 `migrate()`가 바꾸지 않는 모양"으로만 검사·저장한다(`canonicalUpload`, `tools/rank-simulation/run.js` → `dist/server/economy-protection.js`의 `canonical`). 서버의 모든 재현·규칙과 기기는 저장본을 `migrate()`로 읽기 때문에, 날것으로 저장하면 migrate가 나중에 만들어 내는 값(버전 표식을 지워 옛 변환을 다시 돌리기, 옛 필드 이름, 최고 스테이지보다 높은 현재 스테이지)이 어떤 검사도 거치지 않는다. 보호 값 목록(`CANON_FIELDS`·`CANON_NESTED`·`CANON_WEAPON`과 모든 `*Version`)이 migrate 전후로 다르면 migrate한 기록을 검사하고 저장한다. 깎은 뒤에도 다시 확인하고, 그래도 다르면 저장하지 않는다. migrate가 읽지 못하는 업로드는 400으로 거부한다.
+  - 새 전투력 입력·재화·버전 표식을 추가하면 `CANON_FIELDS`에 넣는다. migrate에 변환을 추가할 때는 "표식을 지운 업로드"가 값을 얻지 못하는지 `tests/security-review2.mjs`에 넣어 확인한다.
+  - `stage`는 확정된 `maxStage`를 넘지 못한다(`sealStages`).
+- 서버 규칙은 게임 코드를 `saveGuard.usesServer()===false`로 돌린다(`tools/rank-simulation/head.js`). 그래서 "서버 없이 기기가 직접 정산하는 길"은 서버 규칙 안에서 절대 실행되면 안 된다. `onlineState()`가 부르는 `worldBoss.settleOutstanding`(기기 일일 기록의 미수령 월드보스 상자를 기기가 적은 피해량으로 지급)은 서버에서 끈다(`run.js`의 `worldBoss.settleOutstanding=()=>false`). 정규화 함수(`onlineState`·`resetDay`·`migrate` 등)에 지급 코드를 새로 넣지 않는다. 넣어야 하면 서버에서 끄고, `tests/security-review2.mjs`의 R2-03처럼 "변조한 업로드 뒤에 서버 규칙을 실행해 대조군과 지급을 비교"하는 테스트를 추가한다.
+- 월드보스 상자 수령(`worldBoss`)은 전투와 같은 개방 조건(STAGE 50)을 따른다. 장부 이전 기록(`worldLegacy`)의 미수령분만 예외다.
+- 첫 저장이 월드보스 일일 기록이나 대기 중인 정산(`pendingEconomyRuns`)을 들고 오면 새 게임으로 다시 시작한다(`earnedElsewhere`). 첫 저장의 기기 기록이 보상 장부의 `worldLegacy`가 되기 때문이다.
+
 ## 서버 경계 규칙 (2026-12-05, API·인증·인프라)
 
 - 신원은 요청 헤더 `oai-authenticated-user-id` 하나다. 이 값은 플랫폼이나 운영 실행기(저장소 루트의 `server/host`)만 채운다. 서버 코드는 본문·쿼리·다른 헤더의 계정 번호를 신원으로 쓰지 않는다. 다른 플레이어를 가리킬 때는 닉네임이나 길드 키로 받고, 권한은 요청자의 행에서 다시 읽는다.

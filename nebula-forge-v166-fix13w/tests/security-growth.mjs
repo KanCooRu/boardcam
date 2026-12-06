@@ -196,10 +196,19 @@ try{
   // The price counts against what play can earn: levels "paid" with gold the device never had are not kept either.
   const padded=await edit('slots',s=>{s.gearSlotLevels=[0,15,15,15,15,15,15];s.gold+=5000000;s.stones+=50000});
   assert.deepEqual(padded.saved.gearSlotLevels,before.gearSlotLevels);
-  for(const levels of [[0,16,0,0,0,0,0],[1,0,0,0,0,0,0],[0,-1,0,0,0,0,0],[0,1,1],[0,2.5,0,0,0,0,0]]){
+  for(const levels of [[0,16,0,0,0,0,0],[1,0,0,0,0,0,0],[0,-1,0,0,0,0,0]]){
    const sent=stored('slots');sent.gearSlotLevels=levels;
    const r=await upload('slots',sent);
    assert(r.status===400||r.status===200&&JSON.stringify(JSON.parse(r.body.data).gearSlotLevels)===JSON.stringify(before.gearSlotLevels),JSON.stringify(levels));
+  }
+  // A short list or a part of a level is never stored as sent: refused, or stored in the game's own form, exactly
+  // like the same whole levels sent in full (and no gold or stones come back for it).
+  for(const [levels,full] of [[[0,1,1],'[0,1,1,0,0,0,0]'],[[0,2.5,0,0,0,0,0],'[0,2,0,0,0,0,0]']]){
+   const owner='slots-'+levels.length;seed(owner);
+   const sent=stored(owner);sent.gearSlotLevels=levels;
+   const r=await upload(owner,sent),kept=r.status===200?JSON.parse(r.body.data):null;
+   assert(r.status===400||['[0,0,0,0,0,0,0]',full].includes(JSON.stringify(kept.gearSlotLevels)),JSON.stringify(levels));
+   if(kept)assert(kept.gold<=sent.gold&&kept.stones<=sent.stones,'no refund for '+JSON.stringify(levels));
   }
  });
  await check('honest: a paid slot upgrade is stored as played',async()=>{
@@ -321,7 +330,9 @@ try{
   assert.equal((await world('boss-none',{action:'start',skills:[]})).status,409);
  });
  await check('G8 honest world boss damage is paid in full before any certified run, forged damage is not',async()=>{
-  grown('wb-honest');grown('wb-ref');grown('wb-cheat');
+  // The world boss (and its chest) opens after stage 50.
+  const open=s=>{s.stage=s.maxStage=61;s.campaignCleared=60};
+  grown('wb-honest','warrior',open);grown('wb-ref','warrior',open);grown('wb-cheat','warrior',open);
   const auto=rankedAction({state:stored('wb-honest'),seed:1},{action:'worldCeiling',guildLevel:0},now).damage;
   assert(auto>100000,'automatic fight '+auto);
   const pay=async(owner,damage)=>{

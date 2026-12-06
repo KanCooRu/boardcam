@@ -43,6 +43,13 @@ export function sealStages(proposed,stored,level,now,wanted=proposed.campaignCle
    if(Number.isFinite(proposed.stage)&&proposed.stage>top)proposed.stage=top;
   }
  }
+ // The current stage is never ahead of the best stage, and the best stage never more than one past the clears:
+ // the game's migration reads either as progress (normalizeCampaign), so neither is stored.
+ const best=Math.max(1,count(proposed.maxStage));
+ if(count(proposed.campaignCleared)<best-1&&best>Math.max(stored.top,count(proposed.campaignCleared)+1)){
+  proposed.maxStage=Math.max(stored.top,count(proposed.campaignCleared)+1);trimmed.push('maxStage');
+ }
+ if(Number.isFinite(proposed.stage)&&proposed.stage>Math.max(1,count(proposed.maxStage))){proposed.stage=Math.max(1,count(proposed.maxStage));trimmed.push('stage')}
  if(proposed.campaignCompleted===true&&!stored.completed&&count(proposed.campaignCleared)<stored.limit){
   proposed.campaignCompleted=false;trimmed.push('campaignCompleted');
  }

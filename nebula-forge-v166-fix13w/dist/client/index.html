@@ -857,6 +857,8 @@ function economyClaimRule(state,input,random,now,meta={}){
    const authorized=source==='rush'&&row.attempt<=ledger.rushAdmissions?.[row.day];
    if(!validAttendanceDate(row.day)||row.day>when||row.day<previous&&!legacy&&!authorized)rejectEconomyClaim();
    const advance=source==='worldBoss'&&row.advance===true;
+   // The world boss chest follows the same stage gate as the fight (a pre-update day's outstanding chest stays payable).
+   if(source==='worldBoss'&&!legacy&&!featureOpen('worldBoss'))throw Error(featureLockText('worldBoss'));
    if(!Number.isSafeInteger(row.attempt)||row.attempt<1||String(id)!==row.day+'/'+row.attempt+(advance?'/advance':''))rejectEconomyClaim();
    const field=source+'Runs',paid=ledger[field]||={};
    for(const date of Object.keys(paid))if(date<previous&&date!==ledger.worldLegacy?.day&&!ledger.rushAdmissions?.[date])delete paid[date];

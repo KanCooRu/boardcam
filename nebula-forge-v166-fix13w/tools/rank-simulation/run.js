@@ -135,9 +135,46 @@
   for(let i=0;i<4;i++)pace['legacyGrowth'+i]={path:['legacyGrowth',i],had:count(s.legacyGrowth?.[i]),...none};
   return pace;
  }
+ // An upload is checked in the form the game itself reads it. A device writes its record after loading it through
+ // migrate(), so for an honest upload migrate() changes none of the values listed here. When it would (a removed
+ // version marker that runs an old conversion again, a legacy field name, a current stage above the best stage,
+ // claim marks that turn into titles), the checks and the stored record use the migrated record instead: nothing
+ // is left for a later read to derive unchecked. New save fields that carry power or goods are added to this list.
+ const CANON_FIELDS=['classId','level','gold','gems','ore','stones','shards','starIron','relicShards','petShards','costumeShards',
+  'summonTickets','petTickets','rouletteCoins','passCoins','forgeGuards','forgeDebris','goldPass','armoryPass','libraryPass','minePass','rushPass','arenaPass',
+  'kills','crafted','forgeLevel','forgeExp','forgeBoosts','stage','maxStage','campaignCleared','campaignCompleted',
+  'stats','relics','skills','pets','legacyGrowth','constellation','anvilAwakening','gearSlotLevels','highestGearPlus',
+  'showcase','showcaseEntries','legacyShowcasePower','unlocked','gear','dungeonLevel','costumes','costumeLevels','costumeLegacyFloor',
+  'skinUpgrades','skinCopies','titlesOwned','vipLifetimeSpent','trialPeak','royalTitlePity','rolls','normalCostumeRolls'];
+ const CANON_NESTED=[['onlineTest',['arenaCoins','guildCoins','worldBossCoins','raidCoins']],['season',['points']]];
+ const CANON_WEAPON=['plus','peakPlus','inheritedPlus','grade','legacyAttack','basic','master','xp','runes'];
+ // Nothing, zero, false and empty lists read the same (a record may leave a default out).
+ const canonHollow=value=>value==null||value===0||value===false||value===''||typeof value==='object'&&Object.values(value).every(canonHollow);
+ function canonAlike(a,b){
+  if(canonHollow(a)&&canonHollow(b))return true;
+  if(typeof a==='number'&&typeof b==='number')return Math.floor(a)===Math.floor(b);
+  if(!a||!b||typeof a!=='object'||typeof b!=='object')return a===b;
+  if(Array.isArray(a)!==Array.isArray(b))return false;
+  for(const key of new Set([...Object.keys(a),...Object.keys(b)]))if(!canonAlike(a[key],b[key]))return false;
+  return true;
+ }
+ function canonicalDrift(raw,normal){
+  const drift=[],same=(name,a,b)=>{if(!canonAlike(a,b))drift.push(name)};
+  for(const key of Object.keys(normal))if(key.endsWith('Version'))same(key,raw[key],normal[key]);
+  for(const key of Object.keys(raw))if(key.endsWith('Version')&&!Object.hasOwn(normal,key))same(key,raw[key],undefined);
+  for(const key of CANON_FIELDS)same(key,raw[key],normal[key]);
+  for(const [key,fields] of CANON_NESTED)for(const field of fields)same(key+'.'+field,raw[key]?.[field],normal[key]?.[field]);
+  for(const job of Object.keys(WEAPON_NAMES))for(const field of CANON_WEAPON)same('weapons.'+job+'.'+field,raw.weapons?.[job]?.[field],normal.weapons?.[job]?.[field]);
+  return drift;
+ }
  // Pure combat does not emit visual, audio, storage, or network events in the worker.
  paint=paintBattle=render=renderScreen=save=notice=banner=damageText=playSound=animateClassAttack=launchClassProjectile=spawnClassFx=captureCampaignDefeat=showDefeatFeedback=paintStageBossHUD=()=>{};
  warmClassArt=warmSoundEffects=showClassOnboarding=paintTactics=paintHeroHealth=navigate=openMenu=()=>{};
+ // A device without a server settles the world boss chests of its day record by itself (settleOutstanding, called
+ // by onlineState). The server never does: its rules read saveGuard.usesServer() as false, so that path would pay
+ // chests, coins and diamonds from a day record and a damage figure the device wrote, on every rule that reads
+ // onlineState. Here chests are paid by the claim rule alone, against its ledger and the certified damage.
+ worldBoss.settleOutstanding=()=>false;
  if(command.action==='campaignLimit')return CAMPAIGN_LIMIT;
  if(command.action==='trialDate')return trialDayInfo(now);
  if(command.action==='trialSettlement'){
@@ -316,6 +353,14 @@
   // How far the damage of a stored character reaches in the campaign (see stageReach in growth-commands.js).
   s=verifiedCharacter(structuredClone(record.state),command.guildLevel);
   return stageReach(command.from,command.to,command.limits,command.ideal===true);
+ }
+ if(command.action==='canonicalUpload'){
+  // The record as the game's migration reads it, and the guarded values that reading would change (canonicalDrift).
+  // Throws when the migration cannot read the record at all: such an upload is refused.
+  const raw=record.state;
+  s=structuredClone(raw);
+  const normal=migrate(s),drift=canonicalDrift(raw,normal);
+  return {state:drift.length?normal:raw,drift};
  }
  if(command.action==='capLevels'){
   // Relic and companion levels of an upload against the cap of the clears the server kept (capLevels in growth-commands.js).
