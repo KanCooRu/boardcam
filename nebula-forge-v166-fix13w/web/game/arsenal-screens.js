@@ -179,7 +179,18 @@ openMenu=function(kind,arg){
 function arsenalItemPopup(){
  const book=arsenalOf(),item=book.items[tab];
  if(!item)return '<div class="empty-state">분해되었거나 가방에 없는 무기입니다.</div>';
- const g=ARSENAL_GRADES[item.g],worn=arsenalWorn(book,item.id),spec=arsenalSpecialty(item),counts=stigmaColorCounts(item);
+ const worn=arsenalWorn(book,item.id);
+ const usable=!arsenalIsWeapon(item)||item.job===s.classId;
+ const equipButton=worn?`<button class="muted-button" onclick="arsenalAct({op:'unequip',slot:${arsenalIsWeapon(item)?`'${item.job}'`:item.p}})">장착 해제</button>`:
+  `<button class="gold-button" ${usable?'':'disabled'} onclick="arsenalAct({op:'equip',id:'${item.id}'})">${usable?'장착':'다른 직업 무기'}</button>`;
+ return arsenalItemSheet(item)+`
+ <p class="small">${item.mk?'제작 · '+item.mk+' · ':''}남은 거래 ${item.tr??5}회 · 분해 시 운철 ${ARSENAL_DISMANTLE[item.g][0]+(item.plus||0)} · 정제석 ${ARSENAL_DISMANTLE[item.g][1]}${item.ns?' · 정수 '+NAMED_ESSENCE_PER_DUPLICATE:''}</p>
+ <div class="action-row">${equipButton}<button class="muted-button" onclick="arsenalAct({op:'lock',id:'${item.id}',on:${!item.lk}})">${item.lk?'잠금 해제':'잠금'}</button>
+ <button class="muted-button" ${item.lk||worn?'disabled':''} onclick="dismantleArsenalItem('${item.id}')">분해</button></div>`;
+}
+// The item's face: picture, grade, stigma lines, resonance and set. Also shown for another player's item in the market.
+function arsenalItemSheet(item){
+ const g=ARSENAL_GRADES[item.g],spec=arsenalSpecialty(item),counts=stigmaColorCounts(item);
  const lines=(item.l||[]).map(line=>{const t=stigmaLineText(line);return `<li><img src="./assets/arsenal/stigma/stigma-${t.color[0]}.webp" alt="${t.color[1]}"><span>${t.label}</span><small style="color:${t.color[2]}">${t.color[1]}</small></li>`}).join('');
  const resonance=Object.entries(counts).filter(([,n])=>n>=2).map(([c,n])=>{const r=STIGMA_RESONANCE[c],name=STIGMA_COLORS.find(x=>x[0]===c)[1];
   return `<p class="ar-res"><img src="./assets/arsenal/stigma/resonance-${c}.webp" alt="">${name} ${n}줄 · ${r.two[2]}${n>=3?' · <b>공명</b> '+r.three:''}</p>`}).join('');
@@ -188,16 +199,10 @@ function arsenalItemPopup(){
   const set=NAMED_SETS[item.ns],own=arsenalIsWeapon(item)?set.weapons[item.job]:set.parts[item.p],count=arsenalEffects().sets[item.ns]||0;
   named=`<div class="ar-named"><b>${set.name} 세트 ${count}/7</b><p>${own[2]}</p>${set.bonus.map(([, ,text],i)=>`<p class="${count>=[2,4,7][i]?'on':''}">${[2,4,7][i]}부위 · ${text}</p>`).join('')}</div>`;
  }
- const usable=!arsenalIsWeapon(item)||item.job===s.classId;
- const equipButton=worn?`<button class="muted-button" onclick="arsenalAct({op:'unequip',slot:${arsenalIsWeapon(item)?`'${item.job}'`:item.p}})">장착 해제</button>`:
-  `<button class="gold-button" ${usable?'':'disabled'} onclick="arsenalAct({op:'equip',id:'${item.id}'})">${usable?'장착':'다른 직업 무기'}</button>`;
  return `<div class="ar-hero" style="--grade:${g.color}"><img src="${arsenalArt(item)}" alt=""><div><b>${arsenalName(item)}</b><small>${item.ns?'네임드 · ':''}${g.name} · ${ARSENAL_PARTS[arsenalIsWeapon(item)?0:item.p]}${item.plus?' · +'+item.plus:''}</small>
   <small><img class="ar-ring" src="./assets/arsenal/stigma/ring-${STIGMA_TIERS[item.st][1]}.webp" alt="">성흔 ${STIGMA_TIERS[item.st][0]}</small></div></div>
  ${spec?`<p class="ar-spec">${ARSENAL_SPECIALTY[spec.key][0]} <b>+${spec.value}${ARSENAL_SPECIALTY[spec.key][1]}</b>${arsenalIsWeapon(item)?' · 무기 공격력 ×'+g.mult:''}</p>`:''}
- <ul class="ar-lines">${lines}</ul>${resonance}${named}
- <p class="small">${item.mk?'제작 · '+item.mk+' · ':''}남은 거래 ${item.tr??5}회 · 분해 시 운철 ${ARSENAL_DISMANTLE[item.g][0]+(item.plus||0)} · 정제석 ${ARSENAL_DISMANTLE[item.g][1]}${item.ns?' · 정수 '+NAMED_ESSENCE_PER_DUPLICATE:''}</p>
- <div class="action-row">${equipButton}<button class="muted-button" onclick="arsenalAct({op:'lock',id:'${item.id}',on:${!item.lk}})">${item.lk?'잠금 해제':'잠금'}</button>
- <button class="muted-button" ${item.lk||worn?'disabled':''} onclick="dismantleArsenalItem('${item.id}')">분해</button></div>`;
+ <ul class="ar-lines">${lines}</ul>${resonance}${named}`;
 }
 function arsenalAct(input){
  return arsenalSend(input).then(result=>{if(result){render();paint()}return result});

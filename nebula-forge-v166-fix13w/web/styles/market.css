@@ -1,0 +1,55 @@
+/* Starlight Market: the square on the base map, Ella's stall and its lists. */
+.town-map{background-image:url('./assets/arsenal/market/haven-map.webp')}
+.town-building[data-feature=market]{width:30%;height:12%;min-height:44px}
+.town-building[data-feature=market] .town-nameplate{min-width:100%}
+
+.mk-scene{position:relative;height:150px;margin:-4px -4px 8px;border-radius:12px;overflow:hidden;isolation:isolate;border:1px solid #c9a46e66}
+.mk-street{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%;filter:brightness(.78)}
+.mk-scene:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#120d1ef0 0,#120d1eb0 52%,#120d1e10 80%);z-index:0}
+.mk-ella{position:absolute;right:2%;bottom:-38%;height:150%;z-index:1;filter:drop-shadow(0 4px 6px #000a);transition:transform .2s}
+.mk-ella.pose-stamp{transform:translateY(-3px) rotate(-2deg)}
+.mk-head{position:absolute;left:12px;top:9px;z-index:2;display:flex;align-items:baseline;gap:6px}
+.mk-head b{font-size:17px;color:#ffe2a8;text-shadow:0 2px 3px #000}.mk-head small{font-size:12px;color:#d9c2a0}
+.mk-say{position:absolute;left:12px;top:36px;right:40%;z-index:2;margin:0;padding:6px 9px;font-size:13px;line-height:1.35;color:#2d1d12;background:#fdf1d8;border-radius:9px 9px 9px 2px;box-shadow:0 2px 0 #7b5a35}
+.mk-wallet{position:absolute;left:10px;bottom:8px;right:36%;z-index:2;display:flex;flex-wrap:wrap;gap:4px}
+.mk-wallet span{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;font-size:12px;color:#fbe6bf;background:#1a1326d9;border:1px solid #c9a46e55;border-radius:999px}
+.mk-wallet .art{width:15px;height:15px}
+.mk-fx{position:absolute;inset:0;z-index:3;pointer-events:none;display:grid;place-items:center}
+.mk-fx .mk-seal{width:92px;animation:mkStamp .7s cubic-bezier(.3,1.6,.5,1) both}
+.mk-fx b{position:absolute;bottom:14px;padding:4px 10px;font-size:14px;color:#fff3d0;background:#7a1c1ccc;border-radius:8px;animation:mkFade 1.8s both}
+@keyframes mkStamp{0%{transform:scale(2.2) rotate(-18deg);opacity:0}60%{transform:scale(.92) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+@keyframes mkFade{0%,70%{opacity:1}100%{opacity:0}}
+.mk-tabs{margin-bottom:8px}.mk-tabs button{position:relative}
+.mk-kinds{margin-bottom:6px}
+.mk-filters{display:flex;gap:5px;margin-bottom:6px}
+.mk-filters select{flex:1;min-width:0;min-height:35px;padding:0 6px;color:#efe2f5;background:#251e31;border:1px solid #ad91c655;border-radius:7px;font:inherit;font-size:13px}
+.mk-filters button{flex:none;min-height:35px;padding:0 9px;font-size:13px}.mk-filters button.active{border-color:#e8c27a;color:#ffe2a8}
+.mk-more{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px}
+.mk-more label{display:flex;align-items:center;gap:4px;font-size:12px;color:#cdb9d8}.mk-more select{flex:1;min-width:0;min-height:32px;color:#efe2f5;background:#251e31;border:1px solid #ad91c655;border-radius:7px;font:inherit;font-size:12px}
+.mk-list{display:grid;gap:5px}
+.mk-row{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;text-align:left;border:1px solid color-mix(in srgb,var(--grade) 55%,transparent);border-radius:10px;background:linear-gradient(100deg,#2a2036,#1a1524)}
+.mk-row>img{width:46px;height:46px;flex:none;object-fit:contain}
+.mk-row>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mk-row>span b{font-size:14px;color:var(--grade);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-row>span small{font-size:12px;color:#bfb0c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-row .ar-dots{display:flex;gap:3px}.mk-row .ar-dots i{width:8px;height:8px;border-radius:50%}
+.mk-row>em{flex:none;display:flex;flex-direction:column;align-items:flex-end;font-style:normal;gap:2px}
+.mk-row>em b{display:inline-flex;align-items:center;gap:3px;font-size:14px;color:#ffe2a8}.mk-row>em .art{width:15px;height:15px}
+.mk-row>em small{font-size:11px;color:#a998b5}
+.mk-row>em.sold b{color:#9ff0b0}.mk-row>em.expired b{color:#f0b38a}
+.mk-row.mine>button{flex:none;min-height:34px;padding:0 10px;font-size:13px}
+.mk-history{margin:6px 0;padding:6px 9px;font-size:12px;color:#d6c6e0;background:#1a1426;border-radius:8px}
+.mk-history b{display:block;color:#f3d8a4;margin-bottom:3px}.mk-history span{display:flex;flex-wrap:wrap;gap:4px}.mk-history i{font-style:normal;padding:1px 6px;background:#2b2238;border-radius:6px}
+.mk-price-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.mk-price-line>span{font-size:13px;color:#cdb9d8}.mk-price-line>b{display:inline-flex;align-items:center;gap:4px;font-size:20px;color:#ffe2a8}.mk-price-line>b .art{width:20px;height:20px}
+.mk-price-line>small{width:100%;font-size:12px;color:#a998b5}
+.mk-price-line input{flex:1;min-width:0;min-height:38px;padding:0 10px;font:inherit;font-size:18px;color:#ffe2a8;background:#1a1426;border:1px solid #c9a46e88;border-radius:8px}
+.mk-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.mk-steps button{min-height:32px;padding:0;font-size:13px}
+.mk-proceeds{margin:6px 0;font-size:13px;color:#cdb9d8}.mk-proceeds b{font-size:16px;color:#9ff0b0}
+.mk-block{margin:6px 0;padding:6px 9px;font-size:13px;color:#ffd0b0;background:#3a1d1d99;border-radius:8px}
+.mk-rules{margin:0 0 8px;line-height:1.5}
+.mk-collect{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.mk-collect button{min-height:36px;padding:0 14px}
+.action-row button img{width:18px;height:18px;vertical-align:-4px;margin-right:3px}
+@media (max-width:360px){.mk-scene{height:136px}.mk-say{font-size:12px}.mk-row>img{width:40px;height:40px}.mk-steps button{font-size:12px}}
+.mk-tabs{grid-template-columns:repeat(3,1fr)}
+.mk-from-bag{margin-top:6px}.mk-from-bag button{width:100%}

@@ -748,7 +748,8 @@ function economyClaimRule(state,input,random,now,meta={}){
      ledger.adStart={day,id,at:now,nonce};
      return {source,id,rewards:{},count:1,ad:{nonce,seconds:SHOP_AD_SECONDS}};
     }
-    if(meta.server===true){
+    // A member's ads pay at once (membership.js): no ad is started or checked.
+    if(meta.server===true&&!(typeof membershipActive==='function'&&membershipActive(state,now))){
      const started=ledger.adStart;
      if(started?.day!==day||started.id!==id)throw Error('광고를 처음부터 다시 시청해 주세요.');
      if(now-started.at<SHOP_AD_MIN_MS)throw Error('광고 시청이 끝난 뒤 받을 수 있습니다.');

@@ -117,6 +117,24 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 - 밸런스: 원정 드랍을 줄이고 장비·무기 성장은 대장간으로 옮겼다. 확률·비용을 바꾸면 `ARSENAL=1` 시뮬레이션을 다시 돌린다(`tests/campaign-longrun.cjs`의 `simArsenal`이 재료 던전·제작·정제·각성을 돈다).
 - 화면: 모루의 무기 탭이 '대장간'(브론 장면·재료·제작/강화/정제/각성/분해). 던전 화면 '도전' 탭 아래 재료 던전 카드 3장. 시험: `tests/arsenal-smithy.mjs`.
 
+## 월정액과 오프라인 2배 (2026-12-06)
+
+`web/game/membership.js`(규칙, 서버 번들에도 들어감), `web/game/membership-screens.js`(화면), `web/styles/membership.css`.
+
+- 월정액 장부 `economyClaims.membership={until,bought}`는 결제 훅(`grantMembership`)만 쓴다. 기기 업로드로 만들거나 늘릴 수 없다(장부 보호). 매일 보상 기록은 `memberDaily`(이름이 겹치지 않게 따로 둔다).
+- 보상 출처: `membership`(id=오늘 한국 날짜), `offlineAdStart`·`offlineAd`(id=오프라인 초, 60~86400). 비회원은 서버가 시작한 광고(nonce·시각)가 끝나야 받는다. 2배 몫은 `min(요청 초, 오프라인 상한, 오늘 남은 2배 시간, 마지막 2배 이후 서버 경과 초)`이고 하루 8회·4시간(`OFFLINE_AD_DAY_SECONDS`, 장부 `offlineAd.seconds`). 광고 보는 무과금 전사 완주: 하루 전체 2배 359일, 8시간 363일(목표 12~15개월 미만), 4시간 397일, 광고 안 봄 405일(r8 시뮬레이션).
+- 회원은 상점 선물 광고(`shopAd`)도 광고 없이 받는다(`economy-rules.js`). 결제 연결 전에는 구매 버튼이 안내만 한다. 시험: `tests/membership.mjs`.
+
+## 별빛 시장 (2026-12-06, 무기 시스템 4단계)
+
+`web/game/market.js`(규칙, 서버 번들), `dist/server/market.js`(DB 읽기·쓰기·목록 API), `web/game/market-screens.js`(화면), `web/styles/market.css`, `drizzle/0020_market.sql`(PostgreSQL은 호스트 패치의 `server/pg/migrations/0020_market.sql`).
+
+- 명령: `POST /api/arsenal`의 `mlist {id,price}`·`mcancel {listing}`·`mbuy {listing,price}`·`mcollect {}`. 목록: `GET /api/market`(조건 검색)·`/api/market/mine`·`/api/market/prices`.
+- 불변식: 아이템은 가방 아니면 판매대 한 곳에만 있다. 판매대 행(`market_listings`)의 변경은 그 명령을 낸 플레이어 기록의 CAS와 같은 트랜잭션에서만, 그리고 기대한 상태(`status='open'`, `settled=0`)에서만 일어난다. 바뀐 행 수가 기대와 다르면 `market_checks`에 넣는 행의 CHECK가 실패해 기록까지 모두 되돌린다(`marketStatements`의 `guard`). 모든 쓰기는 이 시도의 영수증(`player_action_receipts`의 request_id·새 리비전·nonce)이 있을 때만 실행되어 CAS에 진 요청은 아무것도 바꾸지 못한다. `EXISTS(새 리비전)`만 보면 안 된다: 다른 쓰기(자동 저장 등)가 먼저 그 리비전을 만들면 진 요청의 시장 행이 함께 써져 아이템 복제·골드 생성이 된다(`tests/market.mjs` M14). 이 구조를 깨는 지름길(행을 먼저 바꾸고 기록을 나중에 쓰기 등)을 만들지 않는다.
+- 규칙: 등록 하루 10(`economyClaims.marketList`), 동시 20(열린 행), 48시간, Lv.30, 서버가 처음 본 날(`player_visit_origin`)부터 7일, 가격 `arsenalBasePrice`의 0.5~5배, 수수료 10% 올림(소멸), 거래 5회(`tr`) 후 귀속, 무기는 같은 직업만, 장착·잠금 불가. 대금과 만료품은 `mcollect`로만 받는다(한 번에 50건).
+- 감시: `market_log`에 등록·회수·구매·만료·정산. 같은 두 계정 7일 3회 이상이면 `flag='pair'`, 같은 판매자에게서 7일 6번째 구매는 거절(`MARKET.pairWeek=5`, 부계정 골드 이동 제한), 가격이 기준가 0.55배 이하·4.5배 이상이면 `'edge'`. 조회: `SELECT * FROM market_log WHERE flag IS NOT NULL ORDER BY at DESC`.
+- 시험: `tests/market.mjs`(SQLite, 동시 구매·회수 경쟁 포함). PostgreSQL에서도 같은 경쟁을 돌려 확인했다.
+
 ## 미니게임 (2026-11-26)
 
 던전 화면의 "미니게임" 탭에 두 가지가 있다(`web/game/minigames.js`). 둘 다 보상 규칙(`economyClaimRule`의 `furnace`, `petBoard`)으로 서버가 판정하고, 하루 기록은 서버가 지키는 `economyClaims` 안에 둔다. 기기는 이 기록을 읽기만 한다(`minigamePeek`).

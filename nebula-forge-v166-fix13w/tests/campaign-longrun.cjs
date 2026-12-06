@@ -204,6 +204,11 @@ function installSimulation() {
     s.summonTickets+=open?8:3;
     if(open)s.starIron+=88;
     s.stones+=open?600:0;
+    if(config.profile==='member'){
+      // The 24,000 KRW monthly membership: 1,000 diamonds a term, then the daily reward every day.
+      if(day%30===1)s.gems+=MEMBERSHIP.instant.gems;
+      for(const [key,n] of Object.entries(MEMBERSHIP.daily))s[key]=(s[key]||0)+n;
+    }
     if(config.profile==='mid'){
       // Premium pass extras over the free track every 28 days plus 3,600 diamonds a month.
       s.gems+=Math.round(3000/28+3600/30);
@@ -347,7 +352,11 @@ function installSimulation() {
         const next=origin+(day-1)*86400000; entry+=next-clock;clock=next;
         if(dungeonRun){finishDungeon(false);refresh();}
         cancelCombatAnimation();queue.clear();s.last=clock-(86400000-config.minutes*60000);
-        accrueOffline((clock-s.last)/1000);claimOffline();statsCache.clear();
+        accrueOffline((clock-s.last)/1000);
+        // OFFLINE2X=1 (and every member): the chest is doubled by the rewarded ad (web/game/membership.js).
+        const chest=Math.floor(s.offlineRewards?.seconds||0);
+        if((config.offline2x||config.profile==='member')&&chest>=60)try{economyClaimRule(s,{source:'offlineAd',id:String(chest)},Math.random,clock)}catch{}
+        claimOffline();statsCache.clear();
         // A normal launch restores health, migrates the save and retains the
         // live boss deadline. The offline reward never advances a stage.
         checkpoint();heroCurrentHp=health();
@@ -371,7 +380,7 @@ function installSimulation() {
 }
 const cfg={orderAudit:process.env.ORDER_AUDIT==='1',mode:process.env.MODE||'career',cls:process.env.CLASS||'warrior',seed:+(process.env.SEED||1),speed:+(process.env.SPEED||2),
   days:+(process.env.DAYS||90),minutes:+(process.env.MINUTES||15),strength:+(process.env.STRENGTH||1),
-  attackScale:+(process.env.ATTACK_STEP_SCALE||1),weapon:process.env.WEAPON==='1',stipend:process.env.STIPEND==='1',arsenal:process.env.ARSENAL==='1',profile:process.env.PROFILE||'f2p',stage:+(process.env.STAGE||0),uncached:process.env.UNCACHED==='1'};
+  attackScale:+(process.env.ATTACK_STEP_SCALE||1),weapon:process.env.WEAPON==='1',stipend:process.env.STIPEND==='1',arsenal:process.env.ARSENAL==='1',profile:process.env.PROFILE||'f2p',offline2x:process.env.OFFLINE2X==='1',stage:+(process.env.STAGE||0),uncached:process.env.UNCACHED==='1'};
 if(process.env.RESTORE)cfg.restore=JSON.parse(fs.readFileSync(process.env.RESTORE,'utf8'));
 ctx.config=cfg;
 const sim=vm.runInContext('('+installSimulation.toString()+')()',ctx);

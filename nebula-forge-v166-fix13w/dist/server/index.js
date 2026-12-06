@@ -5,6 +5,7 @@ import {playerSaveRoute} from './save-store.js';
 import {trialTodayRoute} from './trial-runs.js';
 import {trialRankingRoute} from './trial-ranking.js';
 import {economyRoute,economyPath} from './economy-actions.js';
+import {marketRoute,marketPath} from './market.js';
 import {guildRoute,joinGuild,createGuild,leaveGuild,guildLevel} from './guild.js';
 import {recordVisit} from './attendance.js';
 import {guardRequest,withApiHeaders} from './request-guard.js';
@@ -142,6 +143,10 @@ async function route(request,env,path){
    await noteVisit(request,env.DB);
    try{return await economyRoute(request,env.DB,path)}
    catch{return reply(503,{error:'서버 판정을 확인하지 못했습니다.'})}
+  }
+  if(marketPath(path)){
+   try{return await marketRoute(request,env.DB,path)}
+   catch{return reply(503,{error:'별빛 시장 목록을 불러오지 못했습니다.'})}
   }
   if(path==='/api/save'){
    await noteVisit(request,env.DB);

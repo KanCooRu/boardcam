@@ -19,7 +19,9 @@ reset();test('arena plays its battle before the result and ignores a second star
  const paid=s.gold;if(enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold!==paid)return false;
  arenaDuel.skip();return !arenaDuel.busy()&&view==='onlineResult'&&onlineState().lastResult.events.length>0})()`);
 reset();test('packages show only the next step of each series, the server ledger moves it on, and no step asks for a stage',`(()=>{activeScreen='shop';screenTab='packages';s.maxStage=1;
- const shown=()=>[...shopScreen().matchAll(/data-package="([^"]+)"/g)].map(m=>m[1]).join(',');
+ // The monthly membership card sits on its own shelf above the package series.
+ const shown=()=>[...shopScreen().matchAll(/data-package="([^"]+)"/g)].map(m=>m[1]).filter(k=>k!=='membership').join(',');
+ if(!shopScreen().includes('data-package="membership"'))return false;
  if(shown()!=='starter-1,daily,ore-1,growth-1'||/스테이지|STAGE/.test(shopScreen()))return false;
  if(PACKAGE_SERIES.find(x=>x.key==='starter').steps.length!==3)return false;
  s.economyClaims={...(s.economyClaims||{}),packages:{'starter-1':1,'ore-1':1,'growth-1':1,'growth-2':1}};

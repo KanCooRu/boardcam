@@ -11,6 +11,7 @@ import {resolveArenaDuel} from './community.js';
 import {charge,tooMany} from './request-guard.js';
 import {serverGuildLevel,worldDamageCeiling} from './growth-checks.js';
 import {queueAdventureRecord} from './rank-records.js';
+import {marketOp,marketFacts,marketStatements,marketConflict} from './market.js';
 
 const routes=new Map([
  ['/api/forge/enhance','forge'],['/api/draw','draw'],['/api/shop/buy','shop'],['/api/reward/claim','claim'],
@@ -132,6 +133,17 @@ function parseCommand(kind,input,headers){
     case 'mstart':case 'msweep':
      if(!small(input.m,2)||!small(input.lvl,9)||input.color!==undefined&&!small(input.color,4)||input.type!==undefined&&!small(input.type,2))return null;
      body={op:input.op,m:input.m,lvl:input.lvl,...(input.color!==undefined?{color:input.color}:{}),...(input.type!==undefined?{type:input.type}:{})};break;
+    // The Starlight Market (web/game/market.js, ./market.js). The rows themselves are read on the server.
+    case 'mlist':
+     if(!id(input.id)||!Number.isSafeInteger(input.price)||input.price<1||input.price>1e12)return null;
+     body={op:'mlist',id:input.id,price:input.price};break;
+    case 'mcancel':
+     if(!/^[0-9a-f]{16}$/.test(String(input.listing)))return null;
+     body={op:'mcancel',listing:input.listing};break;
+    case 'mbuy':
+     if(!/^[0-9a-f]{16}$/.test(String(input.listing))||!Number.isSafeInteger(input.price)||input.price<1||input.price>1e12)return null;
+     body={op:'mbuy',listing:input.listing,price:input.price};break;
+    case 'mcollect':body={op:'mcollect'};break;
     case 'mfinish':
      if(!/^[0-9a-f]{16}$/.test(String(input.run))||typeof input.win!=='boolean')return null;
      body={op:'mfinish',run:input.run,win:input.win};break;
@@ -218,6 +230,7 @@ export async function economyRoute(request,db,path,options={}){
 // world boss damage, a replay of the boss rush, guild membership, an ad network's proof of a viewed ad,
 // and (only where enabled) the test reward codes.
 async function serverFacts(db,owner,kind,body,state,now,options){
+ if(kind==='arsenal'&&marketOp(body))return marketFacts(db,owner,body,now);
  // A crafted weapon carries its maker's registered name for good.
  if(kind==='arsenal'&&body.op==='craft')return {maker:(await db.prepare('SELECT name FROM nicknames WHERE owner=?').bind(owner).first())?.name||''};
  if(kind!=='claim')return {};
@@ -225,6 +238,10 @@ async function serverFacts(db,owner,kind,body,state,now,options){
   case 'guildMission':return {guildMember:!!(await memberOf(db,owner))?.key};
   case 'shopAd':{
    const proof=await adProof(db,owner,state.economyClaims?.adStart,now);
+   return proof===undefined?{}:{adProof:proof===true};
+  }
+  case 'offlineAd':{
+   const proof=await adProof(db,owner,state.economyClaims?.offlineAdStart,now);
    return proof===undefined?{}:{adProof:proof===true};
   }
   case 'attendance':case 'monthlyAttendance':return {attendance:await readVisits(db,owner,now)};
@@ -302,6 +319,7 @@ async function settle(db,owner,kind,command,save,options={}){
    resolved=rankedAction(record,{action:'economy',kind,input:command.body,meta:{...command.meta,...facts,server:true,...(activity?{activity}:{})}},now);
    // Automatic crafting sends a request every few seconds. Only its latest receipts can still be asked for again.
    if(kind==='arsenal'&&(resolved.result?.op==='finish'&&resolved.result.loot||resolved.result?.op==='craft'))resolved.statements=arsenalAnnouncements(db,owner,resolved.result,now);
+   if(kind==='arsenal'&&marketOp(command.body))resolved.statements=marketStatements(db,owner,resolved.result,facts.market,now);
    if(kind==='craft')resolved.statements=token=>[db.prepare(`DELETE FROM player_action_receipts WHERE owner=? AND revision<? AND command LIKE '["craft",%'`)
     .bind(owner,token.revision-CRAFT_RECEIPTS)];
   }
@@ -314,7 +332,14 @@ async function settle(db,owner,kind,command,save,options={}){
  const {result,state}=resolved;
  const receipt=command.id||resolved.statements?{id:command.id||crypto.randomUUID(),command:command.fingerprint,result,
   nonce:resolved.statements?crypto.randomUUID():null}:null;
- const written=await compareAndSwapPlayerSave(db,owner,revision,JSON.stringify(state),{now,receipt,statements:resolved.statements,limitMemory});
+ let written;
+ try{written=await compareAndSwapPlayerSave(db,owner,revision,JSON.stringify(state),{now,receipt,statements:resolved.statements,limitMemory})}
+ catch(error){
+  // A market row changed between the read and the write (another buyer, or the seller's cancel won):
+  // the whole transaction rolled back, the record included.
+  if(kind==='arsenal'&&marketOp(command.body)&&marketConflict(error))return reply(422,{code:'market_gone',error:'이미 팔렸거나 정리된 물건입니다. 목록을 새로 고쳐 주세요.'});
+  throw error;
+ }
  if(written.status===409){
   if(revision===command.expected&&await matchesAutosave(db,owner,command,written.save))
    return settle(db,owner,kind,command,written.save,options);
