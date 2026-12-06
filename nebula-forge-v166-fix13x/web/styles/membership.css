@@ -1,0 +1,10 @@
+/* Membership card and the doubled offline chest. */
+.member-pack{border-color:#e9c46a88;background:linear-gradient(160deg,#3a2a12f0,#1d1426f0 60%)}
+.member-pack.on{border-color:#7ed4a7aa;box-shadow:0 0 0 1px #7ed4a755,0 0 14px #7ed4a733}
+.member-body{display:grid;gap:6px;align-content:start}
+.member-perks{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:12px;color:#e9dcc6}
+.member-perks b{display:inline-block;min-width:62px;color:#f6d38d}
+.offline-claims{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
+.offline-claims .profile-wide{width:auto;margin:0}
+.offline-double{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15}
+.offline-double small{font-size:11px;font-weight:600;opacity:.85}
