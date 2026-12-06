@@ -115,7 +115,7 @@ body.dungeon-combat #battle .bp-boss-hud{top:calc(max(15px,env(safe-area-inset-t
 body #battle.campaign-boss #mobActor{width:55%;right:2%}
 body #battle .fallen-creature.fallen-boss{width:55%}
 /* 13x: a lone dungeon foe (daily, expedition, material, tower) stands back on the right third, not beside the hero. */
-body.dungeon-combat #battle:not(.duo-battle):not([data-tower-mini]) #mobActor{width:50%;right:-3%}
+body.dungeon-combat #battle:not(.duo-battle):not([data-tower-mini]) #mobActor{width:45%;right:-4%}
 /* fix13: big but standing back - the dragon keeps its distance from the hero and its tail runs off the right edge. */
 body .wb-stage{--wb-boss-size:min(108cqw,136cqh);--wb-boss-ground:19%;--wb-boss-right:-34%;
  --wb-target-x:calc(100% - var(--wb-boss-right) - .72 * var(--wb-boss-size));--wb-target-bottom:calc(var(--wb-boss-ground) + .247 * var(--wb-boss-size))}
