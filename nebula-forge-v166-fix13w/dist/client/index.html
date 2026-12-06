@@ -27,7 +27,7 @@
 #gameBoot .boot-line{width:124px;height:3px;overflow:hidden;margin:20px auto 0;border-radius:3px;background:#655361}#gameBoot .boot-line::after{content:"";display:block;width:55%;height:100%;border-radius:inherit;background:#e9c589;animation:bootTravel 1.4s ease-in-out infinite alternate}
 @keyframes bootTravel{from{transform:translateX(0)}to{transform:translateX(82%)}}@media(prefers-reduced-motion:reduce){#gameBoot .boot-line::after{animation:none;width:100%}}
 #gameBoot button{margin-top:16px;min-height:44px;border:1px solid #baa07b;border-radius:8px;padding:0 16px;background:#3c3047;color:#fbeccc;font:inherit}
-</style><link rel="stylesheet" href="./game-bundle-cf9ea3a61cde7dcb.css">
+</style><link rel="stylesheet" href="./game-bundle-e460d8698c7b53b2.css">
 <style id="visual-audit-fixes">
 /* Anchor each display sprite to the actual sole coordinates in its source frame. */
 .ui-renewal :is(.class-preview-stage,.wardrobe-stage){--display-floor:28px;height:258px;overflow:hidden;isolation:isolate}
@@ -9688,12 +9688,12 @@ function marketBuyList(){
  const q=marketQuery,grades=[['','전체'],...ARSENAL_GRADES.map((g,i)=>[String(i),g.name])];
  const select=(key,options)=>`<select onchange="marketFilterSet('${key}',this.value)">${options.map(([v,n])=>`<option value="${v}" ${String(q[key])===v?'selected':''}>${n}</option>`).join('')}</select>`;
  const more=q.more?`<div class="mk-more">
-  <label>강화 ${select('plusMin',[['','하한'],...[0,5,10,15,20].map(n=>[String(n),'+'+n+' 이상'])])}</label>
-  <label>${select('plusMax',[['','상한'],...[5,10,15,20,25].map(n=>[String(n),'+'+n+' 이하'])])}</label>
-  <label>종류 ${select('kind',[['','전체'],['0','무기'],['1','네임드 방어구']])}</label>
-  <label>성흔 ${select('tier',[['','전체'],...STIGMA_TIERS.map((t,i)=>[String(i),t[0]])])}</label>
-  <label>색 ${select('color',[['','전체'],...STIGMA_COLORS.map(c=>[c[0],c[1]])])}</label>
-  <label>공명 ${select('res',[['','전체'],['2','같은 색 2줄'],['3','같은 색 3줄']])}</label></div>`:'';
+  <label><span>강화</span>${select('plusMin',[['','하한'],...[0,5,10,15,20].map(n=>[String(n),'+'+n+' 이상'])])}</label>
+  <label><span>~</span>${select('plusMax',[['','상한'],...[5,10,15,20,25].map(n=>[String(n),'+'+n+' 이하'])])}</label>
+  <label><span>종류</span>${select('kind',[['','전체'],['0','무기'],['1','네임드 방어구']])}</label>
+  <label><span>성흔</span>${select('tier',[['','전체'],...STIGMA_TIERS.map((t,i)=>[String(i),t[0]])])}</label>
+  <label><span>색</span>${select('color',[['','전체'],...STIGMA_COLORS.map(c=>[c[0],c[1]])])}</label>
+  <label><span>공명</span>${select('res',[['','전체'],['2','같은 색 2줄'],['3','같은 색 3줄']])}</label></div>`:'';
  const rows=marketRows||[];
  const error=marketLoads.buy.error;
  const list=error?`<div class="empty-state">${escapeHtml(error)}</div>`:!marketRows?'<div class="empty-state">물건을 불러오는 중…</div>':

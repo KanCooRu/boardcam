@@ -110,12 +110,12 @@ function marketBuyList(){
  const q=marketQuery,grades=[['','전체'],...ARSENAL_GRADES.map((g,i)=>[String(i),g.name])];
  const select=(key,options)=>`<select onchange="marketFilterSet('${key}',this.value)">${options.map(([v,n])=>`<option value="${v}" ${String(q[key])===v?'selected':''}>${n}</option>`).join('')}</select>`;
  const more=q.more?`<div class="mk-more">
-  <label>강화 ${select('plusMin',[['','하한'],...[0,5,10,15,20].map(n=>[String(n),'+'+n+' 이상'])])}</label>
-  <label>${select('plusMax',[['','상한'],...[5,10,15,20,25].map(n=>[String(n),'+'+n+' 이하'])])}</label>
-  <label>종류 ${select('kind',[['','전체'],['0','무기'],['1','네임드 방어구']])}</label>
-  <label>성흔 ${select('tier',[['','전체'],...STIGMA_TIERS.map((t,i)=>[String(i),t[0]])])}</label>
-  <label>색 ${select('color',[['','전체'],...STIGMA_COLORS.map(c=>[c[0],c[1]])])}</label>
-  <label>공명 ${select('res',[['','전체'],['2','같은 색 2줄'],['3','같은 색 3줄']])}</label></div>`:'';
+  <label><span>강화</span>${select('plusMin',[['','하한'],...[0,5,10,15,20].map(n=>[String(n),'+'+n+' 이상'])])}</label>
+  <label><span>~</span>${select('plusMax',[['','상한'],...[5,10,15,20,25].map(n=>[String(n),'+'+n+' 이하'])])}</label>
+  <label><span>종류</span>${select('kind',[['','전체'],['0','무기'],['1','네임드 방어구']])}</label>
+  <label><span>성흔</span>${select('tier',[['','전체'],...STIGMA_TIERS.map((t,i)=>[String(i),t[0]])])}</label>
+  <label><span>색</span>${select('color',[['','전체'],...STIGMA_COLORS.map(c=>[c[0],c[1]])])}</label>
+  <label><span>공명</span>${select('res',[['','전체'],['2','같은 색 2줄'],['3','같은 색 3줄']])}</label></div>`:'';
  const rows=marketRows||[];
  const error=marketLoads.buy.error;
  const list=error?`<div class="empty-state">${escapeHtml(error)}</div>`:!marketRows?'<div class="empty-state">물건을 불러오는 중…</div>':
