@@ -1,5 +1,6 @@
 import {rankedAction} from './rank-simulation.js';
 import {limitUpload} from './progress-limits.js';
+import {leanRules,leanAnswer} from './rule-cache.js';
 
 const jobs=['warrior','shadow','paladin','mage','archer'];
 const protectedWeapon=['plus','peakPlus','inheritedPlus','grade','legacyAttack'];
@@ -113,7 +114,12 @@ function canonical(data,now){
  return {proposed:read.state,data:read.drift.length?JSON.stringify(read.state):data,drift:read.drift};
 }
 function inspectUpload(existing,sent,now){
- const {proposed,data}=canonical(sent,now);
+ const {proposed,data,drift}=canonical(sent,now);
+ const checked=inspectRead(existing,proposed,data,now);
+ // passed: the upload exactly as it was sent, when the reading found nothing in it to change (see limitedUpload).
+ return checked&&{...checked,passed:drift.length?undefined:sent};
+}
+function inspectRead(existing,proposed,data,now){
  if(!existing)return firstUpload(proposed,data,now);
  let before=JSON.parse(existing.data);
  // Compare a legitimately upgraded device with the server's own migration of
@@ -151,17 +157,63 @@ export function promotedSnapshot(snapshot,now){
 export function protectedUpload(existing,data,now){
  return inspectUpload(existing,data,now)?.data??null;
 }
+// One warning per account and hour when the server trimmed its upload (review 3, O-01): an operator can see that
+// players are being trimmed, and which values, without a line per save. The memory is bounded: when more accounts
+// than TRIM_NOTE_OWNERS are trimmed within the hour, the ones noted longest ago are forgotten first.
+export const TRIM_NOTE_MS=3600000,TRIM_NOTE_OWNERS=5000;
+const trimNotes=new Map();
+export function noteTrimmed(owner,trimmed,now=Date.now()){
+ if(!Array.isArray(trimmed)||!trimmed.length)return false;
+ const key=String(owner),last=trimNotes.get(key);
+ if(last!==undefined&&now>=last&&now-last<TRIM_NOTE_MS)return false;
+ trimNotes.delete(key);trimNotes.set(key,now);
+ for(const old of trimNotes.keys()){if(trimNotes.size<=TRIM_NOTE_OWNERS)break;trimNotes.delete(old)}
+ const fields=[...new Set(trimmed.map(String))];
+ console.error('[limits] upload trimmed: '+fields.slice(0,24).join(',')+(fields.length>24?',+'+(fields.length-24):'')+' (owner '+key.replace(/[^\x21-\x7e]/g,'?').slice(0,80)+')');
+ return true;
+}
+export const trimNoteCount=()=>trimNotes.size;
 // The same check, followed by the allowances for values ordinary play raises on the device.
 // Fails closed: without stored allowances, or when they cannot be computed, nothing is stored.
 export function limitedUpload(existing,data,now,limits){
  if(!limits?.stored)throw Error('Upload allowances are unavailable.');
+ return leanAnswer('upload',()=>leanRules()?leanUpload(existing,data,now,limits):limitedUploadOnce(existing,data,now,limits));
+}
+function limitedUploadOnce(existing,data,now,limits){
  const checked=inspectUpload(existing,data,now);
- if(!checked)return null;
- const limited=limitUpload(checked.before,checked.proposed,limits.memory,existing?.updatedAt,now,!!existing,{guildLevel:limits.guildLevel});
+ return checked&&limitInspected(existing,checked,now,limits,null);
+}
+// The same checks in the same order, with the first reading of the upload and its first review made by one rule
+// call (uploadCheck): the server's own checks run between the two, inside that call.
+function leanUpload(existing,sent,now,limits){
+ let entered=false;
+ try{
+  return rankedAction({state:JSON.parse(sent)},{action:'uploadCheck',lean:true,proceed(read,review){
+   entered=true;
+   if(read.drift.length)console.error('[limits] upload read through the migration:',read.drift.slice(0,12).join(','));
+   const inspected=inspectRead(existing,read.state,read.drift.length?JSON.stringify(read.state):sent,now);
+   if(!inspected)return null;
+   const passed=read.drift.length?undefined:sent;
+   return limitInspected(existing,{...inspected,passed},now,limits,{run:review,sent:passed});
+  }},now);
+ }catch(error){
+  // As in canonical(): a record the migration cannot read is refused. Anything thrown later is not that.
+  if(!entered)throw Object.assign(Error('The upload cannot be read by the game rules.'),{code:UNREADABLE});
+  throw error;
+ }
+}
+function limitInspected(existing,checked,now,limits,first){
+ const limited=limitUpload(checked.before,checked.proposed,limits.memory,existing?.updatedAt,now,!!existing,{guildLevel:limits.guildLevel},first);
  if(!limited)return null;
  const {trimmed,memory}=limited;
  // What is stored is again a record the migration leaves alone: no trim may leave it a value to derive.
- const settled=rankedAction({state:checked.proposed},{action:'canonicalUpload'},now);
- if(settled.drift.length){console.error('[limits] trimmed record refused, not canonical:',settled.drift.join(','));return null}
- return {data:trimmed.length?JSON.stringify(checked.proposed):checked.data,memory};
+ // (Only the guarded values are compared here: the record's shape was settled before the checks ran.)
+ // When the first reading found nothing to change, no check trimmed anything and the record is still, byte for byte,
+ // the upload that reading passed, the same question at the same moment has the same answer: it is not asked twice.
+ const unchanged=leanRules()&&checked.passed!==undefined&&!trimmed.length&&JSON.stringify(checked.proposed)===checked.passed;
+ if(!unchanged){
+  const settled=rankedAction({state:checked.proposed},{action:'canonicalUpload',shape:false},now);
+  if(settled.drift.length){console.error('[limits] trimmed record refused, not canonical:',settled.drift.join(','));return null}
+ }
+ return {data:trimmed.length?JSON.stringify(checked.proposed):checked.data,memory,trimmed};
 }

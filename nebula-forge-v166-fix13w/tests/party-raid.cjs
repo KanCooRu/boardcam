@@ -21,6 +21,26 @@ assert.equal(run(`(()=>{s.gear=[{id:'sword',p:0,r:4,set:1},{id:'a',p:1,r:3,set:0
  toggleShowcaseAll();const count=showcaseSelection.size;toggleShowcaseAll();if(showcaseSelection.size)return false;toggleShowcaseAll();return count===1&&registerShowcase(showcaseSelection)===1&&s.showcase[1]===1000&&registerShowcase(['sword','worn','locked'])===0})()`),true);
 console.log('PASS five professions, boss warnings, damage, first-clear payout, failure, save compatibility, unique missions, protected shelf and cap');
 
+// The raid pays PARTY_RAID_DAILY prizes a Korean day. The lobby shows the server ledger's count and closes the entry at the cap.
+{const lobby=JSON.parse(run(`(()=>{s=starter();chooseClass('warrior');s.maxStage=61;const day=today(),out={};
+ const lobbyHTML=testedRaid.lobby;out.open=lobbyHTML();
+ s.economyClaims={version:1,paid:{},partyRaid:{period:day,claims:{count:7}}};out.seven=lobbyHTML();out.left7=partyRaidLeft();
+ s.economyClaims.partyRaid.claims.count=10;out.full=lobbyHTML();out.left0=partyRaidLeft();
+ let said='';const told=notice;notice=text=>{said=text};out.started=testedRaid.start();notice=told;out.said=said;
+ s.economyClaims.partyRaid.period='2000-01-01';out.nextDay=partyRaidLeft();
+ // Without a server the device keeps the same count: the eleventh raid of a day pays nothing.
+ s.economyClaims=undefined;const o=onlineState(),coins=o.raidCoins;let paid=0;
+ for(let i=0;i<12;i++){const r=testedRaid.make();r.result='done';if(testedRaid.settle(r))paid++}
+ out.localPaid=paid;out.localCoins=onlineState().raidCoins-coins;out.localLeft=partyRaidLeft();
+ return JSON.stringify(out)})()`));
+ assert.match(lobby.open,/오늘 남은 보상<\/b><strong>10 \/ 10회/);assert.match(lobby.open,/레이드 입장/);
+ assert.match(lobby.seven,/<strong>3 \/ 10회/);assert.equal(lobby.left7,3);
+ assert.match(lobby.full,/<strong>0 \/ 10회/);assert.match(lobby.full,/오늘 보상 완료/);assert.match(lobby.full,/disabled/);assert.equal(lobby.left0,0);
+ assert.equal(lobby.started,false);assert.match(lobby.said,/하루 10회/);assert.equal(lobby.nextDay,10);
+ assert.deepEqual([lobby.localPaid,lobby.localCoins,lobby.localLeft],[10,300,0]);
+ console.log('PASS the raid lobby shows the prizes left today, closes at ten and reopens the next day');
+}
+
 // High skill IDs are learned after the original skill list initializes. The raid reads its own (boss) preset.
 const rotations=JSON.parse(run(`(()=>{
  s=starter();chooseClass('warrior');s.maxStage=60;s.slots=[41,42,2,40];s.slots.forEach(id=>s.skills[id]=1);copyCurrentToPreset('skill',1);

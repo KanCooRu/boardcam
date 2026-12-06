@@ -41,12 +41,15 @@ await api('b','raid/profile',{job:'warrior',level:9,outfit:'0',weapon:0,portrait
 const roster=await api('a','community/roster');
 assert.equal(roster.notice,'토벌 준비');assert.deepEqual(roster.rows.map(m=>[m.name,m.role]),[['은별','leader'],['새단풍','member']]);
 assert.deepEqual((await api('c','community/roster')).rows,[]);
+// The arena lists knights whose verified stage has opened it (stage 40), nobody below.
+assert.deepEqual((await api('a','community/arena')).rows,[]);
+sql.prepare('UPDATE ranked_progress SET stage=40 WHERE owner=(SELECT owner FROM nicknames WHERE name=?)').run('새단풍');
 const opponents=await api('a','community/arena');assert.deepEqual(opponents.rows.map(x=>x.name),['새단풍']);
 // Duels are economy commands on the player's save; tests/arena-server.mjs covers them.
 await api('a','community/arena',{id:crypto.randomUUID(),name:'새단풍'},404);
 // A world boss run is certified with the character of the stored save; an account without one cannot record a run.
 for(const [actor,job] of [['a','archer'],['b','warrior']])sql.prepare('INSERT INTO player_saves(owner,revision,data,updated_at) VALUES(?,?,?,?)')
- .run(actor,1,JSON.stringify(rankedAction(null,{action:'register',job},now).state),now-10000);
+ .run(actor,1,JSON.stringify(Object.assign(rankedAction(null,{action:'register',job},now).state,{stage:51,maxStage:51,campaignCleared:50})),now-10000);
 const trial=(actor,data,status)=>api(actor,'community/worldboss',data,status);
 assert.deepEqual((await trial('a')).rows,[]);await trial('c',{action:'start',skills:[]},409);
 await trial('a',{action:'start',skills:[0]},400);

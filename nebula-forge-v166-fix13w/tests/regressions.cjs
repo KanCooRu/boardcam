@@ -18,6 +18,13 @@ reset();test('arena plays its battle before the result and ignores a second star
  if(!enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold<=gold||!arenaDuel.busy()||view!=='online')return false;
  const paid=s.gold;if(enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold!==paid)return false;
  arenaDuel.skip();return !arenaDuel.busy()&&view==='onlineResult'&&onlineState().lastResult.events.length>0})()`);
+reset();test('the arena says one opponent pays the win prize twice a day, and a result paid as a practice win says so too',`(()=>{s.maxStage=41;view='online';tab='arena';
+ const note='같은 상대에게 받는 승리 보상은 하루 2번까지입니다';
+ if(!onlineArenaUI(OnlineService.snapshot()).includes(note))return false;
+ if(!enterArenaOpponent('peer-arena_b'))return false;arenaDuel.skip();
+ const plain=onlineResultPopup();if(plain.includes(note)||!plain.includes('보상 지급 완료'))return false;
+ onlineState().lastResult.limited=true;const limited=onlineResultPopup();
+ return limited.includes(note)&&limited.includes('참가 보상 지급 완료')})()`);
 reset();test('guild donation exact and once daily',`(()=>{s.maxStage=41;s.gold=1000;OnlineService.command('join',{name:'starlight'});return OnlineService.command('donate').ok&&!OnlineService.command('donate').ok&&s.gold===500&&onlineState().guildCoins===20})()`);
 reset();test('new day resets limits and retains currencies',`(()=>{let o=onlineState();o.guildCoins=123;o.arenaCoins=45;o.daily.arena=5;o.daily.shopPurchases['guild-ore']=1;o.day='2000-01-01';o=onlineState();return o.guildCoins===123&&o.arenaCoins===45&&o.daily.arena===0&&o.daily.shopPurchases['guild-ore']===0})()`);
 reset();test('roulette insufficient funds and invalid counts',`(()=>{s.maxStage=21;s.gems=299;return !rollCostume(1,false)&&s.gems===299&&!rollCostume(2,false)})()`);

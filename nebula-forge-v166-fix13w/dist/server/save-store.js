@@ -1,4 +1,4 @@
-import {limitedUpload,promotedSnapshot,UNREADABLE} from './economy-protection.js';
+import {limitedUpload,noteTrimmed,promotedSnapshot,UNREADABLE} from './economy-protection.js';
 import {readLimitMemory,limitMemoryStatement} from './progress-limits.js';
 import {queueAdventureRecord} from './rank-records.js';
 // One authoritative revision per account. Device snapshots never select an older revision.
@@ -180,6 +180,7 @@ export async function playerSaveRoute(request,db){
  }
  if(checked===null)return current?conflictReply(db,owner,current):reply(400,{error:'정상적인 본 플레이 기록이 필요합니다.'});
  const {data,memory:limitMemory}=checked;
+ noteTrimmed(owner,checked.trimmed,now);
  const uploadHash=await hashSaveData(input.data);
  const result=await compareAndSwapPlayerSave(db,owner,input.baseRevision,data,{minIntervalMs:SAVE_INTERVAL_MS,now,uploadHash,limitMemory});
  if(result.status===200){

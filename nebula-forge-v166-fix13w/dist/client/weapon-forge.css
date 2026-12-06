@@ -37,8 +37,8 @@
 .weapon-panel p{margin:8px 0}.weapon-panel>button,.weapon-confirm{width:100%;min-height:38px}
 .weapon-materials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0;color:var(--ink)}
 .weapon-materials>div{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:2px 4px;border:1px solid #665544;border-radius:8px;background:#171520;padding:6px}
-.weapon-materials .art{width:26px;height:26px;grid-row:span 2;object-fit:contain}
-.weapon-materials small{font-size:var(--min-label,13px);color:#e0cba7}.weapon-materials b{font-size:var(--min-label,13px);overflow-wrap:anywhere;line-height:1.2}.weapon-materials .short{color:#ffaa94}
+.weapon-materials .art{width:26px;height:26px;object-fit:contain}
+.weapon-materials small{font-size:var(--min-label,13px);color:#e0cba7}.weapon-materials b{grid-column:1/-1;text-align:center;font-size:var(--min-label,13px);word-break:keep-all;overflow-wrap:normal;line-height:1.2}.weapon-materials .short{color:#ffaa94}
 .weapon-stat{display:flex;gap:10px;justify-content:space-between;font-size:13px;color:var(--soft);margin:12px 0}.weapon-stat b{color:#fff1cc}
 .weapon-hint{display:block;margin:8px 0 12px}.weapon-heading .muted-button{padding:4px 10px}
 .weapon-skinlist,.weapon-supplies{display:grid;gap:8px}

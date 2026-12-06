@@ -1,5 +1,8 @@
 // Honest play is never trimmed by the server's pace: the shipped game is played on a virtual clock (the device of
 // tests/honest-player.cjs) and every save goes through the real worker route on SQLite with the production migrations.
+// Every upload of this test is also checked both ways (the lean rule calls and the long way, see
+// dist/server/rule-cache.js): a difference between them fails the upload it happens on.
+process.env.NEBULA_RULE_CACHE='check';
 const assert=require('node:assert/strict');
 const {readFileSync,readdirSync}=require('node:fs');
 const path=require('node:path');
@@ -13,10 +16,15 @@ const PACED=['gold','ore','stones','starIron','shards','relicShards','kills','ma
  'constellation','offlineRewards','gearSlotLevels'];
 (async()=>{
  const {saveRequests}=await import('./save-worker-fixture.mjs');
+ const {leanReport}=await import('../dist/server/rule-cache.js');
  const dir=path.join(__dirname,'..','drizzle');
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');
  for(const f of readdirSync(dir).filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync(path.join(dir,f),'utf8'));
  const request=saveRequests(db),realNow=Date.now;
+ // An honest device uploads the record in the form the game's migration leaves alone (values and shape): the server
+ // never has to read one of its uploads through the migration, and never repairs a record for a rule.
+ const said=console.error,rewritten=[];
+ console.error=(...args)=>{if(/read through the migration|repaired through the migration/.test(String(args[0])))rewritten.push(args.join(' '));else said(...args)};
  let device=null;Date.now=()=>device?device.now():START;
  const latest=owner=>db.prepare('SELECT revision,data FROM player_saves WHERE owner=?').get(owner);
  const starter=job=>run('JSON.parse(JSON.stringify((()=>{const a=starter();a.classId="'+job+'";a.costumes=[classIndex(a.classId)*6];a.wear=a.costumes[0];a.slots=[...a.classLoadouts[a.classId].slots];return a})()))');
@@ -100,6 +108,10 @@ const PACED=['gold','ore','stones','starIron','shards','relicShards','kills','ma
   await play('veteran',20,30,true,'veteran');
   console.log('PASS a real stage-1,200 account plays on without a trimmed save');
   assert.ok(crafted>500,'the devices crafted: '+crafted);
-  console.log('PASS honest pace ('+uploads+' saves, '+crafted+' items made by the server)');
- }finally{Date.now=realNow;db.close()}
+  assert.deepEqual(rewritten.slice(0,3),[],'honest uploads were rewritten by the server: '+rewritten.length);
+  const lean=leanReport();
+  assert.equal(lean.mode,'check');assert.equal(lean.differences,0,'lean and long rule calls differed');
+  assert.ok(lean.compared>=uploads,'uploads checked both ways: '+lean.compared);
+  console.log('PASS honest pace ('+uploads+' saves, '+crafted+' items made by the server; '+lean.compared+' uploads checked the lean and the long way, no difference)');
+ }finally{Date.now=realNow;console.error=said;db.close()}
 })().catch(error=>{console.error('FAIL',error?.message||error);process.exit(1)});

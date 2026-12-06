@@ -207,8 +207,9 @@ function capLevels(next,stored){
 // The verified character -----------------------------------------------------------------------------------
 // Every server replay (tower, boss rush, world boss, arena, rankings) reads a save through this: the game's own
 // migration, the guild level the server holds, no carried combat boosts and each owned skill worn once.
-function verifiedCharacter(raw,guildLevel){
- const a=migrate(raw);
+function verifiedCharacter(raw,guildLevel){return verifiedRead(migrate(raw),guildLevel)}
+// The same of a record that has just been read through the migration (a: the migrated record, changed in place).
+function verifiedRead(a,guildLevel){
  if(Number.isInteger(guildLevel))a.guildLevel=Math.max(0,guildLevel);
  a.tactics.buffs={};a.tactics.ready={};a.tactics.classReadyAt=0;a.tactics.encounter=null;
  a.slots=wornSkills(a.slots,a.skills);

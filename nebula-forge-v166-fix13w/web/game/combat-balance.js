@@ -145,7 +145,8 @@ const NEWBIE_MISSIONS=[
  ['장비 500회 제작',()=>s.crafted,500,{gold:22000,ore:100,stones:45}],
  ['노말 STAGE 60 클리어',()=>s.campaignCleared,60,{gold:45000,gems:250,summonTickets:2}],
  ['스킬 컬렉션 Lv.50',skillCollection,50,{gold:24000,shards:100,summonTickets:3}],
- ['일일 던전 15회 승리',()=>s.dungeonWins.reduce((a,b)=>a+b,0),15,{gold:25000,stones:60,summonTickets:2}],
+ // The fifth entry names the server's own count that must back the device counter (verifiedActivity, kind 'life').
+ ['일일 던전 15회 승리',()=>(Array.isArray(s.dungeonWins)?s.dungeonWins:[]).reduce((a,b)=>a+(Number.isFinite(b)&&b>0?Math.floor(b):0),0),15,{gold:25000,stones:60,summonTickets:2},'dungeonWins'],
  ['유물 강화 합계 15회',()=>s.relics.reduce((a,b)=>a+b,0),15,{gold:28000,relicShards:80,stones:25}],
  ['7일 출석 보상 수령',()=>s.attendance,7,{gold:36000,gems:200,rouletteCoins:1}]
 ];

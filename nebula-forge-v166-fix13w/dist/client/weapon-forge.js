@@ -258,7 +258,7 @@ SCREEN_TABS.forge.splice(1,0,['weapon','무기 성장']);
 const forgeBeforeWeapons=forgeScreen;
 forgeScreen=function(){return screenTab==='weapon'?weaponScreen():forgeBeforeWeapons()};
 function materialRows(cost){
- return '<div class="weapon-materials">'+(cost?['gold','stones','starIron']:['stones','starIron']).map(k=>'<div>'+art(RESOURCE_ART[k])+'<small>'+RESOURCE_NAMES[k]+'</small><b'+(cost&&s[k]<cost[k]?' class="short"':'')+'>'+num(s[k])+(cost?' / '+num(cost[k]):'')+'</b></div>').join('')+'</div>';
+ return '<div class="weapon-materials">'+(cost?['gold','stones','starIron']:['stones','starIron']).map(k=>'<div>'+art(RESOURCE_ART[k])+'<small>'+RESOURCE_NAMES[k]+'</small><b'+(cost&&s[k]<cost[k]?' class="short"':'')+'>'+compact(s[k])+(cost?' / '+compact(cost[k]):'')+'</b></div>').join('')+'</div>';
 }
 function weaponSupplies(){
  return '<div class="weapon-supplies">'+[

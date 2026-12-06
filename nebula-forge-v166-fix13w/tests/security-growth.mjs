@@ -314,8 +314,10 @@ try{
  // ---- World boss ----------------------------------------------------------------------------------------------
  const world=(owner,data)=>request(owner,'POST',data,{path:'/api/community/worldboss'});
  const utc=new Date(now).toISOString().slice(0,10);
- grown('boss-strong');seed('boss-weak');
- await check('G8 every account with a save can record a certified world boss run, fought by its saved character',async()=>{
+ // (Both have the boss open: stage 50 cleared. tests/security-low.mjs covers the account below it.)
+ const bossOpen=s=>Object.assign(s,{stage:51,maxStage:51,campaignCleared:50});
+ grown('boss-strong','warrior',bossOpen);seed('boss-weak',bossOpen);
+ await check('G8 every account with a save that has the boss open can record a certified world boss run, fought by its saved character',async()=>{
   // Neither account has a ranked_progress row.
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ranked_progress WHERE owner IN ('boss-strong','boss-weak')").get().n,0);
   const damage={};
@@ -326,7 +328,7 @@ try{
    now+=60000;
   }
   assert(damage['boss-strong']>damage['boss-weak']*20,JSON.stringify(damage));
-  seed('boss-none',s=>{s.classId=null});
+  seed('boss-none',s=>{bossOpen(s);s.classId=null});
   assert.equal((await world('boss-none',{action:'start',skills:[]})).status,409);
  });
  await check('G8 honest world boss damage is paid in full before any certified run, forged damage is not',async()=>{

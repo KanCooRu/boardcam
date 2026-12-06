@@ -1,6 +1,7 @@
 import {rankedAction} from './rank-simulation.js';
 import {worldTrial} from './world-trial.js';
 import {serverGuildLevel} from './growth-checks.js';
+import {leanRules,leanAnswer} from './rule-cache.js';
 function reply(status, data) {
  return Response.json(data, {status, headers: {'Cache-Control':'private, no-store'}});
 }
@@ -14,6 +15,12 @@ const BLOCK_LIMIT=200,REPORTS_A_DAY=40;
 // of their stored saves (the opponent with its own saved arena skills); the rule then spends the entry and pays
 // from this replay. A resent request id returns its first receipt, so one duel settles once.
 const arenaJobs=new Set(['warrior','shadow','paladin','mage','archer']);
+// The stage whose clearing opens the arena (the game's FEATURE_GATES.arena; tests/security-low.mjs holds the two together).
+export const ARENA_OPEN_STAGE=40;
+async function arenaPairKey(owner,rival){
+ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('arena-pair\n'+owner+'\n'+rival)));
+ return Array.from(bytes.slice(0,8),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
 export async function resolveArenaDuel(db,owner,state,input,now){
  const fail=(message,status=422,code='arena_invalid')=>{throw Object.assign(Error(message),{status,code})};
  const mine=await db.prepare('SELECT 1 AS listed FROM ranked_progress WHERE owner=?').bind(owner).first();
@@ -22,10 +29,19 @@ export async function resolveArenaDuel(db,owner,state,input,now){
  let rival=null;
  try{rival=JSON.parse(target?.data)}catch{}
  if(!mine||!target||!arenaJobs.has(state?.classId)||!rival||rival.testOnly||!arenaJobs.has(rival.classId))fail('인증된 대결 기록을 찾을 수 없습니다.',404,'arena_not_found');
- const enemy=rankedAction({state:rival},{action:'socialFighter',verify:true,guildLevel:await serverGuildLevel(db,target.owner)},now).arena;
+ const rivalGuild=await serverGuildLevel(db,target.owner);
+ const read=leanAnswer('arena opponent',()=>{
+  const sheet=rankedAction({state:rival},{action:'socialFighter',verify:true,guildLevel:rivalGuild,...(leanRules()?{lean:true,only:'arena'}:{})},now);
+  return {arena:sheet.arena,open:sheet.arenaOpen===true};
+ });
+ // An opponent is a knight who has reached the arena (the list offers no other): an account made a minute ago is
+ // not a prize to farm. The same knight pays the winner's prize twice a day (economyArenaRule), counted under a key
+ // only this pair of accounts has, so the ledger the device reads names no account.
+ if(!read.open)fail('아직 아레나가 열리지 않은 기사와는 대결할 수 없습니다. 다른 상대를 골라 주세요.',422,'arena_rival_locked');
+ const enemy=read.arena,key=await arenaPairKey(owner,target.owner);
  const seed=crypto.getRandomValues(new Uint32Array(1))[0];
  const {sheets,...duel}=rankedAction({state},{action:'socialDuel',verify:true,guildLevel:await serverGuildLevel(db,owner),enemy,skills:input.skills,pet:input.pet,seed},now);
- const opponent={name:target.name,job:target.job||'',outfit:target.outfit??'0',weapon:Number(target.weapon)||0};
+ const opponent={name:target.name,job:target.job||'',outfit:target.outfit??'0',weapon:Number(target.weapon)||0,key};
  const {state:updated,result}=rankedAction({state},{action:'economy',kind:'arena',input:{opponent,duel}},now);
  // The receipt keeps the seed and both sheets, so the timeline can be replayed and checked anywhere.
  return {state:updated,result:{...result,name:target.name,seed:duel.seed,sheets}};
@@ -55,8 +71,8 @@ export async function community(request,env,path) {
  }
  if(path==='/api/community/arena' && request.method==='GET'){
   const {results}=await db.prepare(`SELECT n.name,r.current_power AS power,COALESCE(p.job,r.job) AS job,p.level,p.outfit,p.weapon,p.portrait FROM ranked_progress r JOIN nicknames n ON n.owner=r.owner
-    LEFT JOIN raid_profiles p ON p.owner=r.owner WHERE r.owner<>? AND r.current_power>0
-    ORDER BY ABS(r.current_power-COALESCE((SELECT current_power FROM ranked_progress WHERE owner=?),0)),n.name LIMIT 5`).bind(owner,owner).all();
+    LEFT JOIN raid_profiles p ON p.owner=r.owner WHERE r.owner<>? AND r.current_power>0 AND r.stage>=?
+    ORDER BY ABS(r.current_power-COALESCE((SELECT current_power FROM ranked_progress WHERE owner=?),0)),n.name LIMIT 5`).bind(owner,ARENA_OPEN_STAGE,owner).all();
   return reply(200,{rows:results});
  }
  if(path!=='/api/chat/moderation')return reply(404,{error:'요청을 찾을 수 없습니다.'});

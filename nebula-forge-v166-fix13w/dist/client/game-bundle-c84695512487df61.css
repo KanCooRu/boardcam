@@ -23,11 +23,11 @@
 .ui-renewal .hero-showcase>.class-sprite{width:min(calc(185px / var(--display-height,.9)),calc((100% - 66px) / var(--display-span,1)));background-size:var(--atlas-size);background-position:0 var(--rank-y)}
 
 /* boss-and-art.css */
-.boss-retry{top:104px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0;width:152px;padding:0 6px 8px;border:0;background:radial-gradient(ellipse at 50% 35%,#960f3955,transparent 69%);box-shadow:none;color:#fff1e2;line-height:1.15;text-shadow:0 2px 4px #180b1d,1px 0 #280c14,-1px 0 #280c14;touch-action:manipulation}
+.boss-retry{top:104px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0;width:126px;padding:0 6px 8px;border:0;background:radial-gradient(ellipse at 50% 35%,#960f3955,transparent 69%);box-shadow:none;color:#fff1e2;line-height:1.15;text-shadow:0 2px 4px #180b1d,1px 0 #280c14,-1px 0 #280c14;touch-action:manipulation}
 .boss-retry[hidden],.stage-boss-clock[hidden]{display:none!important}
-.boss-retry img{width:66px;height:66px;object-fit:contain;filter:drop-shadow(0 0 10px #d8244966);pointer-events:none}
+.boss-retry img{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 0 10px #d8244966);pointer-events:none}
 .boss-retry span{font-size:10px;letter-spacing:2px;color:#ffd0a6;margin:1px 0 3px}
-.boss-retry strong{font-size:22px;font-weight:900;letter-spacing:-.7px}
+.boss-retry strong{font-size:17px;font-weight:900;letter-spacing:-.7px}
 .boss-retry small{font-size:9px;color:#edd4c6;margin-top:5px}
 .boss-retry:active{transform:translateX(-50%) scale(.96)}
 .boss-retry:focus-visible{outline:2px solid #ffe3b0;outline-offset:3px;border-radius:18px}

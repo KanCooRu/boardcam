@@ -24,9 +24,12 @@ const partyRaid=(()=>{
  function payout(){return {...PARTY_RAID_PRIZE}}
  function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span aria-label="'+name+' '+num(n)+'" title="'+name+'">'+icon+num(n)+'</span>').join('')+'</div>'}
  function lobby(){
+  // The server pays PARTY_RAID_DAILY raids a Korean day; the count shown is its ledger's.
+  const left=partyRaidLeft();
   return '<section class="party-lobby"><div class="party-cover"><div class="party-cover-monster"></div><header><small>월식의 천문대</small><h2>'+bossName+'</h2><span>60초 · 무한 체력</span></header><button class="party-info" aria-label="레이드 안내" onclick="openMenu(\'partyRaidHelp\')"><ui-mark data-shape=bang aria-hidden=true></ui-mark></button></div>'+
-   '<div class="party-heading"><b>완료 보상</b>'+rewardLine(payout())+'</div>'+contentPresetPicker('partyRaid')+
-   button('레이드 입장','partyRaid.start()',!s.classId||!!dungeonRun)+'</section>';
+   '<div class="party-heading"><b>완료 보상</b>'+rewardLine(payout())+'</div>'+
+   '<div class="party-heading party-left"><b>오늘 남은 보상</b><strong>'+left+' / '+PARTY_RAID_DAILY+'회</strong></div>'+contentPresetPicker('partyRaid')+
+   button(left?'레이드 입장':'오늘 보상 완료 · 내일 다시 열립니다','partyRaid.start()',!s.classId||!!dungeonRun||!left)+'</section>';
  }
  function imageFor(key,path){if(!images.has(key)){const img=new Image();img.decoding='async';img.src=path;images.set(key,img)}return images.get(key)}
  function partyMembers(peers){
@@ -218,7 +221,16 @@ const partyRaid=(()=>{
   if(r.owner!==s||r.result!=='done'||r.settled)return null;
   const p=progress(),reward=payout();r.settled=true;p.best=Math.max(p.best,r.damage);
   // With a server save the raid's coins, gold and stones are paid by the server's 'partyRaid' rule.
-  if(saveGuard.usesServer?.()){save();claimAccountReward('partyRaid','clear',true);return reward}
+  if(saveGuard.usesServer?.()){
+   save();
+   // The lobby behind the result shows the count the server answered with.
+   Promise.resolve(claimAccountReward('partyRaid','clear',true)).then(()=>{if(!dialog&&view==='raidComing')render()});
+   return reward;
+  }
+  // Without a server the device keeps the same daily count in its own ledger.
+  const raids=economyPeriod(initializeEconomyClaims(s),'partyRaid',today());
+  if((raids.count||0)>=PARTY_RAID_DAILY)return null;
+  raids.count=(raids.count||0)+1;
   p.clears++;onlineState().raidCoins+=reward.raidCoins;grant({gold:reward.gold,stones:reward.stones});save();return reward;
  }
  function command(mode){
@@ -451,6 +463,7 @@ const partyRaid=(()=>{
  }
  function start(){
   if(dialog||!s?.classId||!guardFeature('partyRaid')||dungeonRun||worldBoss.inBattle())return false;
+  if(!partyRaidLeft()){notice(PARTY_RAID_DONE);return false}
   run=make();run.phase='recruit';run.adventure=stageBossAttempt();run.entered=Date.now();leaving=false;
   dialog=document.createElement('dialog');dialog.className='party-dialog';dialog.setAttribute('aria-label','월식 레이드');
   dialog.addEventListener('cancel',e=>{e.preventDefault();exit()});document.body.appendChild(dialog);dialog.showModal();syncMusic();
@@ -469,4 +482,4 @@ const partyRaid=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run?.phase==='battle'){enemyUnity.cancelFrame(raf);tick(performance.now())}});
  return {lobby,start,close,exit,stay,command,launch,search,inBattle:()=>!!run};
 })();
-EXTRA_POPUPS.partyRaidHelp=['월식 레이드 안내',()=>'<p>내 레벨 ±10인 기사 기록 중 최대 4명을 무작위 모집합니다. 오프라인 기사도 참여합니다.</p><p>60초간 장착 스킬 4개가 자동 발동합니다. 도끼·빙창은 회피하고, 월식 개문은 공격 스킬로 끊어 4초간 피해를 높이세요.</p>'];
+EXTRA_POPUPS.partyRaidHelp=['월식 레이드 안내',()=>'<p>내 레벨 ±10인 기사 기록 중 최대 4명을 무작위 모집합니다. 오프라인 기사도 참여합니다.</p><p>60초간 장착 스킬 4개가 자동 발동합니다. 도끼·빙창은 회피하고, 월식 개문은 공격 스킬로 끊어 4초간 피해를 높이세요.</p><p>완료 보상은 하루 '+PARTY_RAID_DAILY+'회까지 받을 수 있고, 한국 시간 자정에 다시 채워집니다.</p>'];

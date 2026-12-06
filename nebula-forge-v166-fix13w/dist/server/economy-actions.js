@@ -1,5 +1,5 @@
 import {readPlayerSave,compareAndSwapPlayerSave,validateSaveData,hashSaveData,accountTag} from './save-store.js';
-import {limitedUpload,UNREADABLE} from './economy-protection.js';
+import {limitedUpload,noteTrimmed,UNREADABLE} from './economy-protection.js';
 import {readLimitMemory,commandAllowance,touchActivity,activityFacts} from './progress-limits.js';
 import {adProof} from './ad-verification.js';
 import {readVisits} from './attendance.js';
@@ -223,7 +223,7 @@ async function settle(db,owner,kind,command,save,options={}){
    if(error?.code===UNREADABLE)return reply(400,{error:'정상적인 본 플레이 기록이 필요합니다.'});
    throw error;
   }
-  if(checked)checked.memory={...checked.memory,commands:allowance.next};
+  if(checked){noteTrimmed(owner,checked.trimmed,now);checked.memory={...checked.memory,commands:allowance.next}}
  }
  if(checked===null)return save?reply(409,save):reply(400,{error:'정상적인 본 플레이 기록이 필요합니다.'});
  const {data}=checked;

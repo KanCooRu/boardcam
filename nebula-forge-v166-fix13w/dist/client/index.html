@@ -47,7 +47,7 @@
 .nebula-wallet .haven-coin{width:40px;height:40px}
 .nebula-shop-item>button .haven-coin{width:26px;height:26px;margin-right:4px}
 @media(max-width:350px){.ui-renewal :is(.class-preview-stage,.wardrobe-stage){height:236px}}
-</style><link rel="stylesheet" href="./game-bundle-a0520161568399bf.css"></head><body class="ui-renewal"><section id="gameBoot" aria-labelledby="bootTitle"><div><h1 id="bootTitle">성운의 모루</h1><p id="bootStatus" role="status">모험을 불러오는 중…</p><div class="boot-line" aria-hidden="true"></div><button type="button" hidden onclick="location.reload()">다시 불러오기</button></div></section>
+</style><link rel="stylesheet" href="./game-bundle-c84695512487df61.css"></head><body class="ui-renewal"><section id="gameBoot" aria-labelledby="bootTitle"><div><h1 id="bootTitle">성운의 모루</h1><p id="bootStatus" role="status">모험을 불러오는 중…</p><div class="boot-line" aria-hidden="true"></div><button type="button" hidden onclick="location.reload()">다시 불러오기</button></div></section>
 <script>
 (()=>{
  const screen=document.getElementById('gameBoot');
@@ -150,6 +150,16 @@ function canPayWeapon(w,state=s){
  return w.plus<WEAPON_MAX_PLUS&&Object.entries(weaponCost(w.plus)).every(([key,amount])=>Number.isFinite(state[key])&&state[key]>=amount);
 }
 
+// The timing grade of a manual strike is the device's ("perfect", "good", "miss"). It changes no odds, cost or
+// result: the roll above is the same for every grade. A perfect strike only counts towards the daily order
+// "완벽 타격" (and draws more sparks). No server can tell a script that strikes on time from a steady hand, so the
+// rule bounds what the grade is worth to what a skilled hand reaches instead:
+// - a perfect counts only when at least FORGE_PERFECT_GAP_MS of the server's clock passed since the account's last
+//   attempt. The anvil shows a strike for FORGE_SHOT_MS (1.8 s) and the marker first reaches the sweet spot 264 ms
+//   after it starts moving, so no hand at the real anvil is faster;
+// - of a day's manual attempts the first FORGE_PERFECT_FREE and FORGE_PERFECT_SHARE of the rest can count.
+// A strike that does not count is still an ordinary attempt with the grade the device showed.
+const FORGE_PERFECT_GAP_MS=2000,FORGE_PERFECT_FREE=3,FORGE_PERFECT_SHARE=.9;
 function economyForgeRule(state,input,random,now,meta={}){
  if(!input||typeof input.useGuard!=='boolean'||Object.keys(input).length!==1)throw Error('방지권 사용 여부를 확인하세요.');
  const w=Object.hasOwn(WEAPON_NAMES,state.classId)?state.weapons?.[state.classId]:null;
@@ -180,9 +190,19 @@ function economyForgeRule(state,input,random,now,meta={}){
  w.misses=0;
  if(manual)state.forgeManualTries=(state.forgeManualTries||0)+1;
  recordPlayerActivity('weaponForge',1,state);settleActivity(state,'weaponForge');
- if(timing==='perfect'){recordPlayerActivity('perfectHit',1,state);settleActivity(state,'perfectHit')}
+ // The server's own clock and count of the day's strikes (see FORGE_PERFECT_GAP_MS).
+ const ledger=initializeEconomyClaims(state),strikes=economyPeriod(ledger,'forgeAim',today());
+ const since=Number.isFinite(now)?now-(Number(ledger.forgeAt)||0):Infinity,whole=n=>Number.isSafeInteger(n)&&n>0?n:0;
+ if(Number.isFinite(now))ledger.forgeAt=now;
+ if(manual)strikes.manual=whole(strikes.manual)+1;
+ let counted=false;
+ if(timing==='perfect'){
+  counted=meta.server!==true||since>=FORGE_PERFECT_GAP_MS&&
+   whole(strikes.perfect)<FORGE_PERFECT_FREE+Math.floor(FORGE_PERFECT_SHARE*Math.max(0,whole(strikes.manual)-FORGE_PERFECT_FREE));
+  if(counted){strikes.perfect=whole(strikes.perfect)+1;recordPlayerActivity('perfectHit',1,state);settleActivity(state,'perfectHit')}
+ }
  const awakened=outcome==='success'&&w.skin>weaponAppearanceTier(at);
- return {ok:outcome==='success',outcome,protected:protectedWeapon,awakened,at,skin,cost,timing,debris};
+ return {ok:outcome==='success',outcome,protected:protectedWeapon,awakened,at,skin,cost,timing,debris,...(timing==='perfect'?{counted}:{})};
 }
 
 // Draw rules
@@ -465,18 +485,66 @@ const ACTIVITY_DAYS=40;
 // The pace's reach rule: a stage counts as within a character's reach while one enemy takes no longer than this.
 const PACE_REACH_SECONDS=600;
 function settleActivity(state,key,amount=1){
- const counts=initializeEconomyClaims(state).counts||={},row=counts[today()]||={};
+ const ledger=initializeEconomyClaims(state),counts=ledger.counts||={},row=counts[today()]||={};
+ // (The season's book is opened before the day's count rises: it begins with the days counted so far.)
+ const season=seasonSettled(ledger);
  row[key]=(row[key]||0)+amount;
+ if(season)season[key]=(season[key]||0)+amount;
  const oldest=attendanceDay(koreaDayNumber()-ACTIVITY_DAYS);
  for(const date of Object.keys(counts))if(date<oldest)delete counts[date];
 }
+// A limited roulette season can last longer than the forty days the counts are kept by day, and a slow player's first
+// days of it must still count when the mission is finished. Each season has its own book in the ledger (wheelTally):
+//  - settled: what the server's own rules settled this season. It begins with the days counted when the book is
+//    opened and rises with every count after that (settleActivity).
+//  - base: the upload check's running totals (meta.activity.life) as they stood when the book first saw them, less
+//    the days counted by then. The season's play is the running total now, less that base.
+// The book is opened by the first settled action or claim of the season, so nothing of it is older than forty days.
+function seasonSettled(ledger){
+ if(!royalEventActive())return null;
+ const book=economyPeriod(ledger,'wheelTally',activeOutfitEventId());
+ if(!book.settled||typeof book.settled!=='object'||Array.isArray(book.settled)){
+  const sum={};
+  for(const row of Object.values(ledger.counts||{}))if(row&&typeof row==='object')
+   for(const [key,n] of Object.entries(row))if(Number.isFinite(n)&&n>0)sum[key]=(sum[key]||0)+n;
+  book.settled=sum;
+ }
+ return book.settled;
+}
+const SEASON_SEEN=['k','c','u','d','t','n'];
+function seasonSeen(ledger,facts){
+ const life=facts?.life;
+ if(!life||typeof life!=='object'||!royalEventActive())return null;
+ const book=economyPeriod(ledger,'wheelTally',activeOutfitEventId()),whole=n=>Number.isFinite(n)&&n>0?Math.floor(n):0;
+ if(!book.base||typeof book.base!=='object'||Array.isArray(book.base)){
+  const counted={n:0};
+  for(const row of Object.values(facts.days||{})){
+   if(!row||typeof row!=='object')continue;
+   counted.n++;
+   for(const key of SEASON_SEEN)if(key!=='n'&&whole(row[key]))counted[key]=(counted[key]||0)+whole(row[key]);
+  }
+  book.base=Object.fromEntries(SEASON_SEEN.map(key=>[key,whole(life[key])-(counted[key]||0)]));
+ }
+ return Object.fromEntries(SEASON_SEEN.map(key=>[key,Math.max(0,whole(life[key])-(Number.isFinite(book.base[key])?book.base[key]:0))]));
+}
+// The nine free dungeon entries of a day (three in each of the three dungeons).
+const DUNGEON_FREE_ENTRIES=9;
 function verifiedActivity(state,meta,kind){
  if(meta?.server!==true)return ()=>Infinity;
  const facts=meta.activity||{},ledger=initializeEconomyClaims(state),day=today();
+ if(kind==='life'){
+  // Lifetime counts (the running totals of the upload check). Dungeon wins: what the stored record showed when the
+  // totals began, then a win for every dungeon level gained or pass spent in an accepted upload and the nine free
+  // entries of every day the server saw the account. A counter the device raises by itself reaches none of them.
+  const life=facts.life&&typeof facts.life==='object'?facts.life:null,n=value=>Number.isFinite(value)&&value>0?Math.floor(value):0;
+  const days=life?n(life.n):Object.keys(facts.days||{}).length;
+  const moved=life?n(life.d):Object.values(facts.days||{}).reduce((sum,row)=>sum+n(row?.d),0);
+  return key=>key==='dungeonWins'?n(life?.w)+days*DUNGEON_FREE_ENTRIES+moved:0;
+ }
  const from=kind==='daily'?day:kind==='weekly'?weekKey():kind==='recent'?attendanceDay(koreaDayNumber()-1):'';
  // The day and week already in progress when the server began counting keep the device's counts.
  if(facts.first&&(kind==='daily'?facts.first.day===day:kind!=='recent'&&facts.first.week===weekKey()))return ()=>Infinity;
- const seen={n:0},settled={};
+ let seen={n:0},settled={};
  const total=(into,rows)=>{
   for(const [date,row] of Object.entries(rows||{})){
    if(date<from||date>day||!row||typeof row!=='object')continue;
@@ -484,7 +552,10 @@ function verifiedActivity(state,meta,kind){
    for(const [key,n] of Object.entries(row))if(Number.isFinite(n)&&n>0)into[key]=(into[key]||0)+n;
   }
  };
- total(seen,facts.days);total(settled,ledger.counts);
+ // A season is read from its own book (see seasonSettled); the forty days stand in where there is none yet.
+ const season=kind==='season'?{seen:seasonSeen(ledger,facts),settled:seasonSettled(ledger)}:{};
+ if(season.seen)seen=season.seen;else total(seen,facts.days);
+ if(season.settled)settled=season.settled;else total(settled,ledger.counts);
  const kills=seen.k||0,busy=3*kills+2*(seen.t||0);
  return key=>{
   switch(key){
@@ -494,7 +565,7 @@ function verifiedActivity(state,meta,kind){
    // Items are made by the server's craft command, which counts them in the ledger (an upload cannot raise the count).
    case 'crafted':return (seen.c||0)+(settled.crafted||0);
    // Three free entries a day in each of the three dungeons, new tiers and spent passes.
-   case 'dungeon':case 'dungeons':return seen.n*9+(seen.d||0);
+   case 'dungeon':case 'dungeons':return seen.n*DUNGEON_FREE_ENTRIES+(seen.d||0);
    case 'upgrades':return (seen.u||0)+(settled.weaponForge||0);
    case 'salvage':case 'shelf':case 'slotLevels':case 'skillLevels':case 'petCollection':case 'relicDepth':return Infinity;
    default:return settled[key]||0;
@@ -525,6 +596,15 @@ function nightmareTourBeatable(state){
 // meta.adProof is the hook for an ad network's server-side verification: false withholds the reward.
 const SHOP_AD_MIN_MS=2500,SHOP_AD_SECONDS=3,PARTY_RAID_MIN_MS=45000;
 const PARTY_RAID_PRIZE={raidCoins:30,gold:800,stones:15};
+// The party raid pays its prize PARTY_RAID_DAILY times a Korean day, counted in the server-kept ledger.
+// (The raid coin shop sells four raids' worth of coins a day; the season mission asks for three raids.)
+const PARTY_RAID_DAILY=10;
+const PARTY_RAID_DONE='오늘의 레이드 보상을 모두 받았습니다. (하루 '+PARTY_RAID_DAILY+'회)';
+// Prizes left today. Reading never writes: the device shows the ledger, only a settled raid changes it.
+function partyRaidLeft(state=s,day=today()){
+ const book=state?.economyClaims?.partyRaid,paid=book?.period===day?Number(book.claims?.count):0;
+ return Math.max(0,PARTY_RAID_DAILY-(Number.isSafeInteger(paid)&&paid>0?paid:0));
+}
 const GUILD_MISSION_PRIZE={guildCoins:20,contribution:20,rewards:{ore:20,stones:20}};
 function rejectEconomyClaim(){
  throw Object.assign(Error('이미 받았거나 받을 수 없는 보상입니다.'),{status:409,code:'already_claimed'});
@@ -562,6 +642,8 @@ const RUSH_FREE_ENTRIES=3,RUSH_DAILY_ENTRIES=10,RUSH_REPLAY_MARGIN=2;
 function economyClaimRule(state,input,random,now,meta={}){
  if(['trialEnter','trialFinish','trialForfeit'].includes(input.source))return dailyTrialWallet(state,input,now);
  const {source,id}=input,ledger=initializeEconomyClaims(state);
+ // Any claim the server settles opens the season's book of counts (so a season's first days are never lost).
+ if(meta.server===true&&meta.activity){seasonSettled(ledger);seasonSeen(ledger,meta.activity)}
  const number=Number(id),numeric=Number.isSafeInteger(number)&&number>=0&&String(number)===String(id);
  const rewards={};
  let count=0,extra={};
@@ -685,7 +767,10 @@ function economyClaimRule(state,input,random,now,meta={}){
    requireRow(numeric&&NEWBIE_MISSIONS[number]);
    if(state.eventClaims['newbieGift'+number]||ledger.paid[source+'/'+id])rejectEconomyClaim();
    // The device's own completion marks prove nothing to the server; attendance is the server's count of paid days.
-   const authoritative=meta.server===true,progress=authoritative&&number===6?ledger.attendance:NEWBIE_MISSIONS[number][1]();
+   const authoritative=meta.server===true,proof=NEWBIE_MISSIONS[number][4];
+   let progress=authoritative&&number===6?ledger.attendance:NEWBIE_MISSIONS[number][1]();
+   // A lifetime counter only the device keeps (dungeon wins) counts as far as the server's own record goes.
+   if(authoritative&&proof)progress=featureOpen('material')?Math.min(progress,verifiedActivity(state,meta,'life')(proof)):0;
    requireEarned(!authoritative&&state.eventClaims['newbie'+number]||progress>=NEWBIE_MISSIONS[number][2]);
    once(false);add(newbieReward(number));
    state.eventClaims['newbie'+number]=true;state.eventClaims['newbieGift'+number]=number===6?NEWBIE_MISSIONS[number][3].gems:true;
@@ -809,16 +894,19 @@ function economyClaimRule(state,input,random,now,meta={}){
    if(now<out.end)throw Error('탐험이 아직 끝나지 않았습니다.');
    delete trips[number];state.expeditions[number]=null;add(expeditionRewards(out.hours));count=1;break;
   }
-  // A party raid lasts a minute; the server pays one at most every PARTY_RAID_MIN_MS of its own clock.
+  // A party raid lasts a minute; the server pays one at most every PARTY_RAID_MIN_MS of its own clock,
+  // and PARTY_RAID_DAILY a Korean day.
   case 'partyRaid':{
    requireRow(id==='clear');
    if(!featureOpen('partyRaid'))throw Error(featureLockText('partyRaid'));
+   const raids=economyPeriod(ledger,'partyRaid',day),paid=Number.isSafeInteger(raids.count)&&raids.count>0?raids.count:0;
+   if(paid>=PARTY_RAID_DAILY)throw Error(PARTY_RAID_DONE);
    if(now-(Number(ledger.partyRaidAt)||0)<PARTY_RAID_MIN_MS)throw Error('레이드를 마친 뒤 받을 수 있습니다.');
-   ledger.partyRaidAt=now;
+   ledger.partyRaidAt=now;raids.count=paid+1;
    const {raidCoins,...prize}=PARTY_RAID_PRIZE,o=onlineState();
    o.raidCoins+=raidCoins;add(prize);settleActivity(state,'raid');
    if(state.partyRaid&&typeof state.partyRaid==='object')state.partyRaid.clears=(Number.isSafeInteger(state.partyRaid.clears)?state.partyRaid.clears:0)+1;
-   extra={raidCoins};count=1;break;
+   extra={raidCoins,left:PARTY_RAID_DAILY-raids.count};count=1;break;
   }
   // The guild's daily mission: once a server day for a member (meta.guildMember), with three orders done.
   case 'guildMission':{
@@ -4656,7 +4744,8 @@ const NEWBIE_MISSIONS=[
  ['장비 500회 제작',()=>s.crafted,500,{gold:22000,ore:100,stones:45}],
  ['노말 STAGE 60 클리어',()=>s.campaignCleared,60,{gold:45000,gems:250,summonTickets:2}],
  ['스킬 컬렉션 Lv.50',skillCollection,50,{gold:24000,shards:100,summonTickets:3}],
- ['일일 던전 15회 승리',()=>s.dungeonWins.reduce((a,b)=>a+b,0),15,{gold:25000,stones:60,summonTickets:2}],
+ // The fifth entry names the server's own count that must back the device counter (verifiedActivity, kind 'life').
+ ['일일 던전 15회 승리',()=>(Array.isArray(s.dungeonWins)?s.dungeonWins:[]).reduce((a,b)=>a+(Number.isFinite(b)&&b>0?Math.floor(b):0),0),15,{gold:25000,stones:60,summonTickets:2},'dungeonWins'],
  ['유물 강화 합계 15회',()=>s.relics.reduce((a,b)=>a+b,0),15,{gold:28000,relicShards:80,stones:25}],
  ['7일 출석 보상 수령',()=>s.attendance,7,{gold:36000,gems:200,rouletteCoins:1}]
 ];
@@ -4707,8 +4796,12 @@ render=function(){renderBeforeEquipmentGrowth();if(view==='vip'){const el=docume
 'use strict';
 let onlineGuildDraft='';
 const ONLINE_LIMITS={arena:5,raid:3};
+// One opponent pays the winner's prize ARENA_SAME_FOE_WINS times a day (two accounts taking turns to lose cannot
+// farm it). A further win over the same knight that day is a practice win: the entry prize, the rating unchanged.
+const ARENA_SAME_FOE_WINS=2,ARENA_SAME_FOE_NOTE='같은 상대에게 받는 승리 보상은 하루 '+ARENA_SAME_FOE_WINS+'번까지입니다';
 const ARENA_PRIZES={won:{rewards:{gold:1000,stones:10},coins:20,rating:20,message:'아레나 승리 · 점수 +20'},
- lost:{rewards:{gold:100},coins:10,rating:-10,message:'아레나 패배 · 점수 -10'}};
+ lost:{rewards:{gold:100},coins:10,rating:-10,message:'아레나 패배 · 점수 -10'},
+ again:{rewards:{gold:100},coins:10,rating:0,message:'아레나 승리 · '+ARENA_SAME_FOE_NOTE+' · 참가 보상 지급'}};
 const TRAINING_OPPONENTS=[
  {id:'rookie',name:'수련 기사',factor:.72,art:'portrait'},
  {id:'veteran',name:'숙련 기사',factor:1,art:'arenaHall'},
@@ -4760,15 +4853,19 @@ function economyArenaRule(state,input){
  else if(n(state.arenaPass)>0){state.arenaPass--;book.passes=n(book.passes)+1}
  else throw Error('오늘의 아레나 입장 횟수를 모두 사용했습니다.');
  d.arena=book.free;
- const prize=ARENA_PRIZES[duel.won?'won':'lost'];
+ // The server names the opponent by a key only this pair of accounts has (never the account itself).
+ const key=typeof foe.key==='string'&&/^[0-9a-f]{8,32}$/.test(foe.key)?foe.key:'',beaten=book.foes&&typeof book.foes==='object'&&!Array.isArray(book.foes)?book.foes:book.foes={};
+ const again=duel.won&&!!key&&n(beaten[key])>=ARENA_SAME_FOE_WINS;
+ if(duel.won&&key&&!again)beaten[key]=n(beaten[key])+1;
+ const prize=ARENA_PRIZES[again?'again':duel.won?'won':'lost'];
  record.rating=Math.max(0,record.rating+prize.rating);record[duel.won?'wins':'losses']++;
  o.rating=record.rating;o.wins=record.wins;o.losses=record.losses;o.arenaCoins+=prize.coins;
  for(const [key,amount] of Object.entries(prize.rewards))state[key]=(state[key]||0)+amount;
  recordPlayerActivity('arena',1,state);settleActivity(state,'arena');
  o.lastResult={kind:'arena',name:foe.name,job:foe.job,outfit:foe.outfit,weapon:foe.weapon,
   mine:{job:state.classId,outfit:String(outfitRigRank()),weapon:state.weapons?.[state.classId]?.skin||0},won:duel.won,duration:duel.duration,
-  moves:duel.moves,events:duel.events,stats:duel.stats,playerMax:duel.playerMax,enemyMax:duel.enemyMax,rewards:prize.rewards,coinRewards:{arena:prize.coins},at:Date.now()};
- return {won:duel.won,rewards:prize.rewards,coinRewards:{arena:prize.coins},message:prize.message+' · 아레나 코인 +'+prize.coins,
+  moves:duel.moves,events:duel.events,stats:duel.stats,playerMax:duel.playerMax,enemyMax:duel.enemyMax,rewards:prize.rewards,coinRewards:{arena:prize.coins},...(again?{limited:true}:{}),at:Date.now()};
+ return {won:duel.won,...(again?{limited:true}:{}),rewards:prize.rewards,coinRewards:{arena:prize.coins},message:prize.message+' · 아레나 코인 +'+prize.coins,
   rating:record.rating,wins:record.wins,losses:record.losses,free:ONLINE_LIMITS.arena-book.free};
 }
 function onlineFighter(){return {attack:power(),hp:health(),armor:armor(),speed:attackSpeed(),crit:criticalChance(),critDamage:criticalDamageMultiplier(),penetration:armorPenetration()}}
@@ -4993,7 +5090,7 @@ function onlineGuildUI(o){
 function onlineArenaUI(o){
  const tier=o.rating>=1400?'골드':o.rating>=1200?'실버':'브론즈',opponents=onlineArenaOpponents();
  return `<div class="online-score"><strong>${tier} ${num(o.rating)}</strong><span>${o.wins}승 ${o.losses}패</span></div>${entrySummary('arena',o.daily)}
- <p class="online-note">두 기사의 인증된 장비·능력치·스킬로 실시간 자동 대결합니다.</p>${contentPresetPicker('arena')}${opponents.map(p=>`<article class="online-opponent">${CLASSES.some(c=>c.id===p.job)&&typeof faceURL==='function'?'<img class="arena-face" src="'+faceURL(displayFaceIndex(p.portrait,p.job))+'" alt="">':art('arenaHall')}<div><small>비동기 대결</small><h3>${safeText(p.name)}</h3><p>전투력 ${ratingText(p.power)}</p></div><button class="gold-button" onclick="enterArenaOpponent('${p.id}')" ${entryAvailability('arena',o.daily).can?'':'disabled'}>${entryButton('arena','대결',o.daily)}</button></article>`).join('')||communityRecords.message('arena','대결할 다른 기사의 기록이 없습니다.')}`;
+ <p class="online-note">두 기사의 인증된 장비·능력치·스킬로 실시간 자동 대결합니다. ${ARENA_SAME_FOE_NOTE}.</p>${contentPresetPicker('arena')}${opponents.map(p=>`<article class="online-opponent">${CLASSES.some(c=>c.id===p.job)&&typeof faceURL==='function'?'<img class="arena-face" src="'+faceURL(displayFaceIndex(p.portrait,p.job))+'" alt="">':art('arenaHall')}<div><small>비동기 대결</small><h3>${safeText(p.name)}</h3><p>전투력 ${ratingText(p.power)}</p></div><button class="gold-button" onclick="enterArenaOpponent('${p.id}')" ${entryAvailability('arena',o.daily).can?'':'disabled'}>${entryButton('arena','대결',o.daily)}</button></article>`).join('')||communityRecords.message('arena','대결할 다른 기사의 기록이 없습니다.')}`;
 }
 function onlineRaidUI(o){return worldBoss.lobby(o)}
 onlinePopup=function(){
@@ -5010,7 +5107,7 @@ function arenaResultPopup(r){
  const last=r.events.findLast(e=>e[2]!=='a'),hp=last?(last[2]==='h'?last.slice(6,8):last.slice(5,7)):[r.playerMax,r.enemyMax],stats=r.stats||[{},{}];
  const pct=(v,max)=>Math.max(0,Math.round(100*v/Math.max(1,max)))+'%';
  const casts=r.events.filter(e=>e[2]==='a'&&e[3]>=0).slice(0,16);
- return `<section class="online-play"><header class="online-result-header"><h3>${r.won?'승리':'패배'}</h3><p>${safeText(r.name)} · ${(r.duration/1000).toFixed(1)}초</p><strong>보상 지급 완료</strong></header>${rewardsHTML(r.rewards)}${havenCoinRewards(r.coinRewards)}
+ return `<section class="online-play"><header class="online-result-header"><h3>${r.won?'승리':'패배'}</h3><p>${safeText(r.name)} · ${(r.duration/1000).toFixed(1)}초</p><strong>${r.limited?'참가 보상 지급 완료':'보상 지급 완료'}</strong>${r.limited?'<p class="online-note">'+ARENA_SAME_FOE_NOTE+'. 다른 기사와 겨뤄 보세요.</p>':''}</header>${rewardsHTML(r.rewards)}${havenCoinRewards(r.coinRewards)}
  <div class="online-battle-log arena-summary"><div><small>준 피해</small><span><b>${num(stats[0].dealt||0)}</b></span></div><div><small>받은 피해</small><span><b>${num(stats[1].dealt||0)}</b></span></div>
  <div><small>남은 체력</small><span>나 <b>${pct(hp[0],r.playerMax)}</b> · 상대 <b>${pct(hp[1],r.enemyMax)}</b></span></div><div><small>스킬 사용</small><span>나 <b>${num(stats[0].casts||0)}</b> · 상대 <b>${num(stats[1].casts||0)}</b></span></div></div>
  ${casts.length?`<div class="online-battle-log">${casts.map((e,i)=>`<div style="--turn:${Math.min(i,12)}"><small>${(e[0]/1000).toFixed(1)}초</small><span>${e[1]?safeText(r.name):'나'} · <b>${safeText(SK[e[3]][0])}</b></span></div>`).join('')}</div>`:''}
@@ -5582,7 +5679,7 @@ function exchangeHavenItem(id){
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b5a7f2b4eaf07455.js"></script><link rel="stylesheet" href="./game-bundle-9b30c0db6d9f792d.css"><script src="./game-bundle-f0aabebc236470b6.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-3e831e68c139c543.js"></script><script src="./save-guard.js?v=499e05f3fb1a"></script><script>'use strict';
+</script><script src="./game-bundle-fad4792db33d8f64.js"></script><link rel="stylesheet" href="./game-bundle-3809f866b8c3613e.css"><script src="./game-bundle-f0aabebc236470b6.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-0bc3f82a8a2531e8.js"></script><script src="./save-guard.js?v=499e05f3fb1a"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
@@ -7829,8 +7926,9 @@ function capLevels(next,stored){
 // The verified character -----------------------------------------------------------------------------------
 // Every server replay (tower, boss rush, world boss, arena, rankings) reads a save through this: the game's own
 // migration, the guild level the server holds, no carried combat boosts and each owned skill worn once.
-function verifiedCharacter(raw,guildLevel){
- const a=migrate(raw);
+function verifiedCharacter(raw,guildLevel){return verifiedRead(migrate(raw),guildLevel)}
+// The same of a record that has just been read through the migration (a: the migrated record, changed in place).
+function verifiedRead(a,guildLevel){
  if(Number.isInteger(guildLevel))a.guildLevel=Math.max(0,guildLevel);
  a.tactics.buffs={};a.tactics.ready={};a.tactics.classReadyAt=0;a.tactics.encounter=null;
  a.slots=wornSkills(a.slots,a.skills);

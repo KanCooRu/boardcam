@@ -543,7 +543,7 @@ const expansionBeforeBossClock=initExpansion;
 initExpansion=function(){
  expansionBeforeBossClock();
  const retry=$('retryBoss');
- retry.innerHTML='<img src="./assets/boss-challenge.webp" alt=""><span>지역 보스</span><strong>도전 터치</strong><small>제한시간 30초</small>';
+ retry.innerHTML='<img src="./assets/boss-challenge.webp" alt=""><span>지역 보스</span><strong>도전 터치</strong>';
  const clock=document.createElement('div');clock.id='stageBossClock';clock.className='stage-boss-clock';clock.setAttribute('role','timer');
  clock.innerHTML='<i id="stageBossTimeFill" aria-hidden="true"></i><em id="stageBossSeconds" aria-hidden="true">30</em>';
  $('battle').appendChild(clock);stageBossTick();

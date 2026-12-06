@@ -7,6 +7,42 @@
  const PACE_KILL_MARGIN=10,PACE_DUNGEON_MARGIN=2.5;
  const paceCount=value=>Number.isFinite(value)?Math.max(0,Math.floor(value)):0;
  const paceCadence=stage=>stage>=CAMPAIGN_LIMIT?26500:12000;
+ // Lean rule calls (command.lean, sent by the server unless NEBULA_RULE_CACHE=off) give the same answers with less
+ // work. Nothing is remembered from one call to the next: every lever acts inside one call, on one record, at one time.
+ //  - steadyCharacter: while nothing changes the character in s, its attack, health, attack speed, critical figures,
+ //    skill damage, armour penetration and weapon runes are the same numbers however often they are asked for (with
+ //    the same plain arguments). They are worked out once for that span and forgotten when it ends.
+ //    Used only around spans that never write to s: one combat power reading, the dungeon guardian scan.
+ //  - uploadPace: the spend review and the pace of one upload share one reading of the stored record.
+ //  - uploadCheck: the first reading of an upload (canonicalUpload) and its first review (uploadPace) in one call.
+ //    When that reading found nothing to change and nothing corrected the upload since, the pace reads the uploaded
+ //    character from the migrated form the first reading already made.
+ const leanCall=command.lean===true;
+ // The stored record a pace is worked out against, as it is stored (the record of the call, except in uploadCheck).
+ let paceRecord=record?.state;
+ function steadyCharacter(run){
+  const figures=[power,health,attackSpeed,criticalChance,criticalDamageMultiplier,skillDamage,penetrationMultiplier,weaponModifier];
+  const plain=value=>value===undefined||typeof value==='number'||typeof value==='string'||typeof value==='boolean';
+  const once=figure=>{
+   const known=new Map();
+   return function(...args){
+    if(!args.every(plain))return figure(...args);
+    const key=args.map(value=>typeof value+':'+value).join('|');
+    if(known.has(key))return known.get(key);
+    const value=figure(...args);
+    if(typeof value==='number')known.set(key,value);
+    return value;
+   };
+  };
+  [power,health,attackSpeed,criticalChance,criticalDamageMultiplier,skillDamage,penetrationMultiplier,weaponModifier]=figures.map(once);
+  try{return run()}
+  finally{[power,health,attackSpeed,criticalChance,criticalDamageMultiplier,skillDamage,penetrationMultiplier,weaponModifier]=figures}
+ }
+ if(leanCall){
+  // One reading of the combat power never changes the character it reads.
+  const reading=combatPower;
+  combatPower=function(...args){return steadyCharacter(()=>reading(...args))};
+ }
  // What the character now in s can do: the stage it reaches from `from` (no further than `wanted`), the best
  // hourly yields over the stages up to there, the dungeon tier within its power and the offline yields.
  function paceSheet(from,wanted,tierWanted,elapsed){
@@ -25,10 +61,14 @@
    best.relic=Math.max(best.relic,rate*(stack+2));best.xp=Math.max(best.xp,rate*(xpKill+Math.round(xpKill/9)));
   }
   s.stage=at;
-  const strength=power()*PACE_DUNGEON_MARGIN;
-  let tier=1;
-  while(tier<tierWanted&&recommendedPower(tier)<=strength)tier++;
-  const mineOre=30+Math.floor(800*.45)+Math.floor(Math.log10(Math.max(10,power()))*5);
+  const dungeons=()=>{
+   const strength=power()*PACE_DUNGEON_MARGIN;
+   let tier=1;
+   while(tier<tierWanted&&recommendedPower(tier)<=strength)tier++;
+   return {tier,mineOre:30+Math.floor(800*.45)+Math.floor(Math.log10(Math.max(10,power()))*5)};
+  };
+  // The dungeon guardians are measured against one unchanging character: its figures are worked out once.
+  const {tier,mineOre}=leanCall?steadyCharacter(dungeons):dungeons();
   return {reach,top,...best,tier,mineOre,away:offlineGains(elapsed)};
  }
  function progressPace(next,sheet,elapsed,shown=[]){
@@ -137,7 +177,7 @@
   });
   // Retired or server-only levels never rise on the device. The first constellation release stored its level as
   // anvilAwakening (now read through constellationLevel); the retired legacy growth tree is a fixed bonus.
-  pace.anvilAwakening={path:['anvilAwakening'],had:Number(record.state?.anvilAwakening)||0,...none};
+  pace.anvilAwakening={path:['anvilAwakening'],had:Number(paceRecord?.anvilAwakening)||0,...none};
   for(let i=0;i<4;i++)pace['legacyGrowth'+i]={path:['legacyGrowth',i],had:count(s.legacyGrowth?.[i]),...none};
   return pace;
  }
@@ -164,14 +204,50 @@
   for(const key of new Set([...Object.keys(a),...Object.keys(b)]))if(!canonAlike(a[key],b[key]))return false;
   return true;
  }
- function canonicalDrift(raw,normal){
+ // The rest of the record carries no power or goods, but the reward rules read it as the migration leaves it:
+ // a list where the game keeps a list, a table where it keeps a table (state.weekly.key, state.season.claimed).
+ // Where the migration would replace a missing part of the record or a part of the wrong kind by its own (a deleted
+ // `weekly`, `season:'x'`), the upload is stored in its migrated form as well, so a stored record does not make a
+ // rule fail on its shape. An honest device uploads what it loaded through the same migration: for it nothing differs.
+ const canonKind=value=>value==null?'none':Array.isArray(value)?'list':typeof value;
+ const CANON_GUARDED=new Set(CANON_FIELDS);
+ function canonShape(raw,normal,name,out,depth){
+  if(out.length>=8)return;
+  const lists=Array.isArray(normal);
+  for(const key of lists?normal.keys():Object.keys(normal)){
+   const want=canonKind(normal[key]);
+   if(want==='none'||!depth&&CANON_GUARDED.has(key))continue;
+   const got=raw[key],path=name?name+'.'+key:String(key),kind=canonKind(got);
+   // A default the device has not written yet is not a difference: inside a part (a new day's `daily` begins without
+   // its counters; the game and the rules fill those in as they go), and at the top a plain value or an empty part
+   // (a device that began a new record has no `backupInfo` until its next start). A whole part with contents that
+   // is missing is one, and so is a part of another kind at any depth.
+   if(kind==='none'&&(depth||want!=='object'&&want!=='list'||!Object.keys(normal[key]).length))continue;
+   if(kind!==want){out.push('shape:'+path);if(out.length>=8)return;continue}
+   if((want==='object'||want==='list')&&depth<6)canonShape(got,normal[key],path,out,depth+1);
+  }
+ }
+ function canonicalDrift(raw,normal,shape=true){
   const drift=[],same=(name,a,b)=>{if(!canonAlike(a,b))drift.push(name)};
   for(const key of Object.keys(normal))if(key.endsWith('Version'))same(key,raw[key],normal[key]);
   for(const key of Object.keys(raw))if(key.endsWith('Version')&&!Object.hasOwn(normal,key))same(key,raw[key],undefined);
   for(const key of CANON_FIELDS)same(key,raw[key],normal[key]);
   for(const [key,fields] of CANON_NESTED)for(const field of fields)same(key+'.'+field,raw[key]?.[field],normal[key]?.[field]);
   for(const job of Object.keys(WEAPON_NAMES))for(const field of CANON_WEAPON)same('weapons.'+job+'.'+field,raw.weapons?.[job]?.[field],normal.weapons?.[job]?.[field]);
+  if(shape&&!drift.length)canonShape(raw,normal,'',drift,0);
   return drift;
+ }
+ // A rule refuses with a message for the player (or a status). Anything else it throws is a record it could not read.
+ const ruleRefusal=error=>Number.isInteger(error?.status)||error?.constructor===Error&&/[가-힣]/.test(String(error.message));
+ // Records stored before uploads were kept in the migration's form can still hold a part no rule can read. Such a
+ // rule runs once more on the record as the game itself loads it, and the repaired record is what gets stored.
+ function onReadableRecord(run){
+  try{return run(false)}
+  catch(error){
+   if(ruleRefusal(error))throw error;
+   console.error('[rules] record repaired through the migration:',String(error?.message).slice(0,120));
+   return run(true);
+  }
  }
  // Pure combat does not emit visual, audio, storage, or network events in the worker.
  paint=paintBattle=render=renderScreen=save=notice=banner=damageText=playSound=animateClassAttack=launchClassProjectile=spawnClassFx=captureCampaignDefeat=showDefeatFeedback=paintStageBossHUD=()=>{};
@@ -183,12 +259,15 @@
  worldBoss.settleOutstanding=()=>false;
  if(command.action==='campaignLimit')return CAMPAIGN_LIMIT;
  if(command.action==='trialDate')return trialDayInfo(now);
- if(command.action==='trialSettlement'){
-  s=structuredClone(record.state);
+ if(command.action==='trialSettlement')return onReadableRecord(repair=>{
+  s=structuredClone(record.state);if(repair)s=migrate(s);
   return applyTrialSettlement(s,command,now);
- }
+ });
  if(command.action==='trialAwardPreview')return trialWeeklyPrize(command.rank,command.participantCount);
- if(command.action==='trialAward')return grantTrialWeeklyPrize(structuredClone(record.state),command.weekKey,command.rank,command.participantCount);
+ if(command.action==='trialAward')return onReadableRecord(repair=>{
+  s=structuredClone(record.state);if(repair)s=migrate(s);
+  return grantTrialWeeklyPrize(s,command.weekKey,command.rank,command.participantCount);
+ });
  if(economy){
   s=structuredClone(record.state);
   if(command.action==='economyMigrate')return migrate(s);
@@ -218,11 +297,14 @@
    }
    return coins;
   }
-  if(!s.weapons||!s.costumeEvents||!s.daily||s.weaponVersion!==1)s=migrate(s);
-  if(s.eventClaims?.newbieGift6===true)settleLegacyNewbieGift(s);
-  initializeEconomyClaims(s);resetDay();
-  const result=runEconomyRule(s,command.kind,command.input,secureRandom,now,command.meta);
-  return {state:s,result};
+  return onReadableRecord(repair=>{
+   if(repair)s=migrate(structuredClone(record.state));
+   else if(!s.weapons||!s.costumeEvents||!s.daily||s.weaponVersion!==1)s=migrate(s);
+   if(s.eventClaims?.newbieGift6===true)settleLegacyNewbieGift(s);
+   initializeEconomyClaims(s);resetDay();
+   const result=runEconomyRule(s,command.kind,command.input,secureRandom,now,command.meta);
+   return {state:s,result};
+  });
  }
  if(command.action==='economyStarter'){
   // The record every new account starts from. A chosen class receives the same kit as registration.
@@ -235,23 +317,29 @@
   Object.assign(s,command.profile);
   return s;
  }
- if(command.action==='progressPace'){
+ // The pace of an upload against the stored record (already read through the migration: `stored`).
+ // read: the upload's own migrated form, when a lean call already holds it (see uploadCheck).
+ function uploadPace(stored,command,read=null){
   // Always read the stored record through the game's migration, so a record missing or mistyping
   // an older field is paced from normalized values instead of failing the pace (which rejects the upload).
   const next=command.next&&typeof command.next==='object'?command.next:{};
   const elapsed=Math.max(0,Math.min(86400,Number(command.elapsed)||0));
-  const stored=migrate(structuredClone(record.state));
   const from=Math.max(1,paceCount(stored.maxStage)),wanted=Math.min(CAMPAIGN_LIMIT,Math.max(from,paceCount(next.maxStage),paceCount(next.campaignCleared)));
   const tierWanted=Math.min(20000,Math.max(1,...[0,1,2].map(i=>materialTier(next.dungeonLevel?.[i]))));
   // The uploaded character's rises are paid for (see upgradeSpend), so yields follow the stronger of the stored
   // and the uploaded character: play between two uploads is done by something in between.
   // Both are read as the verified character: the server's guild level, no carried boosts, each skill worn once
   // (verifiedCharacter in growth-commands.js). The upload's growth has been through the growth audit.
-  s=verifiedCharacter(structuredClone(record.state),command.guildLevel);const sheet=paceSheet(from,wanted,tierWanted,elapsed);
+  // (A lean call reads the stored character from the migration it already holds instead of migrating once more.)
+  s=leanCall?verifiedRead(structuredClone(stored),command.guildLevel):verifiedCharacter(structuredClone(paceRecord),command.guildLevel);
+  const sheet=paceSheet(from,wanted,tierWanted,elapsed);
   if(Object.keys(next).length){
    // An upload the game's own migration cannot read is paced by the stored character alone.
    let fresh=null;
-   try{s=verifiedCharacter(structuredClone(next),command.guildLevel);fresh=paceSheet(from,wanted,tierWanted,elapsed)}catch{fresh=null}
+   try{
+    s=read?verifiedRead(structuredClone(read),command.guildLevel):verifiedCharacter(structuredClone(next),command.guildLevel);
+    fresh=paceSheet(from,wanted,tierWanted,elapsed);
+   }catch{fresh=null}
    if(fresh){
     for(const key of ['reach','top','gold','stack','relic','xp','tier','mineOre'])if(Number.isFinite(fresh[key]))sheet[key]=Math.max(sheet[key],fresh[key]);
     for(const key of ['seconds','gold','ore','xp'])if(Number.isFinite(fresh.away[key]))sheet.away[key]=Math.max(sheet.away[key],fresh.away[key]);
@@ -260,11 +348,10 @@
   s=stored;
   return progressPace(next,sheet,elapsed,Array.isArray(command.shown)?command.shown:[]);
  }
- if(command.action==='upgradeSpend'){
-  // The resources the level rises from the stored record to an upload cost at the game's own prices.
-  // Levels are compared with the server's migration of the stored record. A group whose new levels are
-  // not whole numbers within the game's limits is reported as invalid.
-  s=migrate(structuredClone(record.state));
+ // The resources the level rises from the stored record (in s, read through the migration) to an upload cost at
+ // the game's own prices. A group whose new levels are not whole numbers within the game's limits is reported
+ // as invalid.
+ function upgradeSpend(command){
   const next=command.next||{},out={};
   const whole=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max;
   const group=(name,from,to,max,price)=>{
@@ -289,6 +376,41 @@
   // The same call audits the growth only the server issues (bag, forge, collection) and adds the slot and rune groups.
   if(command.growth)out.audit=auditGrowth(command.growth.next,command.growth.facts,out);
   return out;
+ }
+ if(command.action==='progressPace')return uploadPace(migrate(structuredClone(record.state)),command);
+ if(command.action==='upgradeSpend'){
+  // Levels are compared with the server's migration of the stored record.
+  s=migrate(structuredClone(record.state));
+  return upgradeSpend(command);
+ }
+ if(command.action==='uploadPace'){
+  // The spend review (with the growth audit) and then the pace of the same upload, as the two calls above made one
+  // after the other: the audit returns the upload's growth to what the server issued before the pace reads it, and
+  // names the items it moved to the showcase. Both read the stored record through one migration.
+  const stored=s=migrate(structuredClone(record.state));
+  const upgrades=upgradeSpend({next:command.spend,growth:command.growth});
+  return {upgrades,pace:uploadPace(stored,{next:command.next,elapsed:command.elapsed,guildLevel:command.guildLevel,shown:upgrades.audit?.showcased})};
+ }
+ if(command.action==='uploadCheck'){
+  // A lean upload in one rule call. First the reading of canonicalUpload, handed to command.proceed together with
+  // `review`; the server goes on with its own checks inside proceed() and asks review() once, for the spend review and
+  // the pace of the upload against the stored record it names (request.before). What proceed() returns is returned.
+  if(!leanCall||typeof command.proceed!=='function')throw Error('uploadCheck is a lean call.');
+  const raw=record.state;
+  s=structuredClone(raw);
+  const normal=migrate(s),drift=canonicalDrift(raw,normal,true);
+  let reviewed=false;
+  const review=request=>{
+   if(reviewed)throw Error('An upload is reviewed once a call.');
+   reviewed=true;paceRecord=request.before;
+   const stored=s=migrate(structuredClone(request.before));
+   const upgrades=upgradeSpend({next:request.spend,growth:request.growth});
+   // Is the upload still, byte for byte, the text that was read above (nothing for the migration to change, no
+   // ledger carried into it, nothing corrected by the audit)? Then its migrated form is `normal`.
+   const same=!drift.length&&request.next===raw&&typeof request.sent==='string'&&JSON.stringify(raw)===request.sent;
+   return {upgrades,pace:uploadPace(stored,{next:request.next,elapsed:request.elapsed,guildLevel:request.guildLevel,shown:upgrades.audit?.showcased},same?normal:null)};
+  };
+  return command.proceed({state:drift.length?normal:raw,drift},review);
  }
  if(command.action==='rushCeiling'){
   // Replay one boss rush (60 seconds at x1) with the stored character and automatic skills.
@@ -365,7 +487,7 @@
   // Throws when the migration cannot read the record at all: such an upload is refused.
   const raw=record.state;
   s=structuredClone(raw);
-  const normal=migrate(s),drift=canonicalDrift(raw,normal);
+  const normal=migrate(s),drift=canonicalDrift(raw,normal,command.shape!==false);
   return {state:drift.length?normal:raw,drift};
  }
  if(command.action==='capLevels'){
@@ -392,7 +514,12 @@
   // A world boss entry wears the skills and companion of the client fight while its sheet is captured.
   if(Array.isArray(command.skills))s.slots=Array.from({length:4},(_,i)=>Number.isInteger(command.skills[i])?command.skills[i]:-1);
   if(Number.isInteger(command.pet)&&(command.pet<0||s.pets?.[command.pet]>0))s.activePet=Math.max(-1,command.pet);
-  return {fighter:onlineFighter(),arena:arenaSheet(),world:worldBoss.captureForTrial(command.skills||[])};
+  // An arena duel reads the opponent's arena sheet alone (a lean call): the other two sheets are not drawn up.
+  // (arenaOpen: the record has the arena open, so a prize is not farmed from an account made a minute ago.)
+  if(leanCall&&command.only==='arena')return {arena:arenaSheet(),arenaOpen:featureOpen('arena')};
+  // (worldGate: why this record may not yet certify a world boss run; empty once the boss is open.)
+  return {fighter:onlineFighter(),arena:arenaSheet(),arenaOpen:featureOpen('arena'),worldGate:featureOpen('worldBoss')?'':featureLockText('worldBoss'),
+   world:worldBoss.captureForTrial(command.skills||[])};
  }
  if(command.action==='stageNeed'){
   // Seconds the saved character needs, at its expected damage per second, to defeat one enemy of each stage.

@@ -1,5 +1,6 @@
 import {rankedAction} from './rank-simulation.js';
 import {guildLevel} from './guild.js';
+import {leanRules} from './rule-cache.js';
 
 // The character the server trusts is the stored save read through the game's own rules (verifiedCharacter in
 // web/game/growth-commands.js): migrated, with the guild level the server holds, no carried combat boosts and a
@@ -35,7 +36,7 @@ export function sealStages(proposed,stored,level,now,wanted=proposed.campaignCle
  const trimmed=[],claimed=count(proposed.campaignCleared),wants=count(proposed.maxStage);
  if(claimed>stored.cleared||wants>Math.max(stored.top,stored.cleared+1)){
   const {reach}=rankedAction({state:proposed},{action:'stageReach',from:stored.cleared,to:Math.max(claimed,wants-1),
-   limits:SAVE_REACH,ideal:true,guildLevel:level},now);
+   limits:SAVE_REACH,ideal:true,guildLevel:level,...(leanRules()?{lean:true}:{})},now);
   const cleared=Math.max(stored.cleared,reach),top=Math.max(stored.top,cleared+1);
   if(claimed>cleared){proposed.campaignCleared=cleared;trimmed.push('campaignCleared')}
   if(wants>top){

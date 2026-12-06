@@ -4,8 +4,12 @@
 'use strict';
 let onlineGuildDraft='';
 const ONLINE_LIMITS={arena:5,raid:3};
+// One opponent pays the winner's prize ARENA_SAME_FOE_WINS times a day (two accounts taking turns to lose cannot
+// farm it). A further win over the same knight that day is a practice win: the entry prize, the rating unchanged.
+const ARENA_SAME_FOE_WINS=2,ARENA_SAME_FOE_NOTE='같은 상대에게 받는 승리 보상은 하루 '+ARENA_SAME_FOE_WINS+'번까지입니다';
 const ARENA_PRIZES={won:{rewards:{gold:1000,stones:10},coins:20,rating:20,message:'아레나 승리 · 점수 +20'},
- lost:{rewards:{gold:100},coins:10,rating:-10,message:'아레나 패배 · 점수 -10'}};
+ lost:{rewards:{gold:100},coins:10,rating:-10,message:'아레나 패배 · 점수 -10'},
+ again:{rewards:{gold:100},coins:10,rating:0,message:'아레나 승리 · '+ARENA_SAME_FOE_NOTE+' · 참가 보상 지급'}};
 const TRAINING_OPPONENTS=[
  {id:'rookie',name:'수련 기사',factor:.72,art:'portrait'},
  {id:'veteran',name:'숙련 기사',factor:1,art:'arenaHall'},
@@ -57,15 +61,19 @@ function economyArenaRule(state,input){
  else if(n(state.arenaPass)>0){state.arenaPass--;book.passes=n(book.passes)+1}
  else throw Error('오늘의 아레나 입장 횟수를 모두 사용했습니다.');
  d.arena=book.free;
- const prize=ARENA_PRIZES[duel.won?'won':'lost'];
+ // The server names the opponent by a key only this pair of accounts has (never the account itself).
+ const key=typeof foe.key==='string'&&/^[0-9a-f]{8,32}$/.test(foe.key)?foe.key:'',beaten=book.foes&&typeof book.foes==='object'&&!Array.isArray(book.foes)?book.foes:book.foes={};
+ const again=duel.won&&!!key&&n(beaten[key])>=ARENA_SAME_FOE_WINS;
+ if(duel.won&&key&&!again)beaten[key]=n(beaten[key])+1;
+ const prize=ARENA_PRIZES[again?'again':duel.won?'won':'lost'];
  record.rating=Math.max(0,record.rating+prize.rating);record[duel.won?'wins':'losses']++;
  o.rating=record.rating;o.wins=record.wins;o.losses=record.losses;o.arenaCoins+=prize.coins;
  for(const [key,amount] of Object.entries(prize.rewards))state[key]=(state[key]||0)+amount;
  recordPlayerActivity('arena',1,state);settleActivity(state,'arena');
  o.lastResult={kind:'arena',name:foe.name,job:foe.job,outfit:foe.outfit,weapon:foe.weapon,
   mine:{job:state.classId,outfit:String(outfitRigRank()),weapon:state.weapons?.[state.classId]?.skin||0},won:duel.won,duration:duel.duration,
-  moves:duel.moves,events:duel.events,stats:duel.stats,playerMax:duel.playerMax,enemyMax:duel.enemyMax,rewards:prize.rewards,coinRewards:{arena:prize.coins},at:Date.now()};
- return {won:duel.won,rewards:prize.rewards,coinRewards:{arena:prize.coins},message:prize.message+' · 아레나 코인 +'+prize.coins,
+  moves:duel.moves,events:duel.events,stats:duel.stats,playerMax:duel.playerMax,enemyMax:duel.enemyMax,rewards:prize.rewards,coinRewards:{arena:prize.coins},...(again?{limited:true}:{}),at:Date.now()};
+ return {won:duel.won,...(again?{limited:true}:{}),rewards:prize.rewards,coinRewards:{arena:prize.coins},message:prize.message+' · 아레나 코인 +'+prize.coins,
   rating:record.rating,wins:record.wins,losses:record.losses,free:ONLINE_LIMITS.arena-book.free};
 }
 function onlineFighter(){return {attack:power(),hp:health(),armor:armor(),speed:attackSpeed(),crit:criticalChance(),critDamage:criticalDamageMultiplier(),penetration:armorPenetration()}}
@@ -290,7 +298,7 @@ function onlineGuildUI(o){
 function onlineArenaUI(o){
  const tier=o.rating>=1400?'골드':o.rating>=1200?'실버':'브론즈',opponents=onlineArenaOpponents();
  return `<div class="online-score"><strong>${tier} ${num(o.rating)}</strong><span>${o.wins}승 ${o.losses}패</span></div>${entrySummary('arena',o.daily)}
- <p class="online-note">두 기사의 인증된 장비·능력치·스킬로 실시간 자동 대결합니다.</p>${contentPresetPicker('arena')}${opponents.map(p=>`<article class="online-opponent">${CLASSES.some(c=>c.id===p.job)&&typeof faceURL==='function'?'<img class="arena-face" src="'+faceURL(displayFaceIndex(p.portrait,p.job))+'" alt="">':art('arenaHall')}<div><small>비동기 대결</small><h3>${safeText(p.name)}</h3><p>전투력 ${ratingText(p.power)}</p></div><button class="gold-button" onclick="enterArenaOpponent('${p.id}')" ${entryAvailability('arena',o.daily).can?'':'disabled'}>${entryButton('arena','대결',o.daily)}</button></article>`).join('')||communityRecords.message('arena','대결할 다른 기사의 기록이 없습니다.')}`;
+ <p class="online-note">두 기사의 인증된 장비·능력치·스킬로 실시간 자동 대결합니다. ${ARENA_SAME_FOE_NOTE}.</p>${contentPresetPicker('arena')}${opponents.map(p=>`<article class="online-opponent">${CLASSES.some(c=>c.id===p.job)&&typeof faceURL==='function'?'<img class="arena-face" src="'+faceURL(displayFaceIndex(p.portrait,p.job))+'" alt="">':art('arenaHall')}<div><small>비동기 대결</small><h3>${safeText(p.name)}</h3><p>전투력 ${ratingText(p.power)}</p></div><button class="gold-button" onclick="enterArenaOpponent('${p.id}')" ${entryAvailability('arena',o.daily).can?'':'disabled'}>${entryButton('arena','대결',o.daily)}</button></article>`).join('')||communityRecords.message('arena','대결할 다른 기사의 기록이 없습니다.')}`;
 }
 function onlineRaidUI(o){return worldBoss.lobby(o)}
 onlinePopup=function(){
@@ -307,7 +315,7 @@ function arenaResultPopup(r){
  const last=r.events.findLast(e=>e[2]!=='a'),hp=last?(last[2]==='h'?last.slice(6,8):last.slice(5,7)):[r.playerMax,r.enemyMax],stats=r.stats||[{},{}];
  const pct=(v,max)=>Math.max(0,Math.round(100*v/Math.max(1,max)))+'%';
  const casts=r.events.filter(e=>e[2]==='a'&&e[3]>=0).slice(0,16);
- return `<section class="online-play"><header class="online-result-header"><h3>${r.won?'승리':'패배'}</h3><p>${safeText(r.name)} · ${(r.duration/1000).toFixed(1)}초</p><strong>보상 지급 완료</strong></header>${rewardsHTML(r.rewards)}${havenCoinRewards(r.coinRewards)}
+ return `<section class="online-play"><header class="online-result-header"><h3>${r.won?'승리':'패배'}</h3><p>${safeText(r.name)} · ${(r.duration/1000).toFixed(1)}초</p><strong>${r.limited?'참가 보상 지급 완료':'보상 지급 완료'}</strong>${r.limited?'<p class="online-note">'+ARENA_SAME_FOE_NOTE+'. 다른 기사와 겨뤄 보세요.</p>':''}</header>${rewardsHTML(r.rewards)}${havenCoinRewards(r.coinRewards)}
  <div class="online-battle-log arena-summary"><div><small>준 피해</small><span><b>${num(stats[0].dealt||0)}</b></span></div><div><small>받은 피해</small><span><b>${num(stats[1].dealt||0)}</b></span></div>
  <div><small>남은 체력</small><span>나 <b>${pct(hp[0],r.playerMax)}</b> · 상대 <b>${pct(hp[1],r.enemyMax)}</b></span></div><div><small>스킬 사용</small><span>나 <b>${num(stats[0].casts||0)}</b> · 상대 <b>${num(stats[1].casts||0)}</b></span></div></div>
  ${casts.length?`<div class="online-battle-log">${casts.map((e,i)=>`<div style="--turn:${Math.min(i,12)}"><small>${(e[0]/1000).toFixed(1)}초</small><span>${e[1]?safeText(r.name):'나'} · <b>${safeText(SK[e[3]][0])}</b></span></div>`).join('')}</div>`:''}

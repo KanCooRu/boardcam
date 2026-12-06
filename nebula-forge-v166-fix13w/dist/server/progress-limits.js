@@ -1,5 +1,6 @@
 import {rankedAction} from './rank-simulation.js';
 import {serverGuildLevel,sealStages} from './growth-checks.js';
+import {leanRules} from './rule-cache.js';
 
 // Ordinary play raises these values on the device. The server keeps one allowance
 // per value: it refills with real time, and an upload can add no more than it holds.
@@ -77,6 +78,12 @@ function carriedMissions(state){
  }
  return out;
 }
+// Besides the forty days, a handful of running totals are kept for good (life): the same counts (k, c, u, d, t), the
+// number of days the server saw the account (n) and the dungeon wins the stored record showed when the totals began
+// (w; a new account begins at nothing). Rules that judge a lifetime or a season read them: the beginner mission
+// "win 15 dungeons" (a first win raises a dungeon level, a replay spends one of the nine free entries of a day or a
+// pass) and the limited roulette missions of a season longer than forty days.
+const tally=value=>Number.isFinite(value)&&value>0?Math.floor(value):0;
 export function touchActivity(memory,before,after,now,since=0,legacy=false){
  const periods=serverPeriods(now),known=memory?.activity;
  const activity=known&&typeof known==='object'&&!Array.isArray(known)?structuredClone(known):{days:{},...(legacy?{first:{...periods,missions:carriedMissions(before)}}:{})};
@@ -84,9 +91,14 @@ export function touchActivity(memory,before,after,now,since=0,legacy=false){
  const stage=Number(before?.maxStage)||1,tier=activity.tier&&typeof activity.tier==='object'?activity.tier:{};
  for(const [kind,period] of [['daily',periods.day],['weekly',periods.week]])if(tier[kind]?.period!==period)tier[kind]={period,tier:orderTier(stage)};
  activity.tier=tier;
+ const began=!activity.life||typeof activity.life!=='object'||Array.isArray(activity.life),seen=!!activity.days[periods.day];
+ if(began)activity.life={w:Math.min(1e9,levels(before?.dungeonWins).reduce((sum,wins)=>sum+tally(wins),0)),n:0};
+ const life=activity.life;
+ // The day the totals begin counts as a day seen, and so does every later day's first sight.
+ if(began||!seen)life.n=tally(life.n)+1;
  const row=activity.days[periods.day]||={};
  if(before&&after){
-  const add=(key,n)=>{if(n>0)row[key]=(row[key]||0)+n};
+  const add=(key,n)=>{if(n>0){row[key]=(row[key]||0)+n;life[key]=tally(life[key])+n}};
   add('k',rise(before.kills,after.kills));add('c',rise(before.crafted,after.crafted));
   add('u',rises(before.stats,after.stats)+rises(before.relics,after.relics)+rises(before.skills,after.skills)+rises(before.pets,after.pets)+rises(before.gearSlotLevels,after.gearSlotLevels));
   add('d',rises(before.dungeonLevel,after.dungeonLevel)+['goldPass','armoryPass','libraryPass'].reduce((n,key)=>n+rise(after[key],before[key]),0));
@@ -100,10 +112,12 @@ export function touchActivity(memory,before,after,now,since=0,legacy=false){
 export function activityFacts(activity,now){
  const periods=serverPeriods(now),tier={};
  for(const [kind,period] of [['daily',periods.day],['weekly',periods.week]])if(activity?.tier?.[kind]?.period===period)tier[kind]=activity.tier[kind].tier;
- return {days:activity?.days||{},tier,...(activity?.first?{first:activity.first}:{})};
+ return {days:activity?.days||{},tier,...(activity?.first?{first:activity.first}:{}),...(activity?.life?{life:activity.life}:{})};
 }
 // Returns {trimmed,memory}, or null when the allowances cannot be computed (the upload is refused).
-export function limitUpload(before,proposed,memory,lastAt,now,known=true,facts={}){
+// first: a lean upload's own review of the first pass ({run,sent}: review() of the rule call that read the upload,
+// and the upload's text when that reading found nothing to change; see uploadCheck in tools/rank-simulation/run.js).
+export function limitUpload(before,proposed,memory,lastAt,now,known=true,facts={},first=null){
  const since=Math.max(0,now-(memory?.at??lastAt??now));
  const elapsed=Math.max(0,now-(lastAt??now))/1000;
  // The clears the upload asks for, before any allowance lowers them (see sealStages).
@@ -116,10 +130,18 @@ export function limitUpload(before,proposed,memory,lastAt,now,known=true,facts={
    // The growth audit runs with the spend check and first: it returns the bag, the forge, the collection and the
    // guild level to what the server issued (auditGrowth in web/game/growth-commands.js), so the pace below reads
    // a character whose growth is verified.
-   ({audit,...upgrades}=rankedAction({state:before},{action:'upgradeSpend',next:{stats:proposed.stats,relics:proposed.relics,skills:proposed.skills,pets:proposed.pets,
-    constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening,campaignCleared:proposed.campaignCleared},growth:{next:proposed,facts}},now));
-   // Displayed items are not dismantled: they count as kept for the salvage credit (shown).
-   pace=rankedAction({state:before},{action:'progressPace',next:proposed,elapsed,shown:audit.showcased,guildLevel:facts.guildLevel},now);
+   const spend={stats:proposed.stats,relics:proposed.relics,skills:proposed.skills,pets:proposed.pets,
+    constellation:proposed.constellation,anvilAwakening:proposed.anvilAwakening,campaignCleared:proposed.campaignCleared};
+   if(leanRules()){
+    // Both in one rule call, in the same order (see uploadPace in tools/rank-simulation/run.js).
+    const review={spend,growth:{next:proposed,facts},next:proposed,elapsed,guildLevel:facts.guildLevel};
+    const both=!pass&&first?first.run({...review,before,sent:first.sent}):rankedAction({state:before},{action:'uploadPace',lean:true,...review},now);
+    ({audit,...upgrades}=both.upgrades);pace=both.pace;
+   }else{
+    ({audit,...upgrades}=rankedAction({state:before},{action:'upgradeSpend',next:spend,growth:{next:proposed,facts}},now));
+    // Displayed items are not dismantled: they count as kept for the salvage credit (shown).
+    pace=rankedAction({state:before},{action:'progressPace',next:proposed,elapsed,shown:audit.showcased,guildLevel:facts.guildLevel},now);
+   }
    Object.assign(pace,audit.pace);
   }catch(error){
    console.error('[limits] pace failed:',error?.message);

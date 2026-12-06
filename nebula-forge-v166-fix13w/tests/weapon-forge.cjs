@@ -217,3 +217,12 @@ scenario('awakening reveals both weapons for 800ms after hammer contact and show
   return true;
  }finally{setTimeout=timer;Math.random=random;window.matchMedia=media}
 });
+scenario('the server\'s shortest gap between counted perfect strikes is no longer than the anvil itself needs',()=>{
+ // A strike plays for FORGE_SHOT_MS; the marker's first perfect moment comes at 22% of its period (see forgeAimGrade).
+ const first=FORGE_AIM_PERIOD_MS*.22;
+ if(forgeAimGrade(first)!=='perfect'||forgeAimGrade(first-2)==='perfect')return false;
+ // Local play (no server) counts every perfect strike as before.
+ const w=currentWeapon();s.gold=1e7;s.stones=1e6;s.starIron=1e6;
+ for(let i=0;i<5;i++)if(economyForgeRule(s,{useGuard:false},()=>0,1000+i,{manual:true,timing:'perfect'}).counted!==true)return false;
+ return FORGE_PERFECT_GAP_MS<=FORGE_SHOT_MS+first&&adventureBook().daily.count.perfectHit===5&&w.plus===5;
+});

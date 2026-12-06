@@ -23,7 +23,10 @@ export async function worldTrial(request,db,owner,reply){
   const picked=Array.isArray(skills)?skills.filter(id=>id!=null):[];
   if(job<0||!Array.isArray(skills)||skills.length>4||new Set(picked).size!==picked.length||
    picked.some(id=>!Number.isInteger(id)||id<0||id>=60||Math.floor((id%20)/4)!==job))return reply(400,{error:'직업 스킬 구성을 확인해 주세요.'});
-  const snapshot=rankedAction({state:verified.state},{action:'socialFighter',skills,pet},now).world;
+  const sheet=rankedAction({state:verified.state},{action:'socialFighter',skills,pet},now),snapshot=sheet.world;
+  // The boss opens with its stage, like its chests (the claim rule): a record below it certifies no run and takes
+  // no place on the damage board. The game offers the boss only past that stage, so play is unchanged.
+  if(sheet.worldGate!=='')return reply(403,{code:'feature_locked',error:String(sheet.worldGate||'월드보스가 아직 열리지 않았습니다.')});
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   const id=crypto.randomUUID();
   const created=await db.prepare(`INSERT INTO world_boss_runs(id,owner,day,started,seed,snapshot)
