@@ -18,9 +18,20 @@ reset();test('arena plays its battle before the result and ignores a second star
  if(!enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold<=gold||!arenaDuel.busy()||view!=='online')return false;
  const paid=s.gold;if(enterArenaOpponent('peer-arena_b')||onlineState().daily.arena!==1||s.gold!==paid)return false;
  arenaDuel.skip();return !arenaDuel.busy()&&view==='onlineResult'&&onlineState().lastResult.events.length>0})()`);
+reset();test('the arena opens on its board: own line and three buttons, and a duel starts from the opponent sheet',`(()=>{s.maxStage=41;openMenu('online','arena');
+ const board=EXTRA_POPUPS.online[1]();
+ if(view!=='online'||tab!=='arena'||!board.includes('arena-list')||!board.includes('arena-mine')||board.includes('online-header')||board.includes('player-reset')||board.includes('haven-return'))return false;
+ if(!["openMenu('arenaPreset')","openMenu('arenaFoes')","openMenu('arenaLog')","openMenu('arenaHelp')"].every(call=>board.includes(call)))return false;
+ // (The test page has no visible overlay, so the sheet is stacked over the board by hand.)
+ popupStack.push({view,tab,scroll:0});view='arenaFoes';tab='';const sheet=EXTRA_POPUPS.arenaFoes[1]();
+ if(view!=='arenaFoes'||!sheet.includes("enterArenaOpponent('peer-arena_b')")||!sheet.includes('승리 보상')||!sheet.includes('내 전투력'))return false;
+ if(!enterArenaOpponent('peer-arena_b')||!arenaDuel.busy()||view!=='online'||tab!=='arena')return false;
+ arenaDuel.skip();if(view!=='onlineResult')return false;
+ return EXTRA_POPUPS.arenaLog[1]().includes("openMenu('onlineResult')")&&EXTRA_POPUPS.arenaPreset[1]().includes('content-preset')})()`);
 reset();test('the arena says one opponent pays the win prize twice a day, and a result paid as a practice win says so too',`(()=>{s.maxStage=41;view='online';tab='arena';
  const note='같은 상대에게 받는 승리 보상은 하루 2번까지입니다';
- if(!onlineArenaUI(OnlineService.snapshot()).includes(note))return false;
+ // The note stands where the opponent is picked and in the rules sheet; the board itself carries no prose.
+ if(onlineArenaUI(OnlineService.snapshot()).includes(note)||!arenaBoard.foes().includes(note)||!arenaBoard.help().includes(note))return false;
  if(!enterArenaOpponent('peer-arena_b'))return false;arenaDuel.skip();
  const plain=onlineResultPopup();if(plain.includes(note)||!plain.includes('보상 지급 완료'))return false;
  onlineState().lastResult.limited=true;const limited=onlineResultPopup();

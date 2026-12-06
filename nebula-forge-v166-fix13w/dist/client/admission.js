@@ -125,7 +125,7 @@ function buyAdmissionPass(key){
  return buyListedShopItem(ENTRY_PASSES[key].shopId);
 }
 function enterArenaOpponent(id){
- if(view!=='online'||tab!=='arena'||arenaDuel.busy())return false;
+ if(!(view==='online'&&tab==='arena'||view==='arenaFoes')||arenaDuel.busy())return false;
  // With the server connected it settles the duel; the local rules run only without one (offline or test play).
  return saveGuard.usesServer?.()?communityRecords.duel(id):onlineAct('arena',{id});
 }

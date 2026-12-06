@@ -17,6 +17,8 @@ const BLOCK_LIMIT=200,REPORTS_A_DAY=40;
 const arenaJobs=new Set(['warrior','shadow','paladin','mage','archer']);
 // The stage whose clearing opens the arena (the game's FEATURE_GATES.arena; tests/security-low.mjs holds the two together).
 export const ARENA_OPEN_STAGE=40;
+// The board shows this many knights; a knight keeps this many of their own latest duels; a knight not yet rated shows the starting rating.
+export const ARENA_BOARD_ROWS=50,ARENA_LOG_ROWS=20,ARENA_START_RATING=1000;
 async function arenaPairKey(owner,rival){
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('arena-pair\n'+owner+'\n'+rival)));
  return Array.from(bytes.slice(0,8),byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -43,8 +45,56 @@ export async function resolveArenaDuel(db,owner,state,input,now){
  const {sheets,...duel}=rankedAction({state},{action:'socialDuel',verify:true,guildLevel:await serverGuildLevel(db,owner),enemy,skills:input.skills,pet:input.pet,seed},now);
  const opponent={name:target.name,job:target.job||'',outfit:target.outfit??'0',weapon:Number(target.weapon)||0,key};
  const {state:updated,result}=rankedAction({state},{action:'economy',kind:'arena',input:{opponent,duel}},now);
+ // The board row and the duel log are written with the save itself (one batch), so a resent request adds nothing.
+ const entry=JSON.stringify({won:result.won===true,change:Number.isSafeInteger(result.change)?result.change:0,rating:result.rating,...(result.limited?{limited:true}:{})});
+ // The receipt nonce belongs only to this attempt at the save: a competing revision writes neither row.
+ const settled='EXISTS(SELECT 1 FROM player_action_receipts WHERE owner=? AND request_id=? AND revision=? AND operation_id=?)';
+ const statements=token=>[
+  db.prepare(`INSERT INTO arena_ratings(owner,rating,wins,losses,reached_at) SELECT ?,?,?,?,? WHERE ${settled}
+   ON CONFLICT(owner) DO UPDATE SET reached_at=CASE WHEN arena_ratings.rating=excluded.rating THEN arena_ratings.reached_at ELSE excluded.reached_at END,
+    rating=excluded.rating,wins=excluded.wins,losses=excluded.losses`).bind(owner,result.rating,result.wins,result.losses,now,owner,token.id,token.revision,token.nonce),
+  db.prepare(`INSERT INTO arena_results(owner,id,opponent,at,result) SELECT ?,?,?,?,? WHERE ${settled}`).bind(owner,token.id,target.owner,now,entry,owner,token.id,token.revision,token.nonce),
+  db.prepare(`DELETE FROM arena_results WHERE owner=? AND at<(SELECT at FROM arena_results WHERE owner=? ORDER BY at DESC LIMIT 1 OFFSET ?)`).bind(owner,owner,ARENA_LOG_ROWS-1)
+ ];
  // The receipt keeps the seed and both sheets, so the timeline can be replayed and checked anywhere.
- return {state:updated,result:{...result,name:target.name,seed:duel.seed,sheets}};
+ return {state:updated,result:{...result,name:target.name,seed:duel.seed,sheets},statements};
+}
+// The arena screen in one answer: the board (top ARENA_BOARD_ROWS by rating), the asker's own place, five opponents
+// near the asker's power and the asker's latest duels. A knight is on the board once the server has settled a duel
+// for them; one who fought before the board existed is entered from the ledger of their stored save on first sight.
+async function arenaScreen(db,owner,page){
+ let mine=await db.prepare('SELECT rating,wins,losses,reached_at FROM arena_ratings WHERE owner=?').bind(owner).first();
+ if(!mine){
+  const stored=await db.prepare('SELECT data FROM player_saves WHERE owner=?').bind(owner).first();
+  let record=null;
+  try{record=JSON.parse(stored?.data)?.economyClaims?.arenaRecord}catch{}
+  const count=value=>Number.isSafeInteger(value)&&value>=0&&value<=1e9?value:null;
+  const rating=count(record?.rating),wins=count(record?.wins),losses=count(record?.losses);
+  if(rating!==null&&wins!==null&&losses!==null&&wins+losses>0){
+   await db.prepare('INSERT INTO arena_ratings(owner,rating,wins,losses,reached_at) VALUES(?,?,?,?,?) ON CONFLICT(owner) DO NOTHING').bind(owner,rating,wins,losses,Date.now()).run();
+   mine=await db.prepare('SELECT rating,wins,losses,reached_at FROM arena_ratings WHERE owner=?').bind(owner).first();
+  }
+ }
+ const profile=`COALESCE(p.job,r.job) AS job,p.level,p.outfit,p.weapon,p.portrait`;
+ const [board,above,total,foes,log,self]=await Promise.all([
+  db.prepare(`SELECT n.name,a.rating,a.owner=? AS mine,${profile} FROM arena_ratings a JOIN nicknames n ON n.owner=a.owner
+    LEFT JOIN ranked_progress r ON r.owner=a.owner LEFT JOIN raid_profiles p ON p.owner=a.owner
+    ORDER BY a.rating DESC,a.reached_at,n.name LIMIT ?`).bind(owner,ARENA_BOARD_ROWS).all(),
+  mine?db.prepare('SELECT COUNT(*) AS n FROM arena_ratings WHERE rating>? OR (rating=? AND reached_at<?)').bind(mine.rating,mine.rating,mine.reached_at).first():null,
+  db.prepare('SELECT COUNT(*) AS n FROM arena_ratings WHERE rating>=?').bind(0).first(),
+  db.prepare(`SELECT n.name,r.current_power AS power,COALESCE(a.rating,?) AS rating,${profile} FROM ranked_progress r JOIN nicknames n ON n.owner=r.owner
+    LEFT JOIN raid_profiles p ON p.owner=r.owner LEFT JOIN arena_ratings a ON a.owner=r.owner WHERE r.owner<>? AND r.current_power>0 AND r.stage>=?
+    ORDER BY ABS(r.current_power-COALESCE((SELECT current_power FROM ranked_progress WHERE owner=?),0)),n.name LIMIT 5 OFFSET ?`).bind(ARENA_START_RATING,owner,ARENA_OPEN_STAGE,owner,page*5).all(),
+  db.prepare(`SELECT n.name,x.at,x.result FROM arena_results x JOIN nicknames n ON n.owner=x.opponent WHERE x.owner=? ORDER BY x.at DESC LIMIT ?`).bind(owner,ARENA_LOG_ROWS).all(),
+  db.prepare(`SELECT r.current_power AS power,${profile} FROM ranked_progress r LEFT JOIN raid_profiles p ON p.owner=r.owner WHERE r.owner=?`).bind(owner).first()
+ ]);
+ const duels=log.results.map(row=>{
+  let entry=null;try{entry=JSON.parse(row.result)}catch{}
+  return entry&&typeof entry==='object'?{name:row.name,at:row.at,won:entry.won===true,change:Number(entry.change)||0,rating:Number(entry.rating)||0,...(entry.limited?{limited:true}:{})}:null;
+ }).filter(Boolean);
+ return {rows:foes.results,page,board:board.results.map((row,i)=>({...row,place:i+1})),
+  me:{place:mine?above.n+1:null,rating:mine?mine.rating:ARENA_START_RATING,wins:mine?mine.wins:0,losses:mine?mine.losses:0,power:self?.power??null},
+  total:total.n,log:duels};
 }
 export async function community(request,env,path) {
  const owner=request.headers.get('oai-authenticated-user-id'),db=env.DB;
@@ -70,10 +120,9 @@ export async function community(request,env,path) {
   return updated?reply(200,{ok:true}):reply(403,{error:'길드장과 운영진만 공지를 작성할 수 있습니다.'});
  }
  if(path==='/api/community/arena' && request.method==='GET'){
-  const {results}=await db.prepare(`SELECT n.name,r.current_power AS power,COALESCE(p.job,r.job) AS job,p.level,p.outfit,p.weapon,p.portrait FROM ranked_progress r JOIN nicknames n ON n.owner=r.owner
-    LEFT JOIN raid_profiles p ON p.owner=r.owner WHERE r.owner<>? AND r.current_power>0 AND r.stage>=?
-    ORDER BY ABS(r.current_power-COALESCE((SELECT current_power FROM ranked_progress WHERE owner=?),0)),n.name LIMIT 5`).bind(owner,ARENA_OPEN_STAGE,owner).all();
-  return reply(200,{rows:results});
+  // page: the next five nearest opponents ("다른 상대"), a handful of pages at most.
+  const asked=url.searchParams.get('page'),page=/^[0-3]$/.test(asked||'')?Number(asked):0;
+  return reply(200,await arenaScreen(db,owner,page));
  }
  if(path!=='/api/chat/moderation')return reply(404,{error:'요청을 찾을 수 없습니다.'});
  if(request.method==='GET'){

@@ -1206,6 +1206,23 @@ index 0000000..4c2fd8b
 +CREATE INDEX chat_sender_time ON chat_messages(sender,sent_at);
 +CREATE INDEX chat_age ON chat_messages(sent_at);
 +CREATE INDEX chat_reports_reporter ON chat_reports(reporter,created_at);
+diff --git a/server/pg/migrations/0018_arena_board.sql b/server/pg/migrations/0018_arena_board.sql
+new file mode 100644
+index 0000000..b50e0c7
+--- /dev/null
++++ b/server/pg/migrations/0018_arena_board.sql
+@@ -0,0 +1,11 @@
++-- Arena board (2026-12): the rating a duel settles is also kept where it can be ranked. The save's own ledger
++-- (economyClaims.arenaRecord) stays the record the rules read; this row follows it in the same write.
++-- reached_at is when the knight arrived at the current rating: between equal ratings the earlier one ranks higher.
++CREATE TABLE arena_ratings (
++ owner TEXT PRIMARY KEY NOT NULL REFERENCES nicknames(owner),
++ rating BIGINT NOT NULL CHECK(rating>=0),
++ wins BIGINT NOT NULL DEFAULT 0 CHECK(wins>=0),
++ losses BIGINT NOT NULL DEFAULT 0 CHECK(losses>=0),
++ reached_at BIGINT NOT NULL
++);
++CREATE INDEX arena_ratings_order ON arena_ratings(rating DESC,reached_at);
 diff --git a/server/pg/migrations/9001_host_bans.sql b/server/pg/migrations/9001_host_bans.sql
 new file mode 100644
 index 0000000..5434d1c

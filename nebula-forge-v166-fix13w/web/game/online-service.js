@@ -66,6 +66,7 @@ function economyArenaRule(state,input){
  const again=duel.won&&!!key&&n(beaten[key])>=ARENA_SAME_FOE_WINS;
  if(duel.won&&key&&!again)beaten[key]=n(beaten[key])+1;
  const prize=ARENA_PRIZES[again?'again':duel.won?'won':'lost'];
+ const ratedBefore=record.rating;
  record.rating=Math.max(0,record.rating+prize.rating);record[duel.won?'wins':'losses']++;
  o.rating=record.rating;o.wins=record.wins;o.losses=record.losses;o.arenaCoins+=prize.coins;
  for(const [key,amount] of Object.entries(prize.rewards))state[key]=(state[key]||0)+amount;
@@ -74,7 +75,7 @@ function economyArenaRule(state,input){
   mine:{job:state.classId,outfit:String(outfitRigRank()),weapon:state.weapons?.[state.classId]?.skin||0},won:duel.won,duration:duel.duration,
   moves:duel.moves,events:duel.events,stats:duel.stats,playerMax:duel.playerMax,enemyMax:duel.enemyMax,rewards:prize.rewards,coinRewards:{arena:prize.coins},...(again?{limited:true}:{}),at:Date.now()};
  return {won:duel.won,...(again?{limited:true}:{}),rewards:prize.rewards,coinRewards:{arena:prize.coins},message:prize.message+' · 아레나 코인 +'+prize.coins,
-  rating:record.rating,wins:record.wins,losses:record.losses,free:ONLINE_LIMITS.arena-book.free};
+  rating:record.rating,change:record.rating-ratedBefore,wins:record.wins,losses:record.losses,free:ONLINE_LIMITS.arena-book.free};
 }
 function onlineFighter(){return {attack:power(),hp:health(),armor:armor(),speed:attackSpeed(),crit:criticalChance(),critDamage:criticalDamageMultiplier(),penetration:armorPenetration()}}
 function onlineArenaOpponents(){return communityRecords.arena()}
@@ -284,7 +285,7 @@ function onlineAct(type,payload={}){
   }else if(!spent)notice(result.message);
  };
  // The arena is already settled and saved here. The recorded exchanges play out first, then the result opens.
- if(type==='arena'){arenaDuel.play(OnlineService.snapshot().lastResult,()=>{if(view==='online'&&tab==='arena')openMenu('onlineResult');announce()});return true}
+ if(type==='arena'){if(view==='arenaFoes')closeMenu();arenaDuel.play(OnlineService.snapshot().lastResult,()=>{if(view==='online'&&tab==='arena')openMenu('onlineResult');announce()});return true}
  if(type==='raid')openMenu('onlineResult');
  announce();
  return true;
@@ -295,11 +296,8 @@ function onlineGuildUI(o){
  if(!o.guild)return `<section class="online-card"><h3>함께할 기사단 선택</h3><p>기부·일일 임무로 얻은 길드 코인은 성운의 상점에서 교환하세요.</p><button class="gold-button profile-wide" onclick="onlineAct('join',{name:'starlight'})">별빛 기사단 가입</button><div class="online-create"><label for="guildName">새 길드 이름</label><input id="guildName" value="${safeText(onlineGuildDraft)}" oninput="onlineGuildDraft=this.value" maxlength="12" placeholder="1~12자" autocomplete="off"><button class="gold-button purple" onclick="onlineGuildCreate()">길드 만들기</button></div></section>`;
  return `<section class="online-card"><h3>${safeText(o.guild)}</h3><p>내 기여도 <b>${num(o.contribution)}</b> · 길드 코인 <b>${num(o.guildCoins)}</b></p><button class="gold-button profile-wide" onclick="onlineAct('donate')" ${d.donated||s.gold<500?'disabled':''}>${d.donated?'오늘 기부 완료':'기부 · 500 골드 → 길드 코인 20'}</button></section><section class="online-card"><h3>오늘의 기사단 임무</h3>${[[d.donated,'길드 기부'],[d.arena>0,'아레나 1회'],[d.raid>0,'월드 보스 1회']].map(([done,label])=>`<div class="online-task"><span>${label}</span><b>${done?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 완료':'진행 중'}</b></div>`).join('')}<p>성운석 20 · 강화석 20 · 길드 코인 20</p><button class="gold-button profile-wide" onclick="onlineAct('mission')" ${d.mission||!d.donated||!d.arena||!d.raid?'disabled':''}>${d.mission?'보상 수령 완료':'임무 보상 받기'}</button></section><section class="online-card"><h3>길드 상점</h3><p>성운석 20개 · 하루 한 번</p><button class="gold-button purple profile-wide" onclick="onlineAct('shop')" ${d.shop||o.guildCoins<40?'disabled':''}>${d.shop?'오늘 교환 완료':'증표 40개로 교환'}</button></section><button class="muted-button" onclick="onlineAct('leave')">길드 나가기</button>`;
 }
-function onlineArenaUI(o){
- const tier=o.rating>=1400?'골드':o.rating>=1200?'실버':'브론즈',opponents=onlineArenaOpponents();
- return `<div class="online-score"><strong>${tier} ${num(o.rating)}</strong><span>${o.wins}승 ${o.losses}패</span></div>${entrySummary('arena',o.daily)}
- <p class="online-note">두 기사의 인증된 장비·능력치·스킬로 실시간 자동 대결합니다. ${ARENA_SAME_FOE_NOTE}.</p>${contentPresetPicker('arena')}${opponents.map(p=>`<article class="online-opponent">${CLASSES.some(c=>c.id===p.job)&&typeof faceURL==='function'?'<img class="arena-face" src="'+faceURL(displayFaceIndex(p.portrait,p.job))+'" alt="">':art('arenaHall')}<div><small>비동기 대결</small><h3>${safeText(p.name)}</h3><p>전투력 ${ratingText(p.power)}</p></div><button class="gold-button" onclick="enterArenaOpponent('${p.id}')" ${entryAvailability('arena',o.daily).can?'':'disabled'}>${entryButton('arena','대결',o.daily)}</button></article>`).join('')||communityRecords.message('arena','대결할 다른 기사의 기록이 없습니다.')}`;
-}
+// The arena screen is drawn by dist/client/arena-board.js (board first; opponents, record and rules as sheets).
+function onlineArenaUI(){return arenaBoard.screen()}
 function onlineRaidUI(o){return worldBoss.lobby(o)}
 onlinePopup=function(){
  const id=['guild','arena','raid'].includes(tab)?tab:'guild',p=TOWN_PLACES.find(x=>x.id===id),o=OnlineService.snapshot(),live=typeof communityRecords!=='undefined'&&communityRecords.available();

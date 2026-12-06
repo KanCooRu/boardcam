@@ -21,7 +21,8 @@ const MENU_FEATURES={
  mineExit:'mine',ranking:'ranking',guildMember:'guild',guildNotice:'guild',
  guildLeave:'guild',havenShop:'havenShop',wbRanks:'worldBoss',wbRewards:'worldBoss',
  raidComing:'partyRaid',partyRaidHelp:'partyRaid',royalEvent:'roulette',royalRates:'roulette',
- royalSlot:'roulette',wheelMissions:'roulette',dungeonResult:'material'
+ royalSlot:'roulette',wheelMissions:'roulette',dungeonResult:'material',
+ arenaFoes:'arena',arenaLog:'arena',arenaPreset:'arena',arenaHelp:'arena'
 };
 function featureForMenu(kind,arg){
  if(kind==='trialRanking'||kind==='trialWeekReward')return 'trial';
