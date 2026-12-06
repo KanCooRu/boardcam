@@ -119,7 +119,7 @@ function requestGameDraw(action){
  resultAction=pending;forgeBusy=true;wheelBusy=true;
  // The open result stays inert until the server answers, so a tap cannot leave the paid batch unrevealed.
  document.body.classList.add('result-busy');
- const activity=$('resultActivity');activity.textContent=craft?(action.kind==='masterwork'?'명장 장비 제작 중…':'장비 제작 중…'):'소환 결과 확인 중…';activity.hidden=false;
+ const activity=$('resultActivity');activity.textContent=craft?(action.kind==='masterwork'?'명장 장비 제작 중…':'장비 제작 중…'):'소환 결과 확인 중…';activity.dataset.label=activity.textContent;activity.hidden=false;
  void (craft?saveGuard.command('craft',craftInput(action)):saveGuard.command('draw',drawInput(action),{payment:drawPaymentCode(action)})).then(receipt=>{
   if(resultAction!==pending){if(receipt&&s===owner){paint();refreshResultFooter()}return}
   cancelResultAction();
@@ -139,7 +139,7 @@ function runResultAction(action,receipt=null){
  const context=[activeScreen,screenTab,view,tab].join('|');
  resultAction={...action};forgeBusy=true;wheelBusy=true;
  document.body.classList.add('result-busy');
- const activity=$('resultActivity');activity.textContent=({forge:'장비 제작 중',masterwork:'명장 장비 제작 중',skill:'스킬 소환 중',costume:'스킨 룰렛 진행 중',eventCostume:'이벤트 룰렛 진행 중',pet:'동료 소환 중'})[action.kind]+'…';activity.hidden=ritual;
+ const activity=$('resultActivity');activity.textContent=({forge:'장비 제작 중',masterwork:'명장 장비 제작 중',skill:'스킬 소환 중',costume:'스킨 룰렛 진행 중',eventCostume:'이벤트 룰렛 진행 중',pet:'동료 소환 중'})[action.kind]+'…';activity.dataset.label=activity.textContent;activity.hidden=ritual;
  const pending=resultAction;
  if(animated&&action.kind==='eventCostume')startRoyalTicks(pending,'spin');
  function abort(){if(view==='summonRitual')closeMenu();else cancelResultAction()}

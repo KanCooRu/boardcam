@@ -15,12 +15,13 @@ const guildHall=(()=>{
   return data;
  }
  const redraw=()=>{if(view==='online'&&(tab==='guild'||!['arena','raid'].includes(tab)))render()};
+ let listAt=0;
  async function refresh(withList=false){
   if(loading)return;loading=true;error='';redraw();
   try{
    me=await api('/me');
    if(s){s.guildLevel=me.guild?me.guild.level:0}
-   if(!me.guild&&(withList||!list))list=await api('/list');
+   if(!me.guild&&(withList||!list)){list=await api('/list');listAt=Date.now()}
   }catch(e){error=e.message}
   loading=false;redraw();paint?.();
  }
@@ -113,7 +114,8 @@ const guildHall=(()=>{
  function hallMarkup(practice){
   if(!live())return practice();
   if(!me){if(!loading)refresh(true);return `<p class="gh-empty">${error||'길드 정보를 불러오는 중…'}</p>`}
-  if(!me.guild)return findView();
+  // Without a guild the list is read again when the hall is opened, so a guild founded a minute ago is there.
+  if(!me.guild){if(!loading&&!busy&&!draft&&Date.now()-listAt>30000&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')){listAt=Date.now();setTimeout(()=>refresh(true),0)}return findView()}
   const role=me.role||'member',staff=role!=='member';
   if(section==='manage'&&!staff)section='info';
   const body=section==='members'?membersView():section==='donate'?donateView():section==='missions'?guildMissionsUI(OnlineService.snapshot()):section==='manage'?manageView(role):infoView(me.guild,role);

@@ -27,7 +27,7 @@
 #gameBoot .boot-line{width:124px;height:3px;overflow:hidden;margin:20px auto 0;border-radius:3px;background:#655361}#gameBoot .boot-line::after{content:"";display:block;width:55%;height:100%;border-radius:inherit;background:#e9c589;animation:bootTravel 1.4s ease-in-out infinite alternate}
 @keyframes bootTravel{from{transform:translateX(0)}to{transform:translateX(82%)}}@media(prefers-reduced-motion:reduce){#gameBoot .boot-line::after{animation:none;width:100%}}
 #gameBoot button{margin-top:16px;min-height:44px;border:1px solid #baa07b;border-radius:8px;padding:0 16px;background:#3c3047;color:#fbeccc;font:inherit}
-</style><link rel="stylesheet" href="./game-bundle-0999010850cb0bf4.css">
+</style><link rel="stylesheet" href="./game-bundle-7ca97dd68a46badd.css">
 <style id="visual-audit-fixes">
 /* Anchor each display sprite to the actual sole coordinates in its source frame. */
 .ui-renewal :is(.class-preview-stage,.wardrobe-stage){--display-floor:28px;height:258px;overflow:hidden;isolation:isolate}
@@ -98,7 +98,7 @@
  <small id="chatStatus" role="status" hidden></small></section></div>
 </dialog>
 <nav class="bottom-nav" id="bottomNav" aria-label="주 메뉴"></nav>
-<div class="overlay" id="overlay" onclick="if(event.target===this)closeMenu()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"><header class="dialoghead"><button onclick="closeMenu()" aria-label="이전 화면"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button><h2 id="heading"></h2><button class="close-button" onclick="closeFromX()" aria-label="팝업 닫기"><ui-mark data-shape=close aria-hidden=true></ui-mark></button></header><div id="popupGuide" class="feature-guide" hidden></div><p class="server-transaction-status" id="popupTransactionStatus" role="status" hidden></p><div class="content" id="content"></div><button class="popup-close" onclick="closeMenu()" aria-label="닫기"><ui-mark data-shape=close aria-hidden=true></ui-mark></button></section></div>
+<div class="overlay" id="overlay" onpointerdown="if(event.target!==this)this.dataset.inside=Date.now()" onclick="if(event.target===this&&Date.now()-(+this.dataset.inside||0)>500)closeMenu()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"><header class="dialoghead"><button onclick="closeMenu()" aria-label="이전 화면"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button><h2 id="heading"></h2><button class="close-button" onclick="closeFromX()" aria-label="팝업 닫기"><ui-mark data-shape=close aria-hidden=true></ui-mark></button></header><div id="popupGuide" class="feature-guide" hidden></div><p class="server-transaction-status" id="popupTransactionStatus" role="status" hidden></p><div class="content" id="content"></div><button class="popup-close" onclick="closeMenu()" aria-label="닫기"><ui-mark data-shape=close aria-hidden=true></ui-mark></button></section></div>
 <div id="classOnboarding" class="class-onboarding" role="dialog" aria-modal="true" aria-label="첫 직업 선택" hidden></div>
 <dialog id="diamondConfirm" aria-labelledby="diamondPurpose" aria-describedby="diamondCost diamondBalance" oncancel="cancelDiamondUse()" onclick="if(event.target===this)cancelDiamondUse()"><section><h2 id="diamondPurpose"></h2><strong id="diamondCost"></strong><p id="diamondBalance"></p><p class="server-transaction-status" id="diamondTransactionStatus" role="status" hidden></p><div><button type="button" class="muted-button" autofocus onclick="cancelDiamondUse()">취소</button><button type="button" class="gold-button" data-server-transaction onclick="acceptDiamondUse(event)">다이아 사용</button></div></section></dialog>
 <div id="notificationArea"><section id="featureUnlockBanner" class="feature-unlock-banner" hidden aria-label="새 기능" aria-live="polite"></section><div class="notice" id="notice" role="status" aria-atomic="true"></div></div><input type="file" id="importFile" accept="application/json,.json" hidden>
@@ -2742,6 +2742,17 @@ function dungeonEntryState(key){
   const reward=materialLootLabel(i,lv);
   return {...state,label:materialEntryLabel(i,lv,state.label),reward,fn:`startDungeon(${i})`,lv,recommended:recommendedPower(lv)};
  }
+ if(key==='rush'){
+  // The server counts the day's entries (three free, RUSH_DAILY_ENTRIES in all); the button follows its count.
+  const book=s.economyClaims?.rushAdmission,claims=saveGuard.usesServer()&&book?.period===today()?book.claims:null;
+  if(claims){
+   const used=claims.issued||0,freeUsed=Number.isSafeInteger(claims.free)?claims.free:Math.min(RUSH_FREE_ENTRIES,used);
+   const free=Math.max(0,RUSH_FREE_ENTRIES-freeUsed),full=used>=RUSH_DAILY_ENTRIES,can=!full&&(free>0||stock>0);
+   Object.assign(state,{status:full?'오늘 '+RUSH_DAILY_ENTRIES+'회 모두 입장':'일일 입장권 '+free+' / '+RUSH_FREE_ENTRIES,disabled:busy||!can,
+    label:busy?'전투 중':full?'오늘 입장 완료':can?'입장':'입장권 부족'});
+  }
+  state.hint+=' · 하루 최대 '+RUSH_DAILY_ENTRIES+'회';
+ }
  if(key==='rush')return {...state,reward:'다이아 · 소환권',fn:'startRush()',recommended:rushRecommendedPower(),recommendationNote:'시작 보스 기준 · 자동 조정'};
  const r=s.mineRun,ready=!!r&&r.end<=Date.now();
  if(r){state.status=ready?'보상 수령 가능':'채굴 진행 중';state.label=ready?'보상 확인':'계속 채굴';state.disabled=false}
@@ -3842,7 +3853,7 @@ function requestGameDraw(action){
  resultAction=pending;forgeBusy=true;wheelBusy=true;
  // The open result stays inert until the server answers, so a tap cannot leave the paid batch unrevealed.
  document.body.classList.add('result-busy');
- const activity=$('resultActivity');activity.textContent=craft?(action.kind==='masterwork'?'명장 장비 제작 중…':'장비 제작 중…'):'소환 결과 확인 중…';activity.hidden=false;
+ const activity=$('resultActivity');activity.textContent=craft?(action.kind==='masterwork'?'명장 장비 제작 중…':'장비 제작 중…'):'소환 결과 확인 중…';activity.dataset.label=activity.textContent;activity.hidden=false;
  void (craft?saveGuard.command('craft',craftInput(action)):saveGuard.command('draw',drawInput(action),{payment:drawPaymentCode(action)})).then(receipt=>{
   if(resultAction!==pending){if(receipt&&s===owner){paint();refreshResultFooter()}return}
   cancelResultAction();
@@ -3862,7 +3873,7 @@ function runResultAction(action,receipt=null){
  const context=[activeScreen,screenTab,view,tab].join('|');
  resultAction={...action};forgeBusy=true;wheelBusy=true;
  document.body.classList.add('result-busy');
- const activity=$('resultActivity');activity.textContent=({forge:'장비 제작 중',masterwork:'명장 장비 제작 중',skill:'스킬 소환 중',costume:'스킨 룰렛 진행 중',eventCostume:'이벤트 룰렛 진행 중',pet:'동료 소환 중'})[action.kind]+'…';activity.hidden=ritual;
+ const activity=$('resultActivity');activity.textContent=({forge:'장비 제작 중',masterwork:'명장 장비 제작 중',skill:'스킬 소환 중',costume:'스킨 룰렛 진행 중',eventCostume:'이벤트 룰렛 진행 중',pet:'동료 소환 중'})[action.kind]+'…';activity.dataset.label=activity.textContent;activity.hidden=ritual;
  const pending=resultAction;
  if(animated&&action.kind==='eventCostume')startRoyalTicks(pending,'spin');
  function abort(){if(view==='summonRitual')closeMenu();else cancelResultAction()}
@@ -5565,7 +5576,7 @@ function exchangeHavenItem(id){
 function raidComingPopup(){return partyRaid.lobby()}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-b5a7f2b4eaf07455.js"></script><link rel="stylesheet" href="./game-bundle-b56bddd9372ae98b.css"><script src="./game-bundle-2e8429ba69529526.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-d5520de23e77c033.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
+</script><script src="./game-bundle-b5a7f2b4eaf07455.js"></script><link rel="stylesheet" href="./game-bundle-9b30c0db6d9f792d.css"><script src="./game-bundle-f0aabebc236470b6.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-3e831e68c139c543.js"></script><script src="./save-guard.js?v=167"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
@@ -5771,6 +5782,9 @@ function paintTransactionControls(root=document){
   status.hidden=!offline||buttons.length===0;
   if(!status.hidden)status.textContent=saveGuard.transactionMessage();
  }
+ // A craft or summon that is waiting for a lost connection says so in its own wait box, not only "제작 중…".
+ const activity=$('resultActivity');
+ if(activity?.dataset.label)activity.textContent=saveGuard.waitingForServer?.()?'서버 연결을 기다리는 중…':activity.dataset.label;
 }
 function askDiamondUse(label,cost,onAccept){
  if(diamondRequest||!saveGuard.canTransact()||!(cost>0)||s.gems<cost)return false;

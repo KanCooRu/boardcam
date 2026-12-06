@@ -129,6 +129,12 @@
   // Entry passes are sold by the server (diamonds and the haven coin shops).
   for(const {resource} of Object.values(ENTRY_PASSES))pace[resource]={path:[resource],...none};
   for(const [key,amount] of Object.entries(first))if(pace[key])pace[key].credit=(pace[key].credit||0)+amount;
+  // The day's allowance holds nine runs a dungeon. A player who saved up passes may play more in one day: every
+  // pass that left the stock (the server sells them, so a fall is a run played) pays one more run.
+  MATERIAL_ENTRIES.forEach((entry,i)=>{
+   const resource=ENTRY_PASSES[entry].resource,spent=Math.max(0,count(s[resource])-count(next?.[resource]));
+   if(spent)for(const [key,amount] of Object.entries(best(i)))if(pace[key])pace[key].credit=(pace[key].credit||0)+amount*Math.min(spent,1000);
+  });
   // Retired or server-only levels never rise on the device. The first constellation release stored its level as
   // anvilAwakening (now read through constellationLevel); the retired legacy growth tree is a fixed bonus.
   pace.anvilAwakening={path:['anvilAwakening'],had:Number(record.state?.anvilAwakening)||0,...none};

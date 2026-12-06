@@ -57,6 +57,17 @@ function dungeonEntryState(key){
   const reward=materialLootLabel(i,lv);
   return {...state,label:materialEntryLabel(i,lv,state.label),reward,fn:`startDungeon(${i})`,lv,recommended:recommendedPower(lv)};
  }
+ if(key==='rush'){
+  // The server counts the day's entries (three free, RUSH_DAILY_ENTRIES in all); the button follows its count.
+  const book=s.economyClaims?.rushAdmission,claims=saveGuard.usesServer()&&book?.period===today()?book.claims:null;
+  if(claims){
+   const used=claims.issued||0,freeUsed=Number.isSafeInteger(claims.free)?claims.free:Math.min(RUSH_FREE_ENTRIES,used);
+   const free=Math.max(0,RUSH_FREE_ENTRIES-freeUsed),full=used>=RUSH_DAILY_ENTRIES,can=!full&&(free>0||stock>0);
+   Object.assign(state,{status:full?'오늘 '+RUSH_DAILY_ENTRIES+'회 모두 입장':'일일 입장권 '+free+' / '+RUSH_FREE_ENTRIES,disabled:busy||!can,
+    label:busy?'전투 중':full?'오늘 입장 완료':can?'입장':'입장권 부족'});
+  }
+  state.hint+=' · 하루 최대 '+RUSH_DAILY_ENTRIES+'회';
+ }
  if(key==='rush')return {...state,reward:'다이아 · 소환권',fn:'startRush()',recommended:rushRecommendedPower(),recommendationNote:'시작 보스 기준 · 자동 조정'};
  const r=s.mineRun,ready=!!r&&r.end<=Date.now();
  if(r){state.status=ready?'보상 수령 가능':'채굴 진행 중';state.label=ready?'보상 확인':'계속 채굴';state.disabled=false}

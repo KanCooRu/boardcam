@@ -1564,6 +1564,7 @@ body:is(.low-motion,.power-saving) .raid-contact-glint{display:none}
 @media(max-height:650px){.wb-stage{inset:80px 0 46px}.wb-warning:not([hidden]){top:76px}.wb-table .wb-rank-row{min-height:21px}}
 .wb-dialog .wb-skill:disabled {opacity:1;filter:none}.wb-dialog .wb-skill>span:last-child:not([hidden]) {background:#160e1c78;color:#fff;text-shadow:0 1px 2px black}
 .wb-drops {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.wb-drops .wb-drop small {word-break:keep-all}
 .wb-drops .wb-drop {display:grid;justify-items:center;align-content:center;gap:2px;padding:7px 2px;
  color:var(--wb-ink);background:var(--wb-row);border:1px solid var(--wb-edge);border-radius:8px;min-width:0}
 .wb-drops .wb-drop-coin {border-color:#ac8551}

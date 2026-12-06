@@ -37,11 +37,17 @@ assert.equal(row('honest').stage,3,'the ranking takes the stage the adventure cl
 assert(row('honest').power>0&&row('honest').current_power===row('honest').power);
 console.log('PASS a stored save registers the player and its cleared stage enters the ranking ('+cost.toFixed(0)+' ms)');
 
-// Within a minute the same player is not replayed again.
+// The same player is not replayed again at once: a character in its first few hundred stages after 5 minutes,
+// any other after 30.
 const later=played('warrior',5);
-assert.equal(await adoptAdventureRecord(db,'honest',JSON.stringify(later),now+20*60000),null);
+assert.equal(await adoptAdventureRecord(db,'honest',JSON.stringify(later),now+4*60000),null);
 assert.equal(row('honest').stage,3);
-assert.equal((await adoptAdventureRecord(db,'honest',JSON.stringify(later),now+30*60000)).stage,5);
+assert.equal((await adoptAdventureRecord(db,'honest',JSON.stringify(later),now+5*60000)).stage,5);
+const grown={...later,maxStage:Math.max(300,Number(later.maxStage)||0)};
+assert.equal(await adoptAdventureRecord(db,'honest',JSON.stringify(grown),now+9*60000),null);
+assert.notEqual(await adoptAdventureRecord(db,'honest',JSON.stringify(grown),now+10*60000),null);
+assert.equal(await adoptAdventureRecord(db,'honest',JSON.stringify(grown),now+39*60000),null,'a grown waits 30 minutes');
+assert.notEqual(await adoptAdventureRecord(db,'honest',JSON.stringify(grown),now+40*60000),null);
 assert.equal(row('honest').stage,5);
 console.log('PASS one replay a minute per player; the next save after that moves the ranking on');
 

@@ -30,7 +30,7 @@ const QUICK_GUIDE=[
  {target:'claim',text:'임무를 끝내면 여기서 보상을 받습니다.',done:()=>orderRows('daily').some(row=>row.claimed),
   here:()=>view==='quests'&&missionTab==='daily',go:()=>openMissions('daily')},
  {target:'dungeon',text:'하루 3번, 강화 재료를 얻는 곳입니다. STAGE 5 클리어 후 열립니다.',
-  done:()=>featureOpen('material')&&s.dungeonWins?.some(n=>n>0),here:()=>!view&&activeScreen==='dungeon'&&screenTab==='challenges'||view==='dungeonGuide',
+  done:()=>featureOpen('material')&&s.dungeonWins?.some(n=>n>0),here:()=>!view&&activeScreen==='dungeon'&&screenTab==='challenges'||view==='dungeonGuide'||view==='dungeonEntry',
   go:()=>{if(featureOpen('material'))navigate('dungeon','challenges')}}
 ];
 let retryGuideReward=false;

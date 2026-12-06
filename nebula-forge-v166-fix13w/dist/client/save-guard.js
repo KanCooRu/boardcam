@@ -22,6 +22,7 @@ async function uploadHashOf(raw){
  // background: quiet commands (automatic crafting). They hold the autosave like any command but leave the controls free.
  const commands=new Set(),background=new Set();let commandTail=Promise.resolve();
  const blockedMessage='서버와 연결되면 다시 할 수 있습니다';
+ const waitingMessage='서버 연결이 끊겼습니다. 연결되면 자동으로 이어서 처리합니다.';
  function player(){return typeof s==='undefined'?null:s}
  function testing(){return !!testSession||player()?.testOnly===true}
  function decode(raw) {
@@ -383,6 +384,9 @@ async function uploadHashOf(raw){
      if(player()?.classId&&typeof syncAccountNickname==='function')void syncAccountNickname();
     }
     if(error.status&&error.status<500&&error.status!==429){healthy();feedback(error.message);return null}
+    // The first lost answer of an outage is said out loud: the request keeps retrying on its own, and
+    // without this the player only sees the action's own "in progress" label for as long as the outage lasts.
+    if(failureSince===null&&!error.status)feedback(waitingMessage);
     failed();updateControls();
     // The server may already have committed. Retry the exact same id and base until its receipt arrives.
     await wait(error.status===429?Math.max(250,error.retry||5000):backoff);
@@ -609,7 +613,7 @@ async function uploadHashOf(raw){
  window.addEventListener?.('pagehide',()=>{if(!testing())void sync(true)});
  document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&!testing())void sync(true)});
  window.addEventListener?.('online',()=>{if(!testing()&&pending)void sync(true)});
- return {readLocal,write,boot,sync,usesServer,command,isBusy,canTransact,transactionMessage,accountReady,restoreBackup,importLocal,
+ return {readLocal,write,boot,sync,usesServer,command,isBusy,waitingForServer:()=>failureSince!==null&&commands.size>0,canTransact,transactionMessage,accountReady,restoreBackup,importLocal,
   accountKey:()=>accountTag,locked:()=>stopped,
   status:()=>waitingName?'기기 저장 · 닉네임 등록 대기':failureSince!==null?'기기 저장 · 서버 연결 재시도 중':'기기 저장 · 서버 연결됨'};
 })();

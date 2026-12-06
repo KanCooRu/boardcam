@@ -3152,6 +3152,17 @@ dungeonEntryState = function dungeonEntryState(key){
   const reward=materialLootLabel(i,lv);
   return {...state,label:materialEntryLabel(i,lv,state.label),reward,fn:`startDungeon(${i})`,lv,recommended:recommendedPower(lv)};
  }
+ if(key==='rush'){
+  // The server counts the day's entries (three free, RUSH_DAILY_ENTRIES in all); the button follows its count.
+  const book=s.economyClaims?.rushAdmission,claims=saveGuard.usesServer()&&book?.period===today()?book.claims:null;
+  if(claims){
+   const used=claims.issued||0,freeUsed=Number.isSafeInteger(claims.free)?claims.free:Math.min(RUSH_FREE_ENTRIES,used);
+   const free=Math.max(0,RUSH_FREE_ENTRIES-freeUsed),full=used>=RUSH_DAILY_ENTRIES,can=!full&&(free>0||stock>0);
+   Object.assign(state,{status:full?'오늘 '+RUSH_DAILY_ENTRIES+'회 모두 입장':'일일 입장권 '+free+' / '+RUSH_FREE_ENTRIES,disabled:busy||!can,
+    label:busy?'전투 중':full?'오늘 입장 완료':can?'입장':'입장권 부족'});
+  }
+  state.hint+=' · 하루 최대 '+RUSH_DAILY_ENTRIES+'회';
+ }
  if(key==='rush')return {...state,reward:'다이아 · 소환권',fn:'startRush()',recommended:rushRecommendedPower(),recommendationNote:'시작 보스 기준 · 자동 조정'};
  const r=s.mineRun,ready=!!r&&r.end<=Date.now();
  if(r){state.status=ready?'보상 수령 가능':'채굴 진행 중';state.label=ready?'보상 확인':'계속 채굴';state.disabled=false}
@@ -4440,7 +4451,7 @@ requestGameDraw = function requestGameDraw(action){
  resultAction=pending;forgeBusy=true;wheelBusy=true;
  // The open result stays inert until the server answers, so a tap cannot leave the paid batch unrevealed.
  document.body.classList.add('result-busy');
- const activity=$('resultActivity');activity.textContent=craft?(action.kind==='masterwork'?'명장 장비 제작 중…':'장비 제작 중…'):'소환 결과 확인 중…';activity.hidden=false;
+ const activity=$('resultActivity');activity.textContent=craft?(action.kind==='masterwork'?'명장 장비 제작 중…':'장비 제작 중…'):'소환 결과 확인 중…';activity.dataset.label=activity.textContent;activity.hidden=false;
  void (craft?saveGuard.command('craft',craftInput(action)):saveGuard.command('draw',drawInput(action),{payment:drawPaymentCode(action)})).then(receipt=>{
   if(resultAction!==pending){if(receipt&&s===owner){paint();refreshResultFooter()}return}
   cancelResultAction();
@@ -4460,7 +4471,7 @@ runResultAction = function runResultAction(action,receipt=null){
  const context=[activeScreen,screenTab,view,tab].join('|');
  resultAction={...action};forgeBusy=true;wheelBusy=true;
  document.body.classList.add('result-busy');
- const activity=$('resultActivity');activity.textContent=({forge:'장비 제작 중',masterwork:'명장 장비 제작 중',skill:'스킬 소환 중',costume:'스킨 룰렛 진행 중',eventCostume:'이벤트 룰렛 진행 중',pet:'동료 소환 중'})[action.kind]+'…';activity.hidden=ritual;
+ const activity=$('resultActivity');activity.textContent=({forge:'장비 제작 중',masterwork:'명장 장비 제작 중',skill:'스킬 소환 중',costume:'스킨 룰렛 진행 중',eventCostume:'이벤트 룰렛 진행 중',pet:'동료 소환 중'})[action.kind]+'…';activity.dataset.label=activity.textContent;activity.hidden=ritual;
  const pending=resultAction;
  if(animated&&action.kind==='eventCostume')startRoyalTicks(pending,'spin');
  function abort(){if(view==='summonRitual')closeMenu();else cancelResultAction()}
@@ -8251,7 +8262,7 @@ const QUICK_GUIDE=[
  {target:'claim',text:'임무를 끝내면 여기서 보상을 받습니다.',done:()=>orderRows('daily').some(row=>row.claimed),
   here:()=>view==='quests'&&missionTab==='daily',go:()=>openMissions('daily')},
  {target:'dungeon',text:'하루 3번, 강화 재료를 얻는 곳입니다. STAGE 5 클리어 후 열립니다.',
-  done:()=>featureOpen('material')&&s.dungeonWins?.some(n=>n>0),here:()=>!view&&activeScreen==='dungeon'&&screenTab==='challenges'||view==='dungeonGuide',
+  done:()=>featureOpen('material')&&s.dungeonWins?.some(n=>n>0),here:()=>!view&&activeScreen==='dungeon'&&screenTab==='challenges'||view==='dungeonGuide'||view==='dungeonEntry',
   go:()=>{if(featureOpen('material'))navigate('dungeon','challenges')}}
 ];
 let retryGuideReward=false;
@@ -9850,7 +9861,7 @@ const worldBoss = (() => {
    <div class="wb-result-body"><div class="wb-score"><span>이번 도전 피해</span><strong>${num(r.damage)}</strong></div><div class="wb-score"><span>역대 최고 피해</span><b>${num(r.best??best(OnlineService.snapshot()))}</b></div>
    ${r.endLevel?`<div class="wb-score"><span>시작 → 도달 레벨</span><b>${levelName(r.startLevel)} → ${levelName(r.endLevel)}</b></div><div class="wb-score"><span>다음 도전 시작</span><b>${levelName(r.nextLevel)}</b></div>`:''}
    ${!r.sweep?`<div class="wb-score"><span>인증 피해</span><b data-world-trial>${r.trialDamage?num(r.trialDamage):'미등록'}</b></div>`:''}
-   <div class="wb-loot-heading"><strong>${r.attempt?r.attempt+'회차 ':''}획득 보상</strong><small>${r.attempt?'보상 ×'+rewardWeights[r.attempt-1]+' · ':''}자동 지급 완료</small></div>
+   <div class="wb-loot-heading"><strong>${r.attempt?r.attempt+'회차 ':''}획득 보상</strong><small>${r.attempt?'보상 ×'+rewardWeights[r.attempt-1]+' · ':''}${typeof saveGuard!=='undefined'&&saveGuard.usesServer()&&!saveGuard.canTransact()?'서버 연결 후 자동 지급':'자동 지급 완료'}</small></div>
    ${Object.values(r.rewards||{}).some(v=>v>0)||r.coinRewards?.worldBoss>0?lootGrid(r.rewards,r.coinRewards?.worldBoss):'<p class="wb-note">이번 회차 보상은 이미 지급됐습니다.</p>'}
    <button class="wb-primary wb-ok" onclick="worldBoss.close()">확인</button></div></div></section>`;
   hydrateArt(dialog);dialog.querySelector('.wb-ok').focus({preventScroll:true});playSound('reward');
@@ -10606,7 +10617,10 @@ submitNickname = async function submitNickname(id){
  if(nameBusy||id&&(s.classId||classPreview!==id||pendingClassChoice!==id))return false;
  const resumingName=id&&accountName&&profileNameDraft===accountName;
  const name=validNickname(profileNameDraft,resumingName?1:NICKNAME_MIN);
- if(!name){nameFeedback(`닉네임을 ${NICKNAME_MIN}~${NICKNAME_LIMIT}자로 입력하세요.`);$('nicknameInput')?.focus();return false}
+ if(!name){
+  // Too short or too long is said as such; otherwise the name holds a character that is not allowed.
+  const length=Array.from(String(profileNameDraft||'').trim()).length,sized=length>=NICKNAME_MIN&&length<=NICKNAME_LIMIT;
+  nameFeedback(sized?`한글·영문·숫자·공백·_·-로 ${NICKNAME_MIN}~${NICKNAME_LIMIT}자를 입력하세요.`:`닉네임을 ${NICKNAME_MIN}~${NICKNAME_LIMIT}자로 입력하세요.`);$('nicknameInput')?.focus();return false}
  const owner=s;nameBusy=true;nameRevision++;nameFeedback('등록 중…');
  const field=$('nicknameInput');if(field)field.disabled=true;
  try{
@@ -11694,6 +11708,9 @@ paintTransactionControls = function paintTransactionControls(root=document){
   status.hidden=!offline||buttons.length===0;
   if(!status.hidden)status.textContent=saveGuard.transactionMessage();
  }
+ // A craft or summon that is waiting for a lost connection says so in its own wait box, not only "제작 중…".
+ const activity=$('resultActivity');
+ if(activity?.dataset.label)activity.textContent=saveGuard.waitingForServer?.()?'서버 연결을 기다리는 중…':activity.dataset.label;
 };
 askDiamondUse = function askDiamondUse(label,cost,onAccept){
  if(diamondRequest||!saveGuard.canTransact()||!(cost>0)||s.gems<cost)return false;
@@ -14236,6 +14253,12 @@ craftMasterwork=function(i,p){
   // Entry passes are sold by the server (diamonds and the haven coin shops).
   for(const {resource} of Object.values(ENTRY_PASSES))pace[resource]={path:[resource],...none};
   for(const [key,amount] of Object.entries(first))if(pace[key])pace[key].credit=(pace[key].credit||0)+amount;
+  // The day's allowance holds nine runs a dungeon. A player who saved up passes may play more in one day: every
+  // pass that left the stock (the server sells them, so a fall is a run played) pays one more run.
+  MATERIAL_ENTRIES.forEach((entry,i)=>{
+   const resource=ENTRY_PASSES[entry].resource,spent=Math.max(0,count(s[resource])-count(next?.[resource]));
+   if(spent)for(const [key,amount] of Object.entries(best(i)))if(pace[key])pace[key].credit=(pace[key].credit||0)+amount*Math.min(spent,1000);
+  });
   // Retired or server-only levels never rise on the device. The first constellation release stored its level as
   // anvilAwakening (now read through constellationLevel); the retired legacy growth tree is a fixed bonus.
   pace.anvilAwakening={path:['anvilAwakening'],had:Number(record.state?.anvilAwakening)||0,...none};

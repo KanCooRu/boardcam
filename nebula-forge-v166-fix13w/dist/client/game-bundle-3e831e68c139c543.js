@@ -1169,12 +1169,13 @@ const guildHall=(()=>{
   return data;
  }
  const redraw=()=>{if(view==='online'&&(tab==='guild'||!['arena','raid'].includes(tab)))render()};
+ let listAt=0;
  async function refresh(withList=false){
   if(loading)return;loading=true;error='';redraw();
   try{
    me=await api('/me');
    if(s){s.guildLevel=me.guild?me.guild.level:0}
-   if(!me.guild&&(withList||!list))list=await api('/list');
+   if(!me.guild&&(withList||!list)){list=await api('/list');listAt=Date.now()}
   }catch(e){error=e.message}
   loading=false;redraw();paint?.();
  }
@@ -1267,7 +1268,8 @@ const guildHall=(()=>{
  function hallMarkup(practice){
   if(!live())return practice();
   if(!me){if(!loading)refresh(true);return `<p class="gh-empty">${error||'길드 정보를 불러오는 중…'}</p>`}
-  if(!me.guild)return findView();
+  // Without a guild the list is read again when the hall is opened, so a guild founded a minute ago is there.
+  if(!me.guild){if(!loading&&!busy&&!draft&&Date.now()-listAt>30000&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')){listAt=Date.now();setTimeout(()=>refresh(true),0)}return findView()}
   const role=me.role||'member',staff=role!=='member';
   if(section==='manage'&&!staff)section='info';
   const body=section==='members'?membersView():section==='donate'?donateView():section==='missions'?guildMissionsUI(OnlineService.snapshot()):section==='manage'?manageView(role):infoView(me.guild,role);
@@ -2331,7 +2333,7 @@ const worldBoss = (() => {
    <div class="wb-result-body"><div class="wb-score"><span>이번 도전 피해</span><strong>${num(r.damage)}</strong></div><div class="wb-score"><span>역대 최고 피해</span><b>${num(r.best??best(OnlineService.snapshot()))}</b></div>
    ${r.endLevel?`<div class="wb-score"><span>시작 → 도달 레벨</span><b>${levelName(r.startLevel)} → ${levelName(r.endLevel)}</b></div><div class="wb-score"><span>다음 도전 시작</span><b>${levelName(r.nextLevel)}</b></div>`:''}
    ${!r.sweep?`<div class="wb-score"><span>인증 피해</span><b data-world-trial>${r.trialDamage?num(r.trialDamage):'미등록'}</b></div>`:''}
-   <div class="wb-loot-heading"><strong>${r.attempt?r.attempt+'회차 ':''}획득 보상</strong><small>${r.attempt?'보상 ×'+rewardWeights[r.attempt-1]+' · ':''}자동 지급 완료</small></div>
+   <div class="wb-loot-heading"><strong>${r.attempt?r.attempt+'회차 ':''}획득 보상</strong><small>${r.attempt?'보상 ×'+rewardWeights[r.attempt-1]+' · ':''}${typeof saveGuard!=='undefined'&&saveGuard.usesServer()&&!saveGuard.canTransact()?'서버 연결 후 자동 지급':'자동 지급 완료'}</small></div>
    ${Object.values(r.rewards||{}).some(v=>v>0)||r.coinRewards?.worldBoss>0?lootGrid(r.rewards,r.coinRewards?.worldBoss):'<p class="wb-note">이번 회차 보상은 이미 지급됐습니다.</p>'}
    <button class="wb-primary wb-ok" onclick="worldBoss.close()">확인</button></div></div></section>`;
   hydrateArt(dialog);dialog.querySelector('.wb-ok').focus({preventScroll:true});playSound('reward');
@@ -3427,7 +3429,10 @@ async function submitNickname(id){
  if(nameBusy||id&&(s.classId||classPreview!==id||pendingClassChoice!==id))return false;
  const resumingName=id&&accountName&&profileNameDraft===accountName;
  const name=validNickname(profileNameDraft,resumingName?1:NICKNAME_MIN);
- if(!name){nameFeedback(`닉네임을 ${NICKNAME_MIN}~${NICKNAME_LIMIT}자로 입력하세요.`);$('nicknameInput')?.focus();return false}
+ if(!name){
+  // Too short or too long is said as such; otherwise the name holds a character that is not allowed.
+  const length=Array.from(String(profileNameDraft||'').trim()).length,sized=length>=NICKNAME_MIN&&length<=NICKNAME_LIMIT;
+  nameFeedback(sized?`한글·영문·숫자·공백·_·-로 ${NICKNAME_MIN}~${NICKNAME_LIMIT}자를 입력하세요.`:`닉네임을 ${NICKNAME_MIN}~${NICKNAME_LIMIT}자로 입력하세요.`);$('nicknameInput')?.focus();return false}
  const owner=s;nameBusy=true;nameRevision++;nameFeedback('등록 중…');
  const field=$('nicknameInput');if(field)field.disabled=true;
  try{

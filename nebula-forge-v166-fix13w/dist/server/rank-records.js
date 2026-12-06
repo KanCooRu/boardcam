@@ -25,17 +25,18 @@ const changed = () => response(409,{error:'다른 기기의 진행을 확인해 
 
 // Rankings follow the adventure itself. After a save is stored, the server replays the highest stage that
 // save claims with the saved character; the stage counts only if that character wins it. Power is the saved
-// character's own combat power. At most one check every 30 minutes per player and server process.
+// character's own combat power. At most one check every 30 minutes per player and server process; a character
+// still in its first few hundred stages moves fast, so it is checked every 5 minutes.
 // Checks never run inside the save request: they wait in one queue and run one at a time in the background,
 // so a busy minute cannot stack replays on top of each other.
-const ADOPT_EVERY_MS=30*60000,adoptedAt=new Map();
+const ADOPT_EVERY_MS=30*60000,ADOPT_YOUNG_MS=5*60000,ADOPT_YOUNG_STAGE=300,adoptedAt=new Map();
 const STAGE_REACH_S=90,BOSS_REACH_S=60;
 // The last campaign stage comes from the game rules (CAMPAIGN_LIMIT), read once per worker.
 let lastStage=0;
 export function campaignEnd(){return lastStage||=rankedAction(null,{action:'campaignLimit'})}
 const adoptQueue=new Map();let adoptRunning=false;
 export function queueAdventureRecord(db,owner,data,now=Date.now()){
- if(now-(adoptedAt.get(owner)||0)<ADOPT_EVERY_MS)return false;
+ if(now<(adoptedAt.get(owner)||0))return false;
  adoptQueue.delete(owner);adoptQueue.set(owner,{db,data,now});
  if(adoptQueue.size>20000)adoptQueue.delete(adoptQueue.keys().next().value);
  if(!adoptRunning){adoptRunning=true;setTimeout(drainAdoptions,0)}
@@ -51,11 +52,12 @@ async function drainAdoptions(){
  }finally{adoptRunning=false}
 }
 export async function adoptAdventureRecord(db,owner,data,now=Date.now()){
- if(now-(adoptedAt.get(owner)||0)<ADOPT_EVERY_MS)return null;
+ if(now<(adoptedAt.get(owner)||0))return null;
  let save;try{save=JSON.parse(data)}catch{return null}
  if(!save||typeof save!=='object'||save.testOnly||!professions.has(save.classId))return null;
- adoptedAt.set(owner,now);
- if(adoptedAt.size>100000)for(const [key,at] of adoptedAt)if(now-at>=ADOPT_EVERY_MS)adoptedAt.delete(key);
+ // adoptedAt holds the time of the next check.
+ adoptedAt.set(owner,now+(Number(save.maxStage)<ADOPT_YOUNG_STAGE?ADOPT_YOUNG_MS:ADOPT_EVERY_MS));
+ if(adoptedAt.size>100000)for(const [key,at] of adoptedAt)if(now>=at)adoptedAt.delete(key);
  const get=()=>db.prepare('SELECT stage,power,current_power FROM ranked_progress WHERE owner=?').bind(owner).first();
  let row=await get();
  if(!row){

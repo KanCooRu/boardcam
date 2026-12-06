@@ -459,7 +459,7 @@ const worldBoss = (() => {
    <div class="wb-result-body"><div class="wb-score"><span>이번 도전 피해</span><strong>${num(r.damage)}</strong></div><div class="wb-score"><span>역대 최고 피해</span><b>${num(r.best??best(OnlineService.snapshot()))}</b></div>
    ${r.endLevel?`<div class="wb-score"><span>시작 → 도달 레벨</span><b>${levelName(r.startLevel)} → ${levelName(r.endLevel)}</b></div><div class="wb-score"><span>다음 도전 시작</span><b>${levelName(r.nextLevel)}</b></div>`:''}
    ${!r.sweep?`<div class="wb-score"><span>인증 피해</span><b data-world-trial>${r.trialDamage?num(r.trialDamage):'미등록'}</b></div>`:''}
-   <div class="wb-loot-heading"><strong>${r.attempt?r.attempt+'회차 ':''}획득 보상</strong><small>${r.attempt?'보상 ×'+rewardWeights[r.attempt-1]+' · ':''}자동 지급 완료</small></div>
+   <div class="wb-loot-heading"><strong>${r.attempt?r.attempt+'회차 ':''}획득 보상</strong><small>${r.attempt?'보상 ×'+rewardWeights[r.attempt-1]+' · ':''}${typeof saveGuard!=='undefined'&&saveGuard.usesServer()&&!saveGuard.canTransact()?'서버 연결 후 자동 지급':'자동 지급 완료'}</small></div>
    ${Object.values(r.rewards||{}).some(v=>v>0)||r.coinRewards?.worldBoss>0?lootGrid(r.rewards,r.coinRewards?.worldBoss):'<p class="wb-note">이번 회차 보상은 이미 지급됐습니다.</p>'}
    <button class="wb-primary wb-ok" onclick="worldBoss.close()">확인</button></div></div></section>`;
   hydrateArt(dialog);dialog.querySelector('.wb-ok').focus({preventScroll:true});playSound('reward');
