@@ -1,6 +1,6 @@
-/* Nine consecutive 300-stage difficulties. Absolute IDs keep unlocks and gear intact. */
+/* Ten consecutive 300-stage difficulties (3,000 stages). Absolute IDs keep unlocks and gear intact. */
 'use strict';
-// Each difficulty reuses the ten regions. tint and aura distinguish the five later ones on the field.
+// Each difficulty reuses the ten regions. tint and aura distinguish the six later ones on the field.
 const CAMPAIGN_DIFFICULTIES=[
  {name:'노말',en:'NORMAL',color:'#8ec8ee',end:1},
  {name:'하드',en:'HARD',color:'#dcadf3',end:2.2},
@@ -10,7 +10,8 @@ const CAMPAIGN_DIFFICULTIES=[
  {name:'인페르노',en:'INFERNO',color:'#ffb347',end:11},
  {name:'카오스',en:'CHAOS',color:'#c08cff',end:14.5},
  {name:'어비스',en:'ABYSS',color:'#5fd4d0',end:19},
- {name:'이터널',en:'ETERNAL',color:'#ffe58a',end:25}
+ {name:'이터널',en:'ETERNAL',color:'#ffe58a',end:25},
+ {name:'셀레스티얼',en:'CELESTIAL',color:'#e6d6ff',end:33}
 ];
 const CAMPAIGN_TIER_STAGES=300,CAMPAIGN_LIMIT=CAMPAIGN_DIFFICULTIES.length*CAMPAIGN_TIER_STAGES,CAMPAIGN_NORMAL_BOSS_HP=260000000;
 // The last stage of the first four difficulties. Saves from before balance version 10 ended here,
@@ -47,16 +48,17 @@ function campaignHealthCurve(stage,anchors,ends){
 }
 const CAMPAIGN_ENDS=CAMPAIGN_DIFFICULTIES.map(t=>t.end);
 const MONSTER_DIFFICULTY=.9;
-// Balance version 10: Hell to Eternal (stages 1,201-2,700). Each row is one difficulty: how much
+// Balance version 10: Hell to Eternal (stages 1,201-2,700); version 11 adds Celestial (2,701-3,000). Each row is one difficulty: how much
 // tougher its first stage is than the last one before it, then the growth across each of its ten
 // regions (30 stages). Tuned with tests/campaign-longrun.cjs for free, monthly-pass and test-code
 // accounts (docs/balance-difficulties.md).
 const LATE_DIFFICULTY_HP=[
- [1.02,[1.024,1.039,1.049,1.047,1.051,1.058,1.062,1.066,1.065,1.063]],
- [1.02,[1.059,1.06,1.069,1.082,1.089,1.088,1.082,1.074,1.068,1.071]],
- [1.02,[1.063,1.061,1.054,1.05,1.049,1.042,1.044,1.046,1.041,1.04]],
- [1.02,[1.037,1.04,1.04,1.041,1.041,1.041,1.043,1.045,1.042,1.041]],
- [1.02,[1.04,1.04,1.042,1.045,1.045,1.041,1.039,1.038,1.035,1.033]]
+ [1.02,[1.0276,1.0448,1.0563,1.054,1.0586,1.0667,1.0713,1.0759,1.0747,1.0724]],
+ [1.02,[1.0472,1.048,1.0552,1.0656,1.0712,1.0704,1.0656,1.0592,1.0544,1.0568]],
+ [1.02,[1.0756,1.0732,1.0648,1.06,1.0588,1.0504,1.0528,1.0552,1.0492,1.048]],
+ [1.02,[1.0444,1.048,1.048,1.0492,1.0492,1.0492,1.0516,1.054,1.0504,1.0492]],
+ [1.02,[1.048,1.048,1.0504,1.054,1.054,1.0492,1.0468,1.0456,1.042,1.0396]],
+ [1.02,[1.042,1.0444,1.0468,1.0504,1.0504,1.0468,1.0444,1.0432,1.0408,1.0384]]
 ];
 function lateDifficultyAnchors(from){
  const out=[];let hp=from;
@@ -109,7 +111,7 @@ function normalizeCampaign(a){
  const tour=a.nightmareTour||{};
  a.nightmareTour={rounds:Math.floor(bounded(tour.rounds,0,Number.MAX_SAFE_INTEGER)),step:Math.floor(bounded(tour.step,0,10)),day:validAttendanceDate(tour.day)?tour.day:''};
  a.stageKills=Math.floor(bounded(a.stageKills,0,campaignKillsNeeded(a.stage)-1));
- if(old){a.enemyHp=0;a.stageKills=0}a.campaignVersion=2;a.campaignBalanceVersion=10;a.campaignCompleted=a.campaignCleared===CAMPAIGN_LIMIT;return a;
+ if(old){a.enemyHp=0;a.stageKills=0}a.campaignVersion=2;a.campaignBalanceVersion=11;a.campaignCompleted=a.campaignCleared===CAMPAIGN_LIMIT;return a;
 }
 // The nightmare pilgrimage walks the Nightmare region bosses. It opens when Nightmare 300 is cleared,
 // which was the end of the campaign before Hell was added, so every account that had it keeps it.
@@ -120,6 +122,15 @@ function openLateDifficulties(a){
  if(a.campaignCleared<CAMPAIGN_NIGHTMARE_END)return;
  a.maxStage=Math.max(a.maxStage,CAMPAIGN_NIGHTMARE_END+1);
  if(a.stage===CAMPAIGN_NIGHTMARE_END){a.stage=CAMPAIGN_NIGHTMARE_END+1;a.stageKills=0;a.enemyHp=0;a.stageBossAttempt=null;if(a.tactics)a.tactics.encounter=null}
+}
+// Balance version 11 adds Celestial after Eternal 300. A save that had finished Eternal (the old last stage) is
+// no longer complete: it waits at Celestial 1 with every record kept.
+const CAMPAIGN_ETERNAL_END=2700;
+function openCelestial(a){
+ if(a.campaignCleared<CAMPAIGN_ETERNAL_END)return;
+ a.maxStage=Math.max(a.maxStage,CAMPAIGN_ETERNAL_END+1);
+ if(a.stage===CAMPAIGN_ETERNAL_END){a.stage=CAMPAIGN_ETERNAL_END+1;a.stageKills=0;a.enemyHp=0;a.stageBossAttempt=null;if(a.tactics)a.tactics.encounter=null}
+ a.campaignCompleted=a.campaignCleared===CAMPAIGN_LIMIT;
 }
 // A save from balance version 8 keeps its records and unlocks. Its current stage moves back to
 // the hardest stage whose monsters are no tougher than the ones it was fighting before.
@@ -147,10 +158,11 @@ migrate=function(data){
   a.enemyHp=Math.ceil(campaignEnemyHp(a.stage)*Math.min(1,data.enemyHp/oldHp));
  }else if(version===8){
   relocateForBalance9(a);
- }else if(version!==9&&version!==10)a.enemyHp=0;
+ }else if(version!==9&&version!==10&&version!==11)a.enemyHp=0;
  if(!data?.campaignVersion){a.campaignVersion=0;a.campaignCleared=Math.min(CAMPAIGN_NIGHTMARE_END,Math.max(data?.stage||1,data?.maxStage||1)-1)}
  const result=normalizeCampaign(a);
- if(version!==10)openLateDifficulties(result);
+ if(version!==10&&version!==11)openLateDifficulties(result);
+ if(version!==11)openCelestial(result);
  return result;
 };
 stageText=function(stage=s.stage){const p=campaignPosition(stage);return p.name+' '+p.local};
@@ -195,6 +207,7 @@ encounterFor=function(stage,run=null){if(run)return beforeCampaignEncounter(stag
 MAIL_DEFINITIONS.push({id:'rebalance-157',title:'성장·스테이지 개편 보상',sender:'성운의 모루 운영 소식',date:'2026.11.25',body:'노말 100 이후의 몬스터 체력을 다시 맞추고, 하드 난이도부터 쓰는 성좌 각인을 열었습니다. 최고 기록과 해금은 그대로이며, 더 강해진 구간에 있던 기사님은 현재 전투력에 맞는 스테이지로 옮겨 드렸습니다. 개편 보상을 받아 주세요.',rewards:{gems:1000,starIron:300,forgeGuards:1}});
 GAME_NOTICES.unshift({id:'rebalance-157',date:'2026.11.25',tag:'밸런스',title:'성장·스테이지·보상 개편',body:'노말 100 이후 스테이지의 몬스터 체력을 성장 속도에 맞춰 다시 정했습니다. 노말 300을 클리어하면 성장 화면에 성좌 각인이 열립니다. 별철은 고대 무기고·오늘의 탑·임무에서 주로 얻고, 장비 분해는 레전드 등급부터 별철을 줍니다. 월드보스 다이아와 탐험대 스킨 코인을 줄이고 시즌 패스·탑 누적 층 보상을 늘렸습니다. 방지권 없이 무기가 파괴되면 무기 잔해가 쌓이며 30개를 방지권 1장으로 바꿉니다.'});
 GAME_NOTICES.unshift({id:'difficulties-2700',date:'2026.12.05',tag:'업데이트',title:'새 난이도 다섯 개 · 헬부터 이터널까지',body:'나이트메어 다음에 헬·인페르노·카오스·어비스·이터널 난이도가 열려 전체 2,700스테이지가 되었습니다. 노말~나이트메어의 몬스터는 그대로이며, 나이트메어 300을 이미 클리어했다면 헬 1에서 바로 이어집니다. 악몽 순례도 그대로 이용할 수 있습니다. 성좌 각인은 하루 1개씩 차오르는 별빛(최대 60개)을 함께 쓰고, 유물·동료의 최대 레벨은 클리어한 난이도마다 높아집니다. 이미 올린 레벨은 그대로입니다.'});
+GAME_NOTICES.unshift({id:'difficulty-celestial',date:'2026.12.06',tag:'업데이트',title:'열 번째 난이도 · 셀레스티얼',body:'이터널 다음에 셀레스티얼 난이도가 열려 전체 3,000스테이지가 되었습니다. 앞 난이도의 몬스터는 그대로이며, 이터널 300을 이미 클리어했다면 셀레스티얼 1에서 바로 이어집니다.'});
 let balanceMoveTold=false;
 const beforeCampaignBattle=paintBattle;
 paintBattle=function(){beforeCampaignBattle();

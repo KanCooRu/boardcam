@@ -92,4 +92,4 @@ check('balance 9 keeps stages 1-100, and a version 8 save keeps its records whil
  if(campaignEnemyHp(moved.stage)>campaignEnemyHp(449,NORMAL_HP_ANCHORS)||moved.balanceMoved.from!==450)return false;
  const again=migrate(JSON.parse(JSON.stringify(moved)));
  const early=migrate({classId:'warrior',stage:80,maxStage:80,campaignCleared:79,campaignVersion:2,campaignBalanceVersion:8});
- return again.stage===moved.stage&&again.campaignBalanceVersion===10&&early.stage===80&&!early.balanceMoved;`);
+ return again.stage===moved.stage&&again.campaignBalanceVersion===11&&early.stage===80&&!early.balanceMoved;`);

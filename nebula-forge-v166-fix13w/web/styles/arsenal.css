@@ -1,0 +1,54 @@
+/* Expedition tab, weapon bag and arsenal windows. Sized to fit one phone screen. */
+.xp-head,.ar-head{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.xp-head small,.ar-head small{margin-left:auto;color:var(--muted);font-size:12px}
+.xp-stamina{display:flex;align-items:center;gap:5px;font-size:14px}.xp-stamina b{color:#9fe3ff;font-size:16px}
+.xp-stamina img,.xp-links img,.xp-auto img,.ar-mats img,.xp-loot img{width:20px;height:20px;object-fit:contain;flex:none}
+.xp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.xp-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 0 6px;border:1px solid #8a6a4a66;border-radius:10px;background:#16112287;overflow:hidden;color:inherit;min-height:0}
+.xp-card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.xp-card b{font-size:12px;line-height:1.2;padding:0 3px;text-align:center}.xp-card small{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:3px}
+.xp-card.on{border-color:#f1c986;box-shadow:0 0 0 1px #f1c98666 inset}.xp-card.locked img{filter:grayscale(.85) brightness(.55)}
+.xp-tiers{margin:8px 0 6px}.xp-tiers button[disabled]{opacity:.5}
+.xp-detail{display:grid;gap:6px}
+.xp-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center;font-size:12px;color:var(--muted)}
+.xp-facts span{padding:5px 2px;border-radius:8px;background:#1d1630c9}.xp-facts b{display:block;color:var(--ink);font-size:14px}
+.xp-odds{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:12px}
+.xp-actions{margin-top:8px}.xp-actions .gold-button{flex:1.4}
+.xp-auto{display:flex;align-items:center;justify-content:center;gap:5px}.xp-auto.on{border-color:#7ed4a7;color:#bff3d6;background:#17332a}
+.xp-links{margin-top:6px}.xp-links button{display:flex;align-items:center;justify-content:center;gap:5px;flex:1}
+.xp-result-head{text-align:center;margin-bottom:6px}.xp-result-head b{display:block;font-size:20px}.xp-result-head.win b{color:#f6d38d}.xp-result-head.lose b{color:#c9a0a8}
+.xp-result-head small{color:var(--muted)}
+.xp-flash{display:flex;justify-content:center;margin:-4px 0 4px}.xp-flash img{width:120px;height:120px;object-fit:contain;animation:xpFlash 1.6s ease-out both}
+@keyframes xpFlash{0%{transform:scale(.4);opacity:0}30%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}
+.xp-loot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:13px;margin-bottom:8px}.xp-loot span{display:flex;align-items:center;gap:3px}
+.xp-loot .ico,.xp-loot svg{width:20px;height:20px}
+.xp-log{display:grid;gap:5px}.xp-log>div{display:grid;grid-template-columns:1fr auto;gap:2px 6px;padding:7px 9px;border-radius:9px;background:#1b1529d6;font-size:13px}
+.xp-log>div.lose{opacity:.7}.xp-log small{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.xp-log em{font-style:normal}
+.bag-kinds{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px;padding:3px;border-radius:10px;background:#120d1ccc}
+.bag-kinds button{padding:7px 4px;border-radius:8px;border:0;background:transparent;color:var(--muted);font-weight:700}.bag-kinds button.active{background:#3a2a52;color:var(--ink)}
+.ar-worn-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.ar-worn-row .ar-tile b{display:none}.ar-worn-row .ar-tile{min-height:48px;padding:3px}
+.ar-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 3px;border:1px solid color-mix(in srgb,var(--grade,#888) 70%,transparent);border-radius:9px;
+ background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--grade,#888) 26%,transparent),#140f20 70%);color:inherit;min-width:0}
+.ar-tile.empty{border-style:dashed;border-color:#ffffff22;background:#140f2099;justify-content:center}.ar-tile.empty b{display:block!important;font-size:11px;color:var(--muted);font-weight:500}
+.ar-tile.named{box-shadow:0 0 0 1px #f8e3a455 inset,0 0 8px #f1c98633}
+.ar-tile img{width:100%;max-width:56px;aspect-ratio:1;object-fit:contain}
+.ar-tile b{font-size:11px;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ar-dots{display:flex;gap:2px}.ar-dots i{width:6px;height:6px;border-radius:50%}
+.ar-tile em{position:absolute;font-style:normal;font-size:10px;line-height:1;padding:2px 3px;border-radius:5px;background:#000a}
+.ar-worn{top:3px;left:3px;color:#a6f0c6}.ar-lock{top:3px;right:3px}.ar-plus{bottom:3px;right:3px;color:#f6d38d}
+.ar-lock ui-mark,.ar-lock svg{width:10px;height:10px}
+.ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px}
+.ar-mats{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 10px;font-size:12px;margin:7px 0}.ar-mats span{display:flex;align-items:center;gap:3px}
+.ar-hero{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;background:radial-gradient(circle at 20% 50%,color-mix(in srgb,var(--grade) 30%,transparent),#140f20 65%)}
+.ar-hero>img{width:84px;height:84px;object-fit:contain;flex:none}
+.ar-hero b{display:block;font-size:17px;color:var(--grade)}.ar-hero small{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px}
+.ar-ring{width:18px;height:18px}
+.ar-spec{margin:8px 0 4px;font-size:13px}.ar-spec b{color:#f6d38d}
+.ar-lines{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.ar-lines li{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:#1b1529d6;font-size:13px}.ar-lines li small{margin-left:auto;font-size:11px}
+.ar-lines img{width:20px;height:20px;object-fit:contain}
+.ar-res{display:flex;align-items:center;gap:5px;font-size:12px;margin:5px 0 0}.ar-res img{width:20px;height:20px}.ar-res b{color:#f6d38d}
+.ar-named{margin-top:7px;padding:7px 9px;border:1px solid #f1c98655;border-radius:9px;background:#221a14b0;font-size:12px}
+.ar-named b{color:#f6d38d}.ar-named p{margin:2px 0;color:var(--muted)}.ar-named p.on{color:#bff3d6}.ar-named p:nth-of-type(1){color:var(--ink)}
+@media (max-width:360px){.xp-card b{font-size:11px}.xp-facts{font-size:11px}.ar-grid{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}}

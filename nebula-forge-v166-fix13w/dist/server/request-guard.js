@@ -40,7 +40,7 @@ export const charge=(owner,kind)=>budgetsOff?0:spend(owner,kind);
 export const tooMany=wait=>answer(429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',retryAfterMs:wait*1000},{'Retry-After':String(wait)});
 const HEAVY=new Set(['/api/arena/duel','/api/trial/finish','/api/community/worldboss']);
 const BOARDS=new Set(['/api/rankings','/api/guild/list','/api/guild/me','/api/trial/ranking','/api/community/roster','/api/community/arena','/api/community/worldboss']);
-const COMMANDS=new Set(['/api/forge/enhance','/api/forge/craft','/api/draw','/api/shop/buy','/api/reward/claim','/api/trial/start','/api/trial/claim','/api/guild/donate']);
+const COMMANDS=new Set(['/api/forge/enhance','/api/forge/craft','/api/draw','/api/shop/buy','/api/reward/claim','/api/trial/start','/api/trial/claim','/api/guild/donate','/api/arsenal']);
 // Save and command bodies are read (and limited) by their own routes.
 const STREAMED=new Set(['/api/save',...COMMANDS,...HEAVY].filter(path=>path!=='/api/community/worldboss'));
 function budgetOf(path,method,request){

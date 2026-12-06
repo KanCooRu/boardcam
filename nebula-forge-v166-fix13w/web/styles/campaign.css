@@ -10,6 +10,7 @@ body :is(#screenContent,#content) .campaign-difficulty-tabs>button.active{box-sh
 #battle[data-difficulty=chaos]{--difficulty-wash:linear-gradient(#a04cff70,#3b0f7a8c);--difficulty-shade:linear-gradient(#14052a00 40%,#1a0638b0);--difficulty-boss:1.07}
 #battle[data-difficulty=abyss]{--difficulty-wash:linear-gradient(#22c4bc66,#0a3a5a99);--difficulty-shade:linear-gradient(#02101e40,#020c18c0);--difficulty-boss:1.09}
 #battle[data-difficulty=eternal]{--difficulty-wash:linear-gradient(#ffe48ab0,#d49a2ab8);--difficulty-shade:radial-gradient(ellipse at 50% 20%,#fff6d040,#3a280800 60%);--difficulty-boss:1.12}
+#battle[data-difficulty=celestial]{--difficulty-wash:linear-gradient(#d9c4ffa8,#8f9cf0b0);--difficulty-shade:radial-gradient(ellipse at 50% 15%,#fbf6ff4d,#1c164000 62%);--difficulty-boss:1.15}
 #battle[data-difficulty] .landscape::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:var(--difficulty-wash);mix-blend-mode:color}
 #battle[data-difficulty] .landscape::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:var(--difficulty-shade)}
 #battle[data-difficulty] .actor.world-creature{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--difficulty-accent) 80%,transparent)) drop-shadow(0 9px 5px #08122199)}

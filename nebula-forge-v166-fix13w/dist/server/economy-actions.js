@@ -15,7 +15,7 @@ import {queueAdventureRecord} from './rank-records.js';
 const routes=new Map([
  ['/api/forge/enhance','forge'],['/api/draw','draw'],['/api/shop/buy','shop'],['/api/reward/claim','claim'],
  ['/api/trial/start','trialStart'],['/api/trial/finish','trialFinish'],['/api/trial/claim','trialClaim'],['/api/guild/donate','guildDonate'],['/api/arena/duel','arenaDuel'],
- ['/api/forge/craft','craft']
+ ['/api/forge/craft','craft'],['/api/arsenal','arsenal']
 ]);
 export const economyPath=path=>routes.has(path);
 const reply=(status,value,headers={})=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store',...headers}});
@@ -98,6 +98,28 @@ function parseCommand(kind,input,headers){
     body={count:input.count};
    }
    break;
+  case 'arsenal':{
+   // Expedition runs and the weapon bag. The server rolls every drop; a request names only what to do.
+   const id=value=>typeof value==='string'&&/^[a-z0-9]{1,40}$/.test(value);
+   switch(input.op){
+    case 'start':
+     if(!Number.isInteger(input.d)||input.d<0||input.d>7||!Number.isInteger(input.t)||input.t<0||input.t>4)return null;
+     body={op:'start',d:input.d,t:input.t};break;
+    case 'finish':
+     if(!/^[0-9a-f]{16}$/.test(String(input.run))||typeof input.win!=='boolean')return null;
+     body={op:'finish',run:input.run,win:input.win};break;
+    case 'equip':if(!id(input.id))return null;body={op:'equip',id:input.id};break;
+    case 'unequip':
+     if(!(['warrior','shadow','paladin','mage','archer'].includes(input.slot)||Number.isInteger(input.slot)&&input.slot>=1&&input.slot<=6))return null;
+     body={op:'unequip',slot:input.slot};break;
+    case 'lock':if(!id(input.id)||typeof input.on!=='boolean')return null;body={op:'lock',id:input.id,on:input.on};break;
+    case 'dismantle':
+     if(!Array.isArray(input.ids)||input.ids.length<1||input.ids.length>50||!input.ids.every(id)||new Set(input.ids).size!==input.ids.length)return null;
+     body={op:'dismantle',ids:[...input.ids]};break;
+    default:return null;
+   }
+   break;
+  }
   case 'shop':
    if(!stringId(input.itemId,70))return null;
    body={itemId:input.itemId};break;
@@ -196,6 +218,16 @@ async function serverFacts(db,owner,kind,body,state,now,options){
   default:return {};
  }
 }
+// A legend weapon or a named piece is announced in the world chat under the finder's name. The text is the
+// server's own: the dungeon and item names come from the game rules, never from the request.
+const ARSENAL_PLACES=['망각의 병기 묘역','잿불 제련소','서리왕의 무덤'];
+function arsenalAnnouncements(db,owner,result,now){
+ const found=(Array.isArray(result.announce)?result.announce:[]).filter(row=>typeof row?.id==='string'&&typeof row.name==='string').slice(0,2);
+ if(!found.length)return undefined;
+ const place=ARSENAL_PLACES[result.d]||'원정';
+ return ()=>found.map((row,i)=>db.prepare(`INSERT INTO chat_messages(channel,sender,recipient,guild_key,nonce,body,portrait,sent_at)
+  VALUES('world',?,NULL,NULL,?,?,0,?) ON CONFLICT(sender,nonce) DO NOTHING`).bind(owner,'arsenal-'+row.id,`[원정] ${place}에서 [${row.name}] 획득`.slice(0,200),now+i));
+}
 async function matchesAutosave(db,owner,command,save){
  const previous=command.progress?.previousHash;
  if(!previous||!save||save.revision!==command.expected+1)return false;
@@ -248,6 +280,7 @@ async function settle(db,owner,kind,command,save,options={}){
    const facts=await serverFacts(db,owner,kind,command.body,record.state,now,options);
    resolved=rankedAction(record,{action:'economy',kind,input:command.body,meta:{...command.meta,...facts,server:true,...(activity?{activity}:{})}},now);
    // Automatic crafting sends a request every few seconds. Only its latest receipts can still be asked for again.
+   if(kind==='arsenal'&&resolved.result?.op==='finish'&&resolved.result.loot)resolved.statements=arsenalAnnouncements(db,owner,resolved.result,now);
    if(kind==='craft')resolved.statements=token=>[db.prepare(`DELETE FROM player_action_receipts WHERE owner=? AND revision<? AND command LIKE '["craft",%'`)
     .bind(owner,token.revision-CRAFT_RECEIPTS)];
   }

@@ -94,20 +94,27 @@ assert(inflated<=real.campaignCleared+1,'an inflated claim never ranks above the
 console.log('PASS the evidence player ranks its cleared stage '+real.campaignCleared+'; an inflated claim of 120 gets '+inflated);
 
 
-// Nine difficulties: the board follows the campaign to stage 2,700. A finished version 9 save (Nightmare 300,
-// grown with every currency at 100,000) claims Hell and then Eternal stages; each counts once its replay wins.
-assert.equal(campaignEnd(),2700,'the server reads the last stage from the game rules');
+// Ten difficulties: the board follows the campaign to stage 3,000. A finished version 9 save (Nightmare 300,
+// grown with every currency at 100,000) claims Hell, Eternal and then Celestial stages; each counts once its replay wins.
+assert.equal(campaignEnd(),3000,'the server reads the last stage from the game rules');
 sql.prepare('INSERT INTO nicknames VALUES(?,?,?)').run('late','후반기사','후반기사');
 const veteran=JSON.parse(readFileSync(new URL('./evidence/player-stage1200-v9.json',import.meta.url),'utf8'));
 assert.equal((await adoptAdventureRecord(db,'late',JSON.stringify(veteran),now)).stage,1200);
 const hell={...structuredClone(veteran),campaignCleared:1500,maxStage:1501,stage:1501};
 assert.equal((await adoptAdventureRecord(db,'late',JSON.stringify(hell),now+31*60000)).stage,1500);
-const eternal={...structuredClone(veteran),campaignCleared:2700,maxStage:2700,stage:2700,campaignCompleted:true};
+// Late stages need a later build: the same knight with every constellation star engraved (300).
+const lateBuild={...structuredClone(veteran),constellation:300,constellationStars:Array(15).fill(20)};
+const eternal={...structuredClone(lateBuild),campaignCleared:2700,maxStage:2701,stage:2701};
 assert.equal((await adoptAdventureRecord(db,'late',JSON.stringify(eternal),now+62*60000)).stage,2700);
-assert.equal(row('late').stage,2700);
-const beyond={...structuredClone(veteran),campaignCleared:9999,maxStage:9999,stage:9999};
-assert.equal((await adoptAdventureRecord(db,'late',JSON.stringify(beyond),now+93*60000)).stage,2700,'nothing ranks past the last stage');
-console.log('PASS rankings accept the new difficulties up to stage 2,700 and no further');
+// Past the old 2,700 check of the ranking table (drizzle 0019 moves it to 3,000).
+const celestial={...structuredClone(lateBuild),campaignCleared:3000,maxStage:3000,stage:3000,campaignCompleted:true};
+// What the replay wins past the old 2,700 check must be stored.
+const celestialStage=(await adoptAdventureRecord(db,'late',JSON.stringify(celestial),now+93*60000)).stage;
+assert(celestialStage>2700&&celestialStage<=3000,'Celestial stage '+celestialStage);
+assert.equal(row('late').stage,celestialStage);
+const beyond={...structuredClone(lateBuild),campaignCleared:9999,maxStage:9999,stage:9999};
+assert.equal((await adoptAdventureRecord(db,'late',JSON.stringify(beyond),now+124*60000)).stage<=3000,true,'nothing ranks past the last stage');
+console.log('PASS rankings accept the new difficulties up to stage 3,000 and no further');
 // The save allowance lets the same player carry on into Hell: thirty new stages in one upload are kept as played.
 {
  const {limitUpload}=await import('../dist/server/progress-limits.js');

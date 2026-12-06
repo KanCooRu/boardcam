@@ -103,7 +103,8 @@ function installSimulation() {
     auditReloads++;
   }
   function snapshot(){
-    return {cp:Math.round(combatPower()),constellation:constellationLevel(),plus:s.weapons?.[s.classId]?.plus,pets:Object.values(s.pets||{}).reduce((a,b)=>a+b,0),costumes:s.costumes.length,gems:s.gems,starIron:s.starIron,stones:s.stones,best:s.maxStage,cleared:s.campaignCleared,stage:s.stage,power:power(),health:health(),gold:s.gold,
+    const ab=typeof arsenalOf==='function'?arsenalOf(s):null,aw=ab?.items?.[ab.equip?.[s.classId]];
+    return {cp:Math.round(combatPower()),arsenal:ab?[aw?aw.g:-1,Object.keys(ab.named||{}).length,ab.cleared]:null,constellation:constellationLevel(),plus:s.weapons?.[s.classId]?.plus,pets:Object.values(s.pets||{}).reduce((a,b)=>a+b,0),costumes:s.costumes.length,gems:s.gems,starIron:s.starIron,stones:s.stones,best:s.maxStage,cleared:s.campaignCleared,stage:s.stage,power:power(),health:health(),gold:s.gold,
       goldPerKill:campaignKillGold(),nextAttackCost:statCost(0),stats:[...s.stats],forge:s.forgeLevel,crafted:s.crafted,
       gear:s.gear.filter(g=>s.equipped[g.p]===g.id).sort((a,b)=>a.p-b.p).map(g=>[g.r,gearEnhancement(g)]),skillLevels:classSkillIds().map(k=>s.skills[k]||0),relics:[...s.relics],deaths,timeouts,hpFailures};
   }
@@ -279,6 +280,31 @@ function installSimulation() {
       if(config.mode==='route' && (deaths||timeouts||hpFailures))break;
     }
   }
+  // ARSENAL=1: the day's expedition stamina is spent on the hardest tier the character clears in two minutes,
+  // through the shipped rule (the server's own), and the best weapon and named pieces are worn.
+  const arsenalStats={runs:0,weapons:[0,0,0,0,0],named:0};
+  function simArsenal(){
+    if(typeof economyArsenalRule!=='function')return;
+    statsCache.clear();
+    for(let guard=0;guard<60;guard++){
+      let pick=null;
+      for(let d=ARSENAL_DUNGEONS.length-1;d>=0&&!pick;d--)for(let t=EXPEDITION_TIERS.length-1;t>=0;t--){
+        if(expeditionOpen(s,d,t)&&expeditionTotalHp(d,t)<=combatPower()*120){pick={d,t};break}
+      }
+      if(!pick||arsenalStamina(arsenalOf(s),clock)<EXPEDITION_TIERS[pick.t][1])break;
+      const run=economyArsenalRule(s,{op:'start',...pick},Math.random,clock);
+      const r=economyArsenalRule(s,{op:'finish',run:run.run,win:true},Math.random,clock+60000);
+      arsenalStats.runs++;
+      for(const item of r.loot?.items||[]){if(item.ns)arsenalStats.named++;else arsenalStats.weapons[item.g]++}
+    }
+    const book=arsenalOf(s),score=item=>item.g*100+(item.ns?50:0)+item.st*10+(item.l||[]).reduce((n,[k,v])=>n+([0,3,1,2].includes(k)?v:0),0);
+    const mine=Object.values(book.items).filter(item=>item.job===s.classId).sort((a,b)=>score(b)-score(a));
+    if(mine[0])economyArsenalRule(s,{op:'equip',id:mine[0].id},Math.random,clock);
+    for(let p=1;p<=6;p++){const best=Object.values(book.items).filter(item=>item.p===p).sort((a,b)=>score(b)-score(a))[0];if(best)economyArsenalRule(s,{op:'equip',id:best.id},Math.random,clock)}
+    const spare=Object.values(book.items).filter(item=>!arsenalWorn(book,item.id)&&!item.ns&&item.g<=2).map(item=>item.id);
+    for(let i=0;i<spare.length;i+=50)economyArsenalRule(s,{op:'dismantle',ids:spare.slice(i,i+50)},Math.random,clock);
+    statsCache.clear();
+  }
   return {
     day(day){
       if(day>1){
@@ -291,6 +317,7 @@ function installSimulation() {
         checkpoint();heroCurrentHp=health();
       }
       if(config.stipend)stipend(day);
+      if(config.arsenal)simArsenal();
       routines();grow();
       if(config.orderAudit){
         s.speed=config.speed;
@@ -301,14 +328,14 @@ function installSimulation() {
     },
     block(seconds){runSession(seconds);return {stage:s.stage,done:s.campaignCompleted,deaths,timeouts,hpFailures};},
     result(){return {config:{...config,restore:undefined},days,firstDay,clears,bossTries,deaths,timeouts,hpFailures,
-      orders,simulatedActiveSeconds:active/1000,reloads:auditReloads,final:snapshot(),completed:s.campaignCompleted,dungeonAttempts,dungeonWins};},
+      orders,arsenal:arsenalStats,simulatedActiveSeconds:active/1000,reloads:auditReloads,final:snapshot(),completed:s.campaignCompleted,dungeonAttempts,dungeonWins};},
     samples(){return samples;},
     saveState(){return JSON.parse(JSON.stringify(s));}
   };
 }
 const cfg={orderAudit:process.env.ORDER_AUDIT==='1',mode:process.env.MODE||'career',cls:process.env.CLASS||'warrior',seed:+(process.env.SEED||1),speed:+(process.env.SPEED||2),
   days:+(process.env.DAYS||90),minutes:+(process.env.MINUTES||15),strength:+(process.env.STRENGTH||1),
-  attackScale:+(process.env.ATTACK_STEP_SCALE||1),weapon:process.env.WEAPON==='1',stipend:process.env.STIPEND==='1',profile:process.env.PROFILE||'f2p',stage:+(process.env.STAGE||0),uncached:process.env.UNCACHED==='1'};
+  attackScale:+(process.env.ATTACK_STEP_SCALE||1),weapon:process.env.WEAPON==='1',stipend:process.env.STIPEND==='1',arsenal:process.env.ARSENAL==='1',profile:process.env.PROFILE||'f2p',stage:+(process.env.STAGE||0),uncached:process.env.UNCACHED==='1'};
 if(process.env.RESTORE)cfg.restore=JSON.parse(fs.readFileSync(process.env.RESTORE,'utf8'));
 ctx.config=cfg;
 const sim=vm.runInContext('('+installSimulation.toString()+')()',ctx);

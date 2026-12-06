@@ -1,0 +1,169 @@
+// Arsenal screens: the expedition tab of the dungeon menu, the weapon tab of the bag and their windows.
+'use strict';
+
+FEATURE_GATES.expedition={stage:60,name:'원정',go:()=>navigate('dungeon','expedition')};
+SCREEN_TABS.dungeon.splice(1,0,['expedition','원정']);
+const featureForDungeonBeforeArsenal=featureForDungeon;
+featureForDungeon=function(key){return key==='expedition'?'expedition':featureForDungeonBeforeArsenal(key)};
+SCREEN_GUIDES.dungeon.push(
+ ['원정','던전과 난이도를 고른 뒤 입장합니다. 웨이브 3번·정예·보스를 쓰러뜨리면 골드·재료·장비를 받고, 35% 확률로 내 직업 무기가 나옵니다. 행동력은 하루 300이며 매일 09:00에 다시 찹니다.'],
+ ['자동 원정','켜 두면 같은 던전·난이도를 반복합니다. 게임을 켜 둔 동안만 돌고, 행동력이 모자라거나 포기하면 멈춥니다.'],
+ ['네임드','원정 던전마다 7부위 세트가 있습니다. 같은 던전에서 300판 동안 나오지 않으면 다음 판에 반드시 나옵니다.']);
+SCREEN_GUIDES.character.push(
+ ['무기 가방','원정에서 얻은 무기와 네임드 장비를 모아 둡니다. 최대 100개, 가득 차면 새로 얻은 무기는 자동으로 분해됩니다.'],
+ ['성흔','무기마다 무작위 능력치 3줄이 붙습니다. 한 무기에 같은 색이 2줄이면 작은 보너스, 3줄이면 공명 효과가 켜집니다.']);
+SECTION_HELP['dungeon/expedition']=[['.xp-head','dungeon',['원정','자동 원정','네임드']]];
+SECTION_HELP['popup/arsenal']=[['','character',['무기 가방','성흔']]];
+
+// Expedition tab -------------------------------------------------------------------------------------------
+function expeditionRefill(now=Date.now()){
+ const next=new Date(now);next.setUTCHours(24,0,0,0);
+ const left=Math.max(0,Math.ceil((next-now)/60000));
+ return Math.floor(left/60)+'시간 '+left%60+'분';
+}
+function arsenalGradeOdds(t){
+ return EXPEDITION_TIERS[t][2].slice(0,4).map((n,g)=>`<span style="color:${ARSENAL_GRADES[g].color}">${ARSENAL_GRADES[g].name} ${n}%</span>`).join('');
+}
+function expeditionScreenMarkup(){
+ const book=arsenalOf(),stamina=arsenalStamina(book),pick=expeditionPick;
+ if(!expeditionOpen(s,pick.d,0))pick.d=0;
+ if(!expeditionOpen(s,pick.d,pick.t))pick.t=Math.min(pick.t,book.cleared[ARSENAL_DUNGEONS[pick.d].key]||0);
+ const x=ARSENAL_DUNGEONS[pick.d],tier=EXPEDITION_TIERS[pick.t],pity=book.pity[x.key]||0,running=dungeonRun?.mode==='expedition';
+ const cards=ARSENAL_DUNGEONS.map((row,d)=>{
+  const open=expeditionOpen(s,d,0),on=d===pick.d;
+  return `<button class="xp-card ${on?'on':''} ${open?'':'locked'}" onclick="pickExpedition(${d},-1)" aria-pressed="${on}">
+   <img src="./assets/arsenal/expedition/${row.key}-card.webp" alt="" loading="lazy"><b>${row.name}</b><small>${open?NAMED_SETS[row.set].name+' 세트':lockMark()+'STAGE '+row.stage}</small></button>`;
+ }).join('');
+ const tiers=EXPEDITION_TIERS.map((row,t)=>{
+  const open=expeditionOpen(s,pick.d,t);
+  return `<button class="${t===pick.t?'active':''}" ${open?'':'disabled'} onclick="pickExpedition(${pick.d},${t})">${open?'':lockMark()}${row[0]}</button>`;
+ }).join('');
+ const needed=expeditionOpen(s,pick.d,0)?expeditionRecommended(pick.d,pick.t):0;
+ const block=running?'원정 중':expeditionBlock(pick.d,pick.t);
+ return `<div class="xp-head"><span class="xp-stamina"><img src="./assets/arsenal/expedition/stamina.webp" alt="">행동력 <b>${stamina}</b>/${EXPEDITION_STAMINA}</span><small>충전까지 ${expeditionRefill()}</small>${sectionHelpButton('dungeon/expedition',0)}</div>
+ <div class="xp-cards">${cards}</div>
+ <div class="filter-chips xp-tiers">${tiers}</div>
+ <div class="xp-detail">
+  ${needed?recommendedPowerHTML(needed):`<p class="small">${featureLockText('expedition').replace('60',x.stage)}</p>`}
+  <div class="xp-facts"><span>행동력 <b>${tier[1]}</b></span><span>무기 <b>35%</b></span><span>네임드 <b>${tier[3]}%</b></span><span>천장 <b>${pity}</b>/${EXPEDITION_PITY}</span></div>
+  <div class="xp-odds">${arsenalGradeOdds(pick.t)}</div>
+ </div>
+ <div class="action-row xp-actions">
+  <button class="gold-button" ${block?'disabled':''} onclick="startExpedition()">${block||'입장 · 행동력 '+tier[1]}</button>
+  <button class="xp-auto ${expeditionAuto?'on':''}" aria-pressed="${expeditionAuto}" onclick="toggleExpeditionAuto()"><img src="./assets/arsenal/expedition/auto.webp" alt="">자동 원정 ${expeditionAuto?'켜짐':'꺼짐'}</button>
+ </div>
+ <div class="action-row xp-links"><button class="muted-button" onclick="openMenu('expeditionLog')"><img src="./assets/arsenal/expedition/log.webp" alt="">원정 기록</button><button class="muted-button" onclick="openArsenalBag()"><img src="./assets/arsenal/ui/bag-weapons.webp" alt="">무기 가방 ${arsenalWeaponCount(book)}/${ARSENAL_CAPACITY}</button></div>`;
+}
+function pickExpedition(d,t){
+ if(!Number.isInteger(d)||!ARSENAL_DUNGEONS[d])return;
+ if(!expeditionOpen(s,d,0)){notice('STAGE '+ARSENAL_DUNGEONS[d].stage+' 클리어 시 열립니다');return}
+ expeditionPick={d,t:t<0?Math.min(expeditionPick.t,arsenalOf().cleared[ARSENAL_DUNGEONS[d].key]||0):t};
+ renderScreen();
+}
+function toggleExpeditionAuto(){
+ expeditionAuto=!expeditionAuto;
+ if(expeditionAuto&&!dungeonRun)startExpedition();
+ if(activeScreen==='dungeon')renderScreen();
+}
+const dungeonScreenBeforeArsenal=dungeonScreen;
+dungeonScreen=function(){return screenTab==='expedition'?expeditionScreenMarkup():dungeonScreenBeforeArsenal()};
+
+// Results and records --------------------------------------------------------------------------------------
+function arsenalTile(item,action){
+ const g=ARSENAL_GRADES[item.g],book=arsenalOf(),worn=arsenalWorn(book,item.id);
+ const dots=(item.l||[]).map(([, ,c])=>`<i style="background:${STIGMA_COLORS[c][2]}"></i>`).join('');
+ return `<button class="ar-tile ${item.ns?'named':''}" style="--grade:${g.color}" onclick="${action||`openMenu('arsenalItem','${item.id}')`}">
+  <img src="${arsenalArt(item)}" alt="" loading="lazy"><b>${arsenalName(item)}</b><span class="ar-dots">${dots}</span>
+  ${worn?'<em class="ar-worn">장착</em>':''}${item.lk?'<em class="ar-lock">'+lockMark()+'</em>':''}${item.plus?'<em class="ar-plus">+'+item.plus+'</em>':''}</button>`;
+}
+function expeditionResultPopup(){
+ const r=expeditionLast;
+ if(!r)return '<p>원정 기록이 없습니다.</p>';
+ const x=ARSENAL_DUNGEONS[r.d],head=`<div class="xp-result-head ${r.win?'win':'lose'}"><b>${r.win?'원정 성공':'원정 실패'}</b><small>${x?.name||''} · ${EXPEDITION_TIERS[r.t]?.[0]||''}</small></div>`;
+ if(!r.win||!r.loot)return head+'<p class="small">전투력을 올리거나 낮은 난이도로 다시 도전해 보세요.</p><div class="action-row"><button class="gold-button" onclick="dismissPopup()">확인</button></div>';
+ const l=r.loot,items=l.items||[];
+ const best=items.some(item=>item.ns)?'named':items.some(item=>item.g>=3)?'legend':'';
+ return head+(best?`<div class="xp-flash ${best}"><img src="./assets/arsenal/fx/${best}-drop.webp" alt=""></div>`:'')+
+  `<div class="xp-loot"><span>${art('coin')}골드 ${compact(l.gold)}</span><span>경험치 ${compact(l.xp)}</span><span><img src="./assets/arsenal/items/star-ingot.webp" alt="">운철 ${l.mats.ingot}</span><span><img src="./assets/arsenal/items/refine-stone.webp" alt="">정제석 ${l.mats.stone}</span><span><img src="./assets/arsenal/items/crystal-${l.mats.crystal}.webp" alt="">결정 1</span>${l.gear?`<span>${gearArt(l.gear)}${PARTS[l.gear.p]} ${RAR[l.gear.r]}</span>`:''}</div>`+
+  (items.length?`<div class="ar-grid">${items.map(item=>arsenalTile(item)).join('')}</div>`:'<p class="small">이번 판에는 무기가 나오지 않았습니다.</p>')+
+  (l.overflow?.length?`<p class="small">무기 가방이 가득 차 ${l.overflow.length}개를 자동 분해했습니다.</p>`:'')+
+  `<div class="action-row"><button class="muted-button" onclick="dismissPopup()">닫기</button><button class="gold-button" onclick="dismissPopup();startExpedition(${r.d},${r.t})">다시 입장</button></div>`;
+}
+function expeditionLogPopup(){
+ const book=arsenalOf();
+ if(!book.log.length)return '<div class="empty-state">아직 원정 기록이 없습니다.</div>';
+ return `<div class="xp-log">${book.log.map(e=>{
+  const x=ARSENAL_DUNGEONS[e.d],names=(e.items||[]).map(id=>book.items[id]).filter(Boolean);
+  return `<div class="${e.win?'win':'lose'}"><b>${x?.name||''} · ${EXPEDITION_TIERS[e.t]?.[0]||''}</b><span>${e.win?'성공 · 골드 '+compact(e.gold||0):'실패'}</span>${names.length?`<small>${names.map(item=>`<em style="color:${ARSENAL_GRADES[item.g].color}">${arsenalName(item)}</em>`).join(' ')}</small>`:''}</div>`;
+ }).join('')}</div>`;
+}
+
+// Bag: weapons and named pieces ----------------------------------------------------------------------------
+let bagArsenal=false,bagArsenalNext=false,arsenalFilter='all';
+function openArsenalBag(){bagArsenalNext=true;openMenu('inventory')}
+function arsenalBagKind(on){bagArsenal=!!on;render()}
+function arsenalFilterSet(kind){if(['all','weapon','named'].includes(kind)){arsenalFilter=kind;render()}}
+function arsenalMaterials(book){
+ const m=book.mats,crystals=Object.values(m.crystal).reduce((n,x)=>n+x,0);
+ return `<div class="ar-mats"><span><img src="./assets/arsenal/items/star-ingot.webp" alt="">운철 ${num(m.ingot)}</span><span><img src="./assets/arsenal/items/refine-stone.webp" alt="">정제석 ${num(m.stone)}</span><span><img src="./assets/arsenal/items/crystal-light.webp" alt="">결정 ${num(crystals)}</span><span><img src="./assets/arsenal/items/named-essence.webp" alt="">정수 ${num(m.essence)}</span></div>`;
+}
+function arsenalBagMarkup(){
+ const book=arsenalOf(),{weapon,named}=arsenalEquipped(),order=(a,b)=>(b.ns?1:0)-(a.ns?1:0)||b.g-a.g||b.st-a.st||(b.at||0)-(a.at||0);
+ const list=arsenalList(book).filter(item=>arsenalFilter==='all'||(arsenalFilter==='named'?!!item.ns:arsenalIsWeapon(item))).sort(order);
+ const slots=[weapon,...[1,2,3,4,5,6].map(p=>named.find(item=>item.p===p))].map((item,p)=>item?arsenalTile(item):
+  `<span class="ar-tile empty"><b>${ARSENAL_PARTS[p]}</b></span>`).join('');
+ const spare=arsenalList(book).filter(item=>!item.lk&&!item.ns&&item.g<=1&&!arsenalWorn(book,item.id)).length;
+ return `<div class="ar-head"><b>장착 중</b>${sectionHelpButton('popup/arsenal',0)}<small>${arsenalWeaponCount(book)} / ${ARSENAL_CAPACITY}</small></div><div class="ar-worn-row">${slots}</div>${arsenalMaterials(book)}
+ <div class="filter-chips">${[['all','전체'],['weapon','무기'],['named','네임드']].map(([k,n])=>`<button class="${arsenalFilter===k?'active':''}" onclick="arsenalFilterSet('${k}')">${n}</button>`).join('')}</div>
+ ${list.length?`<div class="ar-grid">${list.map(item=>arsenalTile(item)).join('')}</div>`:'<div class="empty-state">원정에서 얻은 무기가 여기에 모입니다.</div>'}
+ ${spare?`<div class="action-row"><button class="muted-button" onclick="dismantleSpareArsenal()"><img src="./assets/arsenal/ui/dismantle.webp" alt="">일반·희귀 일괄 분해 (${spare})</button></div>`:''}`;
+}
+const inventoryBeforeArsenal=inventoryPopup;
+inventoryPopup=function(){
+ const kinds=`<div class="bag-kinds" role="tablist"><button role="tab" class="${bagArsenal?'':'active'}" aria-selected="${!bagArsenal}" onclick="arsenalBagKind(false)">장비</button><button role="tab" class="${bagArsenal?'active':''}" aria-selected="${bagArsenal}" onclick="arsenalBagKind(true)">무기·네임드</button></div>`;
+ return kinds+(bagArsenal?arsenalBagMarkup():inventoryBeforeArsenal());
+};
+const openMenuBeforeArsenal=openMenu;
+openMenu=function(kind,arg){
+ if(kind==='inventory'&&view!=='inventory'){bagArsenal=bagArsenalNext;bagArsenalNext=false}
+ return openMenuBeforeArsenal(kind,arg);
+};
+function arsenalItemPopup(){
+ const book=arsenalOf(),item=book.items[tab];
+ if(!item)return '<div class="empty-state">분해되었거나 가방에 없는 무기입니다.</div>';
+ const g=ARSENAL_GRADES[item.g],worn=arsenalWorn(book,item.id),spec=arsenalSpecialty(item),counts=stigmaColorCounts(item);
+ const lines=(item.l||[]).map(line=>{const t=stigmaLineText(line);return `<li><img src="./assets/arsenal/stigma/stigma-${t.color[0]}.webp" alt="${t.color[1]}"><span>${t.label}</span><small style="color:${t.color[2]}">${t.color[1]}</small></li>`}).join('');
+ const resonance=Object.entries(counts).filter(([,n])=>n>=2).map(([c,n])=>{const r=STIGMA_RESONANCE[c],name=STIGMA_COLORS.find(x=>x[0]===c)[1];
+  return `<p class="ar-res"><img src="./assets/arsenal/stigma/resonance-${c}.webp" alt="">${name} ${n}줄 · ${r.two[2]}${n>=3?' · <b>공명</b> '+r.three:''}</p>`}).join('');
+ let named='';
+ if(item.ns){
+  const set=NAMED_SETS[item.ns],own=arsenalIsWeapon(item)?set.weapons[item.job]:set.parts[item.p],count=arsenalEffects().sets[item.ns]||0;
+  named=`<div class="ar-named"><b>${set.name} 세트 ${count}/7</b><p>${own[2]}</p>${set.bonus.map(([, ,text],i)=>`<p class="${count>=[2,4,7][i]?'on':''}">${[2,4,7][i]}부위 · ${text}</p>`).join('')}</div>`;
+ }
+ const usable=!arsenalIsWeapon(item)||item.job===s.classId;
+ const equipButton=worn?`<button class="muted-button" onclick="arsenalAct({op:'unequip',slot:${arsenalIsWeapon(item)?`'${item.job}'`:item.p}})">장착 해제</button>`:
+  `<button class="gold-button" ${usable?'':'disabled'} onclick="arsenalAct({op:'equip',id:'${item.id}'})">${usable?'장착':'다른 직업 무기'}</button>`;
+ return `<div class="ar-hero" style="--grade:${g.color}"><img src="${arsenalArt(item)}" alt=""><div><b>${arsenalName(item)}</b><small>${item.ns?'네임드 · ':''}${g.name} · ${ARSENAL_PARTS[arsenalIsWeapon(item)?0:item.p]}${item.plus?' · +'+item.plus:''}</small>
+  <small><img class="ar-ring" src="./assets/arsenal/stigma/ring-${STIGMA_TIERS[item.st][1]}.webp" alt="">성흔 ${STIGMA_TIERS[item.st][0]}</small></div></div>
+ ${spec?`<p class="ar-spec">${ARSENAL_SPECIALTY[spec.key][0]} <b>+${spec.value}${ARSENAL_SPECIALTY[spec.key][1]}</b>${arsenalIsWeapon(item)?' · 무기 공격력 ×'+g.mult:''}</p>`:''}
+ <ul class="ar-lines">${lines}</ul>${resonance}${named}
+ <p class="small">${item.mk?'제작 · '+item.mk+' · ':''}남은 거래 ${item.tr??5}회 · 분해 시 운철 ${ARSENAL_DISMANTLE[item.g][0]+(item.plus||0)} · 정제석 ${ARSENAL_DISMANTLE[item.g][1]}${item.ns?' · 정수 '+NAMED_ESSENCE_PER_DUPLICATE:''}</p>
+ <div class="action-row">${equipButton}<button class="muted-button" onclick="arsenalAct({op:'lock',id:'${item.id}',on:${!item.lk}})">${item.lk?'잠금 해제':'잠금'}</button>
+ <button class="muted-button" ${item.lk||worn?'disabled':''} onclick="dismantleArsenalItem('${item.id}')">분해</button></div>`;
+}
+function arsenalAct(input){
+ return arsenalSend(input).then(result=>{if(result){render();paint()}return result});
+}
+function dismantleArsenalItem(id){
+ const item=arsenalOf().items[id];if(!item)return;
+ if((item.g>=3||item.ns)&&!confirm(arsenalName(item)+'을(를) 분해할까요?'))return;
+ arsenalAct({op:'dismantle',ids:[id]}).then(result=>{if(result){notice('분해 완료 · 운철 '+result.gained.ingot+' · 정제석 '+result.gained.stone);if(view==='arsenalItem')dismissPopup()}});
+}
+function dismantleSpareArsenal(){
+ const book=arsenalOf(),ids=arsenalList(book).filter(item=>!item.lk&&!item.ns&&item.g<=1&&!arsenalWorn(book,item.id)).map(item=>item.id).slice(0,50);
+ if(!ids.length)return;
+ arsenalAct({op:'dismantle',ids}).then(result=>{if(result)notice(result.count+'개 분해 · 운철 '+result.gained.ingot+' · 정제석 '+result.gained.stone)});
+}
+EXTRA_POPUPS.expeditionResult=['원정 결과',expeditionResultPopup];
+EXTRA_POPUPS.expeditionLog=['원정 기록',expeditionLogPopup];
+EXTRA_POPUPS.arsenalItem=['무기 상세',arsenalItemPopup];
