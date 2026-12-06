@@ -297,7 +297,7 @@ function installSimulation() {
       arsenalStats.runs++;
       for(const item of r.loot?.items||[]){if(item.ns)arsenalStats.named++;else arsenalStats.weapons[item.g]++}
     }
-    // Stage 2: two daily entries in each material dungeon (sweep at three stars), then the blacksmith.
+    // Stage 2: every daily entry in each material dungeon (sweep at three stars), then the blacksmith.
     if(typeof materialOpen==='function'){
       for(let m=0;m<MATERIAL_DUNGEONS.length;m++){
         let lvl=-1;for(let l=MATERIAL_LEVELS-1;l>=0;l--)if(materialOpen(s,m,l)&&materialRatio(m,l)>=1){lvl=l;break}

@@ -27,7 +27,7 @@
 #gameBoot .boot-line{width:124px;height:3px;overflow:hidden;margin:20px auto 0;border-radius:3px;background:#655361}#gameBoot .boot-line::after{content:"";display:block;width:55%;height:100%;border-radius:inherit;background:#e9c589;animation:bootTravel 1.4s ease-in-out infinite alternate}
 @keyframes bootTravel{from{transform:translateX(0)}to{transform:translateX(82%)}}@media(prefers-reduced-motion:reduce){#gameBoot .boot-line::after{animation:none;width:100%}}
 #gameBoot button{margin-top:16px;min-height:44px;border:1px solid #baa07b;border-radius:8px;padding:0 16px;background:#3c3047;color:#fbeccc;font:inherit}
-</style><link rel="stylesheet" href="./game-bundle-1d423f3aec3bb77c.css">
+</style><link rel="stylesheet" href="./game-bundle-989a56b3682fea69.css">
 <style id="visual-audit-fixes">
 /* Anchor each display sprite to the actual sole coordinates in its source frame. */
 .ui-renewal :is(.class-preview-stage,.wardrobe-stage){--display-floor:28px;height:258px;overflow:hidden;isolation:isolate}
@@ -8558,58 +8558,88 @@ const EXPEDITION_MAP=[
  {name:'독안개 늪',x:13,y:41},{name:'가라앉은 신전',x:88,y:47},{name:'모래 왕의 유적',x:46,y:52},
  {name:'자수정 숲',x:15,y:18},{name:'폭풍 첨탑',x:88,y:12},{name:'떠도는 섬',x:48,y:16},{name:'성운 균열',x:38,y:6}
 ];
-let expeditionMapScroll=null;
+let expeditionMapScroll=null,expeditionFocus=null;
+// A tapped live region shows an enter button under its label; the enter button opens the entry window.
 function expeditionMapPins(pick){
  return EXPEDITION_MAP.map(spot=>{
-  const row=ARSENAL_DUNGEONS[spot.d];
-  if(!row)return `<span class="xp-pin future" style="left:${spot.x}%;top:${spot.y}%" aria-label="${spot.name} 준비 중">${lockMark()}<b>${spot.name}</b><small>COMING SOON</small></span>`;
-  const open=expeditionOpen(s,spot.d,0),on=spot.d===pick.d;
-  return `<button class="xp-pin ${on?'on':''} ${open?'':'locked'}" style="left:${spot.x}%;top:${spot.y}%" onclick="pickExpedition(${spot.d},-1)" aria-pressed="${on}">${open?'':lockMark()}<b>${row.name}</b><small>${open?NAMED_SETS[row.set].name:'STAGE '+row.stage}</small></button>`;
+  const row=ARSENAL_DUNGEONS[spot.d],at=`left:${spot.x}%;top:${spot.y}%`;
+  if(!row)return `<div class="xp-spot" style="${at}"><span class="xp-pin future" aria-label="${spot.name} 준비 중">${lockMark()}<b>${spot.name}</b><small>COMING SOON</small></span></div>`;
+  const open=expeditionOpen(s,spot.d,0),on=open&&spot.d===expeditionFocus,cleared=arsenalOf().cleared[row.key]||0;
+  return `<div class="xp-spot ${on?'on':''}" style="${at}"><button class="xp-pin ${on?'on':''} ${open?'':'locked'}" onclick="focusExpedition(${spot.d})" aria-expanded="${on}">${open?'':lockMark()}<b>${row.name}</b><small>${open?EXPEDITION_TIERS[Math.min(cleared,EXPEDITION_TIERS.length-1)][0]+' · '+NAMED_SETS[row.set].name:'STAGE '+row.stage}</small></button>
+  ${on?`<button class="xp-go" onclick="openExpeditionEntry(${spot.d})">입장</button>`:''}</div>`;
  }).join('');
 }
 function expeditionScreenMarkup(){
- const book=arsenalOf(),stamina=arsenalStamina(book),pick=expeditionPick;
- if(!expeditionOpen(s,pick.d,0))pick.d=0;
- if(!expeditionOpen(s,pick.d,pick.t))pick.t=Math.min(pick.t,book.cleared[ARSENAL_DUNGEONS[pick.d].key]||0);
- const x=ARSENAL_DUNGEONS[pick.d],tier=EXPEDITION_TIERS[pick.t],pity=book.pity[x.key]||0,running=dungeonRun?.mode==='expedition';
- const tiers=EXPEDITION_TIERS.map((row,t)=>{
-  const open=expeditionOpen(s,pick.d,t);
-  return `<button class="${t===pick.t?'active':''}" ${open?'':'disabled'} onclick="pickExpedition(${pick.d},${t})">${open?'':lockMark()}${row[0]}</button>`;
- }).join('');
- const needed=expeditionOpen(s,pick.d,0)?expeditionRecommended(pick.d,pick.t):0;
- const block=running?'원정 중':expeditionBlock(pick.d,pick.t);
+ const book=arsenalOf(),stamina=arsenalStamina(book);
  return `<div class="xp-map">
- <div class="xp-view" onscroll="expeditionMapScroll=this.scrollTop"><div class="xp-stage"><img class="xp-art" src="./assets/arsenal/expedition/world-map.webp" alt="원정 세계 지도" draggable="false">${expeditionMapPins(pick)}</div></div>
+ <div class="xp-view" onscroll="expeditionMapScroll=this.scrollTop" onclick="if(event.target.closest('.xp-spot'))return;expeditionFocus=null;renderScreen()"><div class="xp-stage"><img class="xp-art" src="./assets/arsenal/expedition/world-map.webp" alt="원정 세계 지도" draggable="false">${expeditionMapPins(expeditionPick)}</div></div>
  <div class="xp-head"><span class="xp-stamina"><img src="./assets/arsenal/expedition/stamina.webp" alt="">행동력 <b>${stamina}</b>/${EXPEDITION_STAMINA}</span><small>충전 ${expeditionRefill()}</small>${sectionHelpButton('dungeon/expedition',0)}
-  <span class="xp-side"><button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><em>${arsenalWeaponCount(book)}</em></button></span></div>
- <div class="xp-sheet">
-  <div class="xp-title"><b>${x.name}</b><small>${NAMED_SETS[x.set].name} 세트</small></div>
-  <div class="filter-chips xp-tiers">${tiers}</div>
-  ${needed?recommendedPowerHTML(needed):`<p class="small">${featureLockText('expedition').replace('60',x.stage)}</p>`}
-  <div class="xp-facts"><span>무기 <b>${Math.round(EXPEDITION_WEAPON_CHANCE*100)}%</b></span><span>네임드 <b>${tier[3]}%</b></span><span>천장 <b>${pity}</b>/${EXPEDITION_PITY}</span></div>
-  <div class="xp-odds">${arsenalGradeOdds(pick.t)}</div>
-  <div class="action-row xp-actions">
-   <button class="gold-button" ${block?'disabled':''} onclick="startExpedition()">${block||'입장 · 행동력 '+tier[1]}</button>
-   <button class="xp-auto ${expeditionAuto?'on':''}" aria-pressed="${expeditionAuto}" onclick="toggleExpeditionAuto()"><img src="./assets/arsenal/expedition/auto.webp" alt="">자동 ${expeditionAuto?'켜짐':'꺼짐'}</button>
-  </div>
- </div></div>`;
+  <span class="xp-side">${expeditionAuto?`<button class="xp-auto-chip" onclick="toggleExpeditionAuto()" aria-label="자동 원정 끄기">자동 중</button>`:''}<button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><em>${arsenalWeaponCount(book)}</em></button></span></div>
+ </div>`;
 }
 // Keep the map where the player left it; the first visit opens at the bottom, where the live dungeons are.
 function placeExpeditionMap(){
  const view=document.querySelector('#screenContent .xp-view');
  if(view)view.scrollTop=expeditionMapScroll??view.scrollHeight;
 }
+function focusExpedition(d){
+ if(!Number.isInteger(d)||!ARSENAL_DUNGEONS[d])return;
+ if(!expeditionOpen(s,d,0)){notice('STAGE '+ARSENAL_DUNGEONS[d].stage+' 클리어 시 열립니다');return}
+ expeditionFocus=expeditionFocus===d?null:d;renderScreen();
+}
+function openExpeditionEntry(d){
+ if(!expeditionOpen(s,d,0))return;
+ if(expeditionPick.d!==d)expeditionPick={d,t:Math.min(EXPEDITION_TIERS.length-1,arsenalOf().cleared[ARSENAL_DUNGEONS[d].key]||0)};
+ openMenu('expeditionEntry');
+}
 function pickExpedition(d,t){
  if(!Number.isInteger(d)||!ARSENAL_DUNGEONS[d])return;
  if(!expeditionOpen(s,d,0)){notice('STAGE '+ARSENAL_DUNGEONS[d].stage+' 클리어 시 열립니다');return}
  expeditionPick={d,t:t<0?Math.min(expeditionPick.t,arsenalOf().cleared[ARSENAL_DUNGEONS[d].key]||0):t};
- renderScreen();
+ render();
 }
 function toggleExpeditionAuto(){
  expeditionAuto=!expeditionAuto;
- if(expeditionAuto&&!dungeonRun)startExpedition();
+ if(expeditionAuto&&!dungeonRun){dismissPopup();startExpedition()}
+ if(view)render();
  if(activeScreen==='dungeon')renderScreen();
 }
+// One row like the other entry windows: label, needed power, current power.
+function expeditionPowerStrip(needed){
+ const factors=combatPowerFactors(),current=combatPower(power(),factors),required=combatPower(needed,factors);
+ return `<div class="summary-strip dg-power xp-power ${Math.round(current)>=Math.round(required)?'power-ready':'power-low'}"><span>추천 전투력</span><b>${ratingText(required)}</b><span>현재 ${ratingText(current)}</span></div>`;
+}
+// The entry window, laid out like the other dungeon entry windows: name, scene, one line, facts, one wide button.
+function expeditionEntryPopup(){
+ const book=arsenalOf(),pick=expeditionPick;
+ if(!expeditionOpen(s,pick.d,0))return '<p>입장할 원정지를 지도에서 골라 주세요.</p>';
+ if(!expeditionOpen(s,pick.d,pick.t))pick.t=Math.min(pick.t,book.cleared[ARSENAL_DUNGEONS[pick.d].key]||0);
+ const x=ARSENAL_DUNGEONS[pick.d],tier=EXPEDITION_TIERS[pick.t],pity=book.pity[x.key]||0,running=dungeonRun?.mode==='expedition';
+ const tiers=EXPEDITION_TIERS.map((row,t)=>{
+  const open=expeditionOpen(s,pick.d,t);
+  return `<button class="${t===pick.t?'active':''}" ${open?'':'disabled'} onclick="pickExpedition(${pick.d},${t})">${open?'':lockMark()}${row[0]}</button>`;
+ }).join('');
+ const block=running?'원정 중':expeditionBlock(pick.d,pick.t);
+ const rewards=[[art('coin'),'골드'],['<img src="./assets/arsenal/ui/bag-weapons.webp" alt="">','무기 12%'],['<img src="./assets/arsenal/items/star-ingot.webp" alt="">','운철'],['<img src="./assets/arsenal/items/refine-stone.webp" alt="">','정제석'],['<img src="./assets/arsenal/items/crystal-fire.webp" alt="">','성흔 결정']]
+  .map(([icon,name])=>`<span>${icon}<small>${name}</small></span>`).join('');
+ return `<section class="mine-room dg-entry-popup xp-entry">
+  <header><div><h2>${x.name}</h2><b>${NAMED_SETS[x.set].name} 세트</b></div></header>
+  <div class="dg-scene xp-scene" style="--realm-preview:url('./assets/arsenal/expedition/${x.key}-card.webp')" aria-hidden="true"></div>
+  <div class="mine-foot"><p>웨이브 3번·${x.elite}·${x.boss}를 쓰러뜨리면 보상을 받습니다.</p>
+   <div class="filter-chips xp-tiers">${tiers}</div>
+   ${expeditionPowerStrip(expeditionRecommended(pick.d,pick.t))}
+   <div class="xp-facts"><span>무기 <b>${Math.round(EXPEDITION_WEAPON_CHANCE*100)}%</b></span><span>네임드 <b>${tier[3]}%</b></span><span>천장 <b>${pity}</b>/${EXPEDITION_PITY}</span></div>
+   <div class="xp-odds">${arsenalGradeOdds(pick.t)}</div>
+   <div class="action-row xp-actions">
+    <button class="gold-button dg-go" ${block?'disabled':''} onclick="dismissPopup();startExpedition()">${block||'입장 · 행동력 '+tier[1]}</button>
+    <button class="xp-auto ${expeditionAuto?'on':''}" aria-pressed="${expeditionAuto}" onclick="toggleExpeditionAuto()"><img src="./assets/arsenal/expedition/auto.webp" alt="">자동 ${expeditionAuto?'켜짐':'꺼짐'}</button>
+   </div>
+   <div class="dg-reward-notice"><strong>주요 보상</strong><div class="notice-items">${rewards}</div></div>
+   <div class="dg-links"><button type="button" onclick="openMenu('expeditionLog')">원정 기록</button><button type="button" onclick="dismissPopup();openArsenalBag()">무기 가방</button></div>
+  </div>
+ </section>`;
+}
+EXTRA_POPUPS.expeditionEntry=['원정',expeditionEntryPopup];
 const dungeonScreenBeforeArsenal=dungeonScreen;
 dungeonScreen=function(){if(screenTab!=='expedition')return dungeonScreenBeforeArsenal();requestAnimationFrame(placeExpeditionMap);return expeditionScreenMarkup()};
 
@@ -8742,7 +8772,7 @@ const MATERIAL_DUNGEONS=[
  {key:'armory',name:'거인의 병기고',stage:80,time:75,phases:[3,3,4,4,6],region:6,mobs:['녹슨 병기 1층','병기 수호병 2층','쇠사슬 감시자 3층','거인의 방패 4층','거인의 갑주'],
   note:'5층을 올라 설계도 조각을 얻습니다',reward:'설계도 조각 · 각성의 핵'}
 ];
-const MATERIAL_LEVELS=10,MATERIAL_DAILY=2,MATERIAL_MIN_MS=20000,MATERIAL_STALE_MS=20*60000;
+const MATERIAL_LEVELS=10,MATERIAL_DAILY=3,MATERIAL_MIN_MS=20000,MATERIAL_STALE_MS=20*60000;
 const MATERIAL_OFFSET=[0,100,240,420,640,900,1200,1540,1920,2340];
 // The crystal golem's colour by weekday (Monday to Friday); the weekend lets the player choose.
 const MATERIAL_DAY_COLOR=[null,0,1,2,3,4,null];

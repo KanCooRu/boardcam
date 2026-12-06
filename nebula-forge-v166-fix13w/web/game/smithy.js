@@ -28,7 +28,7 @@ const MATERIAL_DUNGEONS=[
  {key:'armory',name:'거인의 병기고',stage:80,time:75,phases:[3,3,4,4,6],region:6,mobs:['녹슨 병기 1층','병기 수호병 2층','쇠사슬 감시자 3층','거인의 방패 4층','거인의 갑주'],
   note:'5층을 올라 설계도 조각을 얻습니다',reward:'설계도 조각 · 각성의 핵'}
 ];
-const MATERIAL_LEVELS=10,MATERIAL_DAILY=2,MATERIAL_MIN_MS=20000,MATERIAL_STALE_MS=20*60000;
+const MATERIAL_LEVELS=10,MATERIAL_DAILY=3,MATERIAL_MIN_MS=20000,MATERIAL_STALE_MS=20*60000;
 const MATERIAL_OFFSET=[0,100,240,420,640,900,1200,1540,1920,2340];
 // The crystal golem's colour by weekday (Monday to Friday); the weekend lets the player choose.
 const MATERIAL_DAY_COLOR=[null,0,1,2,3,4,null];
