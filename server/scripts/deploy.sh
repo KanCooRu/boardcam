@@ -6,9 +6,13 @@
 set -euo pipefail
 : "${SERVERS:?Set SERVERS to the server addresses, the one to update first coming first}"
 BRANCH="${BRANCH:-main}"
+# How a server proves it is the right machine. "accept-new" trusts whatever answers the first time and
+# remembers it. With the servers' keys in ~/.ssh/known_hosts (ssh-keyscan -t ed25519 <address>, checked once
+# against the key shown in the server's console), set SSH_STRICT=yes: a machine posing as the server is refused.
+SSH_STRICT="${SSH_STRICT:-accept-new}"
 for HOST in $SERVERS; do
   echo "==== $HOST ===="
-  ssh -o StrictHostKeyChecking=accept-new "app@$HOST" BRANCH="$BRANCH" 'bash -s' <<'REMOTE'
+  ssh -o StrictHostKeyChecking="$SSH_STRICT" "app@$HOST" BRANCH="$BRANCH" 'bash -s' <<'REMOTE'
 set -euo pipefail
 cd ~/game
 git fetch --quiet origin "$BRANCH" && git reset --quiet --hard "origin/$BRANCH"

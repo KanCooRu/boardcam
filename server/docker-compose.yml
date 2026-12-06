@@ -9,13 +9,23 @@ x-logging: &logging
   driver: json-file
   options: { max-size: "20m", max-file: "5" }
 
+# No container may gain rights it did not start with.
+x-locked: &locked
+  security_opt: ["no-new-privileges:true"]
+
 services:
   caddy:
-    image: caddy:2
+    image: caddy:2.11
     restart: always
+    <<: *locked
+    # Only what binding ports 80 and 443 needs.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     ports: ["80:80", "443:443"]
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      - SITE_ADDRESS=${SITE_ADDRESS:-:80}
+      # Passed on only when .env sets it (see .env.example); otherwise the Caddyfile's own list applies.
+      - TRUSTED_PROXIES
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -31,14 +41,23 @@ services:
         BASE_NAME: NebulaForge-Web-v166
         BASE_URL: https://github.com/KanCooRu/boardcam/releases/download/test1/NebulaForge-Web-v166-fix13-target-only.zip
         BASE_SHA256: d08583043d5e6524f528aa59f5828ebf08d57bb97492ec0faffc02fa5dc60c42
-        OVERLAY: nebula-forge-v166-fix13v
+        OVERLAY: nebula-forge-v166-fix13w
         DELETE: dist/client/game-bundle-0794a311c13aad39.css dist/client/game-bundle-f6ba25fd6dfd5ff0.js dist/client/game-bundle-8c10c548e4d698e4.js dist/client/game-bundle-411b7fc3d98ad985.css dist/client/game-bundle-b2c03337f3124134.js dist/client/game-bundle-69bc856397aae179.css
     image: nebula-api:local
     restart: always
+    <<: *locked
+    # The game server writes nothing to its own disk and needs no special rights.
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    # The database provider's certificate bundle, when DB_CA_FILE=/app/certs/<file> is set in .env.
+    volumes: ["./certs:/app/certs:ro"]
     env_file: .env
+    # Reached only by Caddy, inside the compose network. Never publish this port ("ports:"): requests that
+    # skip Caddy would also skip its size and time limits.
     expose: ["3000"]
     stop_grace_period: 15s
-    deploy: { resources: { limits: { memory: 2g } } }
+    deploy: { resources: { limits: { memory: 2g, pids: 512 } } }
     logging: *logging
 
   # A database in a container, for a test server only. Production uses the managed database in .env.
@@ -46,9 +65,13 @@ services:
     profiles: ["localdb"]
     image: postgres:16
     restart: always
+    <<: *locked
+    # No "ports:" here on purpose: the database is reachable from the compose network only.
     environment:
       POSTGRES_USER: game_app
-      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-change-me}
+      # There is no built-in password: a new database does not start until LOCAL_DB_PASSWORD is set in .env
+      # (openssl rand -hex 16), with the same password in DATABASE_URL.
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-}
       POSTGRES_DB: game
       POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
     volumes: ["pg_data:/var/lib/postgresql/data"]
@@ -61,7 +84,11 @@ services:
     profiles: ["redis"]
     image: redis:7
     restart: always
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "1gb", "--maxmemory-policy", "allkeys-lru", "--requirepass", "${REDIS_PASSWORD:-change-me}"]
+    <<: *locked
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # Without a password in .env it does not start.
+    command: ["sh", "-c", "[ -n \"$$REDIS_PASSWORD\" ] || { echo 'Set REDIS_PASSWORD in .env first.'; sleep 30; exit 1; }; exec redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy allkeys-lru --requirepass \"$$REDIS_PASSWORD\""]
     volumes: ["redis_data:/data"]
     logging: *logging
 

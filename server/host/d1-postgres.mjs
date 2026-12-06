@@ -151,14 +151,35 @@ export function createDatabase(pool){
   async ping(){await pool.query('SELECT 1')}
  };
 }
-// The connection is encrypted when the address asks for it (sslmode=require). With DB_CA_FILE set to the
-// database provider's certificate bundle, the server's certificate is checked as well.
+// How the connection to the database is protected, from the address's sslmode word:
+//   (none)        not encrypted - only for a database on the same machine or the compose network
+//   require       encrypted; the database's certificate is checked only when DB_CA_FILE is set
+//   verify-ca     encrypted and the certificate must come from DB_CA_FILE (or a public authority)
+//   verify-full   the same, and the certificate must also be for the address being connected to
+// DB_CA_FILE is the provider's certificate bundle (for Lightsail and RDS: the "global-bundle.pem" download).
+export function tlsSettings(url,ca=process.env.DB_CA_FILE){
+ const mode=/[?&]sslmode=([a-z-]+)/.exec(url)?.[1]||'';
+ if(!['require','verify-ca','verify-full'].includes(mode)){
+  if(mode&&!['disable','allow','prefer'].includes(mode))throw Error('DATABASE_URL has an unknown sslmode: '+mode);
+  return undefined;
+ }
+ const bundle=ca?{ca:readFileSync(ca,'utf8')}:{};
+ if(mode==='verify-full')return {...bundle,rejectUnauthorized:true};
+ if(mode==='verify-ca')return {...bundle,rejectUnauthorized:true,checkServerIdentity:()=>undefined};
+ return ca?{...bundle,rejectUnauthorized:true}:{rejectUnauthorized:false};
+}
+let warnedUnverified=false;
 export function createPool(url,options={}){
- const wantsTls=/[?&]sslmode=(require|verify-ca|verify-full)/.test(url),ca=process.env.DB_CA_FILE;
- const ssl=wantsTls?(ca?{ca:readFileSync(ca,'utf8'),rejectUnauthorized:true}:{rejectUnauthorized:false}):undefined;
+ const ssl=tlsSettings(url);
+ if(ssl&&ssl.rejectUnauthorized===false&&!warnedUnverified&&process.env.NODE_ENV==='production'){
+  warnedUnverified=true;
+  console.warn('[db] WARNING: the database connection is encrypted but the database is not verified. Set DB_CA_FILE (or sslmode=verify-full) so another machine cannot pose as it.');
+ }
+ // No statement may hold a connection for long: a stuck query is stopped by the database itself.
+ const statementMs=Number(process.env.DB_STATEMENT_TIMEOUT_MS||20000);
  // The address is passed without its sslmode word; the setting above decides.
  const pool=new pg.Pool({connectionString:url.replace(/([?&])sslmode=[^&]*&?/,'$1').replace(/[?&]$/,''),max:Number(process.env.DB_POOL||12),idleTimeoutMillis:30000,
-  connectionTimeoutMillis:8000,ssl,...options});
+  connectionTimeoutMillis:8000,ssl,...(statementMs>0?{statement_timeout:statementMs,idle_in_transaction_session_timeout:60000}:{}),...options});
  pool.on('error',error=>console.error('[db] idle connection error:',error.message));
  return pool;
 }

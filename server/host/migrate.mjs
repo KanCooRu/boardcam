@@ -32,7 +32,7 @@ export async function migrate(pool){
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  if(!process.env.DATABASE_URL){console.error('DATABASE_URL is not set.');process.exit(1)}
- const pool=createPool(process.env.DATABASE_URL);
+ const pool=createPool(process.env.DATABASE_URL,{max:1,statement_timeout:0});
  try{const applied=await migrate(pool);console.log(applied.length?'Applied: '+applied.join(', '):'Schema is up to date.')}
  catch(error){console.error(error.message);process.exitCode=1}
  finally{await pool.end()}

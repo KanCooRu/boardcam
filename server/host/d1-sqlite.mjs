@@ -5,6 +5,8 @@ export function createDatabase(file,migrations){
  const db=new DatabaseSync(file);
  db.exec('PRAGMA foreign_keys=ON');db.exec('PRAGMA journal_mode=WAL');
  db.exec('CREATE TABLE IF NOT EXISTS host_migrations (name TEXT PRIMARY KEY)');
+ // Accounts closed by the operator (pg/migrations/9001_host_bans.sql is the PostgreSQL twin).
+ db.exec('CREATE TABLE IF NOT EXISTS host_bans (owner TEXT PRIMARY KEY, reason TEXT, banned_at INTEGER NOT NULL)');
  for(const name of readdirSync(migrations).filter(n=>n.endsWith('.sql')).sort()){
   if(db.prepare('SELECT 1 FROM host_migrations WHERE name=?').get(name))continue;
   db.exec('BEGIN');

@@ -4,6 +4,11 @@
 (()=>{
  'use strict';
  const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
+ // The two SDK files are accepted only with exactly these contents (SHA-384 of version 10.14.1).
+ // When SDK above moves to another version, compute the new values:
+ //   curl -s <address> | openssl dgst -sha384 -binary | openssl base64 -A
+ const SDK_FILES=[['firebase-app-compat.js','sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1'],
+  ['firebase-auth-compat.js','sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj']];
  const realFetch=window.fetch.bind(window);
  let auth=null,settled,waited=false;
  const ready=new Promise(resolve=>{settled=resolve});
@@ -26,7 +31,7 @@
   if(response.status===401)response=await send(true);   // a token that just expired is renewed once
   return response;
  };
- const script=src=>new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=src;el.onload=resolve;el.onerror=()=>reject(Error('load '+src));document.head.appendChild(el)});
+ const script=(src,integrity)=>new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=src;el.integrity=integrity;el.crossOrigin='anonymous';el.onload=resolve;el.onerror=()=>reject(Error('load '+src));document.head.appendChild(el)});
  function panel(message){
   let box=document.getElementById('hostSignIn');
   if(!box){
@@ -64,7 +69,7 @@
   try{
    const info=await (await realFetch('/api/host',{cache:'no-store'})).json();
    if(info.auth!=='firebase'){settled();return}
-   await script(SDK+'firebase-app-compat.js');await script(SDK+'firebase-auth-compat.js');
+   for(const [name,integrity] of SDK_FILES)await script(SDK+name,integrity);
    firebase.initializeApp(info.firebase);auth=firebase.auth();
    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
    try{await auth.getRedirectResult()}catch{}
