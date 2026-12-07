@@ -27,7 +27,7 @@
 #gameBoot .boot-line{width:124px;height:3px;overflow:hidden;margin:20px auto 0;border-radius:3px;background:#655361}#gameBoot .boot-line::after{content:"";display:block;width:55%;height:100%;border-radius:inherit;background:#e9c589;animation:bootTravel 1.4s ease-in-out infinite alternate}
 @keyframes bootTravel{from{transform:translateX(0)}to{transform:translateX(82%)}}@media(prefers-reduced-motion:reduce){#gameBoot .boot-line::after{animation:none;width:100%}}
 #gameBoot button{margin-top:16px;min-height:44px;border:1px solid #baa07b;border-radius:8px;padding:0 16px;background:#3c3047;color:#fbeccc;font:inherit}
-</style><link rel="stylesheet" href="./game-bundle-b343d3c540f033e6.css">
+</style><link rel="stylesheet" href="./game-bundle-b8a5cafae0080285.css">
 <style id="visual-audit-fixes">
 /* Anchor each display sprite to the actual sole coordinates in its source frame. */
 .ui-renewal :is(.class-preview-stage,.wardrobe-stage){--display-floor:28px;height:258px;overflow:hidden;isolation:isolate}
@@ -5397,7 +5397,7 @@ function exchangeHavenItem(id){
 function raidComingPopup(){return partyRaid.lobby()}
 
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-376a3da67232ce9c.js"></script><link rel="stylesheet" href="./game-bundle-49af1d35874e3c2c.css"><script src="./game-bundle-568606fbb40c47d1.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-eb6bdc5da27537f4.js"></script><script src="./save-guard.js?v=80c4e00674b4"></script><script>'use strict';
+</script><script src="./game-bundle-376a3da67232ce9c.js"></script><link rel="stylesheet" href="./game-bundle-66187780aeb9ec06.css"><script src="./game-bundle-568606fbb40c47d1.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-179fe634c5d54fca.js"></script><script src="./save-guard.js?v=80c4e00674b4"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',
@@ -8287,7 +8287,7 @@ function expeditionScreenMarkup(){
  return `<div class="xp-map">
  <div class="xp-view" onscroll="expeditionMapScroll=this.scrollTop" onclick="if(event.target.closest('.xp-spot'))return;expeditionFocus=null;renderScreen()"><div class="xp-stage"><img class="xp-art" src="./assets/arsenal/expedition/world-map.webp" alt="원정 세계 지도" draggable="false">${expeditionMapPins(expeditionPick)}</div></div>
  <div class="xp-head"><span class="xp-stamina"><img src="./assets/arsenal/expedition/stamina.webp" alt="">행동력 <b>${stamina}</b>/${EXPEDITION_STAMINA}</span><small>충전 ${expeditionRefill()}</small>${sectionHelpButton('dungeon/expedition',0)}
-  <span class="xp-side">${expeditionAuto?`<button class="xp-auto-chip" onclick="toggleExpeditionAuto()" aria-label="반복 입장 끄기">반복 중</button>`:''}<button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><em>${arsenalWeaponCount(book)}</em></button></span></div>
+  <span class="xp-side">${expeditionAuto?`<button class="xp-auto-chip" onclick="toggleExpeditionAuto()" aria-label="반복 입장 끄기">반복 중</button>`:''}<button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""><small aria-hidden="true">기록</small></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><small aria-hidden="true">가방</small><em>${arsenalWeaponCount(book)}</em></button></span></div>
  </div>`;
 }
 // Keep the map where the player left it; the first visit opens at the bottom, where the live dungeons are.
@@ -8753,10 +8753,14 @@ SCREEN_GUIDES.forge.push(
 SECTION_HELP['forge/smithy']=[['.smith-head','forge',['대장간','무기 제작','성흔 정제','각성']]];
 
 function smithPick(kind){const list=SMITH_LINES[kind]||SMITH_LINES.idle;return list[Math.floor(Math.random()*list.length)]}
+// Each count says what it is: the three weapon types the blueprint pieces make (for this character's class) and the
+// colour of each element crystal, grouped under the material's name.
 function smithMaterialsMarkup(book){
- const m=book.mats,crystals=STIGMA_COLORS.map(([k, ,color])=>`<span title="${k}"><img src="./assets/arsenal/items/crystal-${k}.webp" alt=""><b style="color:${color}">${num(m.crystal[k]||0)}</b></span>`).join('');
- return `<div class="smith-mats"><span><img src="./assets/arsenal/items/star-ingot.webp" alt="">운철 <b>${num(m.ingot)}</b></span><span><img src="./assets/arsenal/items/refine-stone.webp" alt="">정제석 <b>${num(m.stone)}</b></span><span><img src="./assets/arsenal/items/awaken-core.webp" alt="">핵 <b>${num(m.core||0)}</b></span>
-  ${[0,1,2].map(k=>`<span><img src="./assets/arsenal/items/blueprint-${'abc'[k]}.webp" alt="">${'ABC'[k]} <b>${num(m.blueprint[k]||0)}</b></span>`).join('')}</div><div class="smith-crystals">${crystals}</div>`;
+ const m=book.mats,job=ARSENAL_JOBS.includes(s.classId)?s.classId:'warrior',item=(file,name,n,color)=>`<span><img src="./assets/arsenal/items/${file}.webp" alt="">${name} <b${color?` style="color:${color}"`:''}>${num(n||0)}</b></span>`;
+ const row=(label,items)=>`<div><small>${label}</small><p>${items.join('')}</p></div>`;
+ return `<div class="smith-mats">${row('재료',[item('star-ingot','운철 주괴',m.ingot),item('refine-stone','정제석',m.stone),item('awaken-core','각성의 핵',m.core)])}
+  ${row('설계도 조각',ARSENAL_TYPES[job].map((type,k)=>item('blueprint-'+'abc'[k],'ABC'[k]+' '+type[1],m.blueprint[k])))}
+  ${row('원소 결정',STIGMA_COLORS.map(([k,name,color])=>item('crystal-'+k,name,m.crystal[k],color)))}</div>`;
 }
 function smithyScreen(){
  const book=arsenalOf();

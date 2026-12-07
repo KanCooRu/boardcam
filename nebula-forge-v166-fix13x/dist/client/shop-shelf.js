@@ -128,7 +128,7 @@ function havenShopPopup(){
   return shopShelf.cell({picture:item.art,count:'×'+num(item.quantity),name:item.name,badge:Math.max(0,item.limit-count)+'/'+item.limit,
    action:'<button class="gold-button purple" onclick="exchangeHavenItem(\''+item.id+'\')" '+transactionAttrs(sold||missing)+'>'+(sold?'교환 완료':havenCoin(kind)+num(item.cost))+'</button>'});
  });
- return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+num(o[c.key])+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
+ return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+c.name+' <b>'+num(o[c.key])+'</b>'+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
   '<button type="button" class="shelf-source" onclick="acquireHavenCoin(\''+kind+'\')">'+c.source+' <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>';
 }
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];

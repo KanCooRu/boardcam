@@ -10808,7 +10808,7 @@ const partyRaid=(()=>{
   if(!Number.isFinite(p.best))p.best=0;delete p.tier;return p;
  }
  function payout(){return {...PARTY_RAID_PRIZE}}
- function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span aria-label="'+name+' '+num(n)+'" title="'+name+'">'+icon+num(n)+'</span>').join('')+'</div>'}
+ function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span>'+icon+name+' <b>'+num(n)+'</b></span>').join('')+'</div>'}
  function lobby(){
   // The server pays PARTY_RAID_DAILY raids a Korean day; the count shown is its ledger's.
   const left=partyRaidLeft();
@@ -11335,7 +11335,7 @@ const arenaBoard=(()=>{
   return '<section class="arena-foes"><header class="arena-bar"><span>'+art(ENTRY_PASSES.arena.resource)+' 무료 <b>'+entry.free+' / '+entry.limit+'</b> · 입장권 <b>'+num(entry.stock)+'</b>장</span>'+
     '<span><ui-mark data-shape=swords aria-hidden=true></ui-mark> 내 전투력 <b>'+ratingText(mine)+'</b></span></header>'+
    (rows||'<p class="arena-empty" role="status">'+empty+'</p>')+
-   '<p class="arena-prize"><span>승리 보상</span>'+Object.entries(prize.rewards).map(([key,amount])=>'<b>'+art(RESOURCE_ART[key]||'gem')+num(amount)+'</b>').join('')+'<b>'+havenCoin('arena')+num(prize.coins)+'</b><b>점수 +'+prize.rating+'</b></p>'+
+   '<p class="arena-prize"><span>승리 보상</span>'+Object.entries(prize.rewards).map(([key,amount])=>'<b>'+art(RESOURCE_ART[key]||'gem')+(RESOURCE_NAMES[key]||'')+' '+num(amount)+'</b>').join('')+'<b>'+havenCoin('arena')+HAVEN_COINS.arena.name+' '+num(prize.coins)+'</b><b>점수 +'+prize.rating+'</b></p>'+
    '<p class="arena-foe-note">'+ARENA_SAME_FOE_NOTE+'.</p>'+
    '<nav class="arena-actions two"><button type="button" class="muted-button" onclick="openMenu(\'arenaPreset\')">프리셋</button>'+
     '<button type="button" class="muted-button" onclick="arenaBoard.others()" '+(live&&!state.loading?'':'disabled')+'>다른 상대</button></nav></section>';
@@ -11455,7 +11455,7 @@ havenShopPopup = function havenShopPopup(){
   return shopShelf.cell({picture:item.art,count:'×'+num(item.quantity),name:item.name,badge:Math.max(0,item.limit-count)+'/'+item.limit,
    action:'<button class="gold-button purple" onclick="exchangeHavenItem(\''+item.id+'\')" '+transactionAttrs(sold||missing)+'>'+(sold?'교환 완료':havenCoin(kind)+num(item.cost))+'</button>'});
  });
- return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+num(o[c.key])+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
+ return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+c.name+' <b>'+num(o[c.key])+'</b>'+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
   '<button type="button" class="shelf-source" onclick="acquireHavenCoin(\''+kind+'\')">'+c.source+' <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>';
 };
 'use strict';
@@ -14728,7 +14728,7 @@ expeditionScreenMarkup = function expeditionScreenMarkup(){
  return `<div class="xp-map">
  <div class="xp-view" onscroll="expeditionMapScroll=this.scrollTop" onclick="if(event.target.closest('.xp-spot'))return;expeditionFocus=null;renderScreen()"><div class="xp-stage"><img class="xp-art" src="./assets/arsenal/expedition/world-map.webp" alt="원정 세계 지도" draggable="false">${expeditionMapPins(expeditionPick)}</div></div>
  <div class="xp-head"><span class="xp-stamina"><img src="./assets/arsenal/expedition/stamina.webp" alt="">행동력 <b>${stamina}</b>/${EXPEDITION_STAMINA}</span><small>충전 ${expeditionRefill()}</small>${sectionHelpButton('dungeon/expedition',0)}
-  <span class="xp-side">${expeditionAuto?`<button class="xp-auto-chip" onclick="toggleExpeditionAuto()" aria-label="반복 입장 끄기">반복 중</button>`:''}<button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><em>${arsenalWeaponCount(book)}</em></button></span></div>
+  <span class="xp-side">${expeditionAuto?`<button class="xp-auto-chip" onclick="toggleExpeditionAuto()" aria-label="반복 입장 끄기">반복 중</button>`:''}<button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""><small aria-hidden="true">기록</small></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><small aria-hidden="true">가방</small><em>${arsenalWeaponCount(book)}</em></button></span></div>
  </div>`;
 };
 placeExpeditionMap = function placeExpeditionMap(){
@@ -15245,9 +15245,11 @@ cast=actionLayer('cast','smithy',cast,prev=>function(i,...rest){
 // game script 115
 smithPick = function smithPick(kind){const list=SMITH_LINES[kind]||SMITH_LINES.idle;return list[Math.floor(Math.random()*list.length)]};
 smithMaterialsMarkup = function smithMaterialsMarkup(book){
- const m=book.mats,crystals=STIGMA_COLORS.map(([k, ,color])=>`<span title="${k}"><img src="./assets/arsenal/items/crystal-${k}.webp" alt=""><b style="color:${color}">${num(m.crystal[k]||0)}</b></span>`).join('');
- return `<div class="smith-mats"><span><img src="./assets/arsenal/items/star-ingot.webp" alt="">운철 <b>${num(m.ingot)}</b></span><span><img src="./assets/arsenal/items/refine-stone.webp" alt="">정제석 <b>${num(m.stone)}</b></span><span><img src="./assets/arsenal/items/awaken-core.webp" alt="">핵 <b>${num(m.core||0)}</b></span>
-  ${[0,1,2].map(k=>`<span><img src="./assets/arsenal/items/blueprint-${'abc'[k]}.webp" alt="">${'ABC'[k]} <b>${num(m.blueprint[k]||0)}</b></span>`).join('')}</div><div class="smith-crystals">${crystals}</div>`;
+ const m=book.mats,job=ARSENAL_JOBS.includes(s.classId)?s.classId:'warrior',item=(file,name,n,color)=>`<span><img src="./assets/arsenal/items/${file}.webp" alt="">${name} <b${color?` style="color:${color}"`:''}>${num(n||0)}</b></span>`;
+ const row=(label,items)=>`<div><small>${label}</small><p>${items.join('')}</p></div>`;
+ return `<div class="smith-mats">${row('재료',[item('star-ingot','운철 주괴',m.ingot),item('refine-stone','정제석',m.stone),item('awaken-core','각성의 핵',m.core)])}
+  ${row('설계도 조각',ARSENAL_TYPES[job].map((type,k)=>item('blueprint-'+'abc'[k],'ABC'[k]+' '+type[1],m.blueprint[k])))}
+  ${row('원소 결정',STIGMA_COLORS.map(([k,name,color])=>item('crystal-'+k,name,m.crystal[k],color)))}</div>`;
 };
 smithyScreen = function smithyScreen(){
  const book=arsenalOf();
@@ -15489,6 +15491,8 @@ SCREEN_GUIDES.forge.push(
 SECTION_HELP['forge/smithy']=[['.smith-head','forge',['대장간','무기 제작','성흔 정제','각성']]];
 
 
+// Each count says what it is: the three weapon types the blueprint pieces make (for this character's class) and the
+// colour of each element crystal, grouped under the material's name.
 
 
 

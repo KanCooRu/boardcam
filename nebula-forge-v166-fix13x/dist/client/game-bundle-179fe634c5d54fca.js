@@ -4128,7 +4128,7 @@ const partyRaid=(()=>{
   if(!Number.isFinite(p.best))p.best=0;delete p.tier;return p;
  }
  function payout(){return {...PARTY_RAID_PRIZE}}
- function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span aria-label="'+name+' '+num(n)+'" title="'+name+'">'+icon+num(n)+'</span>').join('')+'</div>'}
+ function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span>'+icon+name+' <b>'+num(n)+'</b></span>').join('')+'</div>'}
  function lobby(){
   // The server pays PARTY_RAID_DAILY raids a Korean day; the count shown is its ledger's.
   const left=partyRaidLeft();
@@ -4764,7 +4764,7 @@ const arenaBoard=(()=>{
   return '<section class="arena-foes"><header class="arena-bar"><span>'+art(ENTRY_PASSES.arena.resource)+' 무료 <b>'+entry.free+' / '+entry.limit+'</b> · 입장권 <b>'+num(entry.stock)+'</b>장</span>'+
     '<span><ui-mark data-shape=swords aria-hidden=true></ui-mark> 내 전투력 <b>'+ratingText(mine)+'</b></span></header>'+
    (rows||'<p class="arena-empty" role="status">'+empty+'</p>')+
-   '<p class="arena-prize"><span>승리 보상</span>'+Object.entries(prize.rewards).map(([key,amount])=>'<b>'+art(RESOURCE_ART[key]||'gem')+num(amount)+'</b>').join('')+'<b>'+havenCoin('arena')+num(prize.coins)+'</b><b>점수 +'+prize.rating+'</b></p>'+
+   '<p class="arena-prize"><span>승리 보상</span>'+Object.entries(prize.rewards).map(([key,amount])=>'<b>'+art(RESOURCE_ART[key]||'gem')+(RESOURCE_NAMES[key]||'')+' '+num(amount)+'</b>').join('')+'<b>'+havenCoin('arena')+HAVEN_COINS.arena.name+' '+num(prize.coins)+'</b><b>점수 +'+prize.rating+'</b></p>'+
    '<p class="arena-foe-note">'+ARENA_SAME_FOE_NOTE+'.</p>'+
    '<nav class="arena-actions two"><button type="button" class="muted-button" onclick="openMenu(\'arenaPreset\')">프리셋</button>'+
     '<button type="button" class="muted-button" onclick="arenaBoard.others()" '+(live&&!state.loading?'':'disabled')+'>다른 상대</button></nav></section>';
@@ -5954,7 +5954,7 @@ function havenShopPopup(){
   return shopShelf.cell({picture:item.art,count:'×'+num(item.quantity),name:item.name,badge:Math.max(0,item.limit-count)+'/'+item.limit,
    action:'<button class="gold-button purple" onclick="exchangeHavenItem(\''+item.id+'\')" '+transactionAttrs(sold||missing)+'>'+(sold?'교환 완료':havenCoin(kind)+num(item.cost))+'</button>'});
  });
- return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+num(o[c.key])+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
+ return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+c.name+' <b>'+num(o[c.key])+'</b>'+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
   '<button type="button" class="shelf-source" onclick="acquireHavenCoin(\''+kind+'\')">'+c.source+' <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>';
 }
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];

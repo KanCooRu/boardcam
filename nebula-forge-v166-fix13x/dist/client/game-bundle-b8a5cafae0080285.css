@@ -548,8 +548,10 @@ body.low-motion .check-control:after,body.power-saving .check-control:after{anim
 .xp-head small{color:var(--muted);font-size:11px}
 .xp-stamina{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}.xp-stamina b{color:#9fe3ff;font-size:15px}
 .xp-side{margin-left:auto;display:flex;gap:4px}
-.xp-side button{position:relative;width:34px;height:34px;padding:0;border-radius:9px;border:1px solid #f1c98655;background:#21182e;display:grid;place-items:center}
-.xp-side img{width:24px;height:24px;object-fit:contain}.xp-side em{position:absolute;right:-3px;bottom:-4px;font-style:normal;font-size:10px;padding:1px 4px;border-radius:7px;background:#000c;color:#f6d38d}
+/* Icon plus a one-word caption: the pictures alone did not say which was the log and which the weapon bag. */
+.xp-side button{position:relative;width:44px;min-height:44px;padding:2px 0;border-radius:9px;border:1px solid #f1c98655;background:#21182e;display:grid;place-items:center;align-content:center;gap:1px}
+.xp-side small{font-size:var(--min-label,13px);line-height:1;color:#f1dcb4}
+.xp-side img{width:22px;height:22px;object-fit:contain}.xp-side em{position:absolute;right:-5px;top:-6px;font-style:normal;font-size:var(--min-label,13px);padding:1px 4px;border-radius:7px;background:#000c;color:#f6d38d}
 .xp-stamina img,.xp-auto img,.ar-mats img,.xp-loot img{width:20px;height:20px;object-fit:contain;flex:none}
 .xp-title{display:flex;align-items:baseline;gap:8px;line-height:1.2}.xp-title b{font-size:16px;color:#f6d38d}.xp-title small{font-size:12px;color:var(--muted)}
 .xp-go{position:absolute;left:0;top:4px;transform:translateX(-50%);min-height:0;padding:6px 18px;border-radius:999px;border:2px solid #edce86;background:linear-gradient(#84a953,#507d34);color:#fff1c6;font-size:14px;font-weight:800;letter-spacing:.04em;text-shadow:0 1px #314b20;box-shadow:0 0 0 2px #3b2c27,0 4px 10px #000a;white-space:nowrap;animation:xpGo .22s ease-out both}
@@ -614,10 +616,12 @@ body.low-motion .check-control:after,body.power-saving .check-control:after{anim
 .smith-say:empty{display:none}
 .smith-fx{position:absolute;right:6%;bottom:8%;width:46%;aspect-ratio:1;pointer-events:none}
 .smith-fx img{width:100%;height:100%;object-fit:contain;animation:xpFlash 1.4s ease-out both}
-.smith-mats{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 10px;font-size:12px;color:var(--muted)}
-.smith-mats span,.smith-crystals span{display:flex;align-items:center;gap:3px}.smith-mats b{color:var(--ink)}
-.smith-mats img,.smith-crystals img{width:20px;height:20px;object-fit:contain}
-.smith-crystals{display:flex;justify-content:center;gap:12px;font-size:12px}
+.smith-mats{display:grid;gap:5px;padding:8px 10px;border:1px solid #c9a46e40;border-radius:10px;background:#1d1729b3;font-size:var(--min-label,13px);color:var(--muted)}
+.smith-mats>div{display:grid;grid-template-columns:5.6em minmax(0,1fr);align-items:center;gap:6px}
+.smith-mats small{font-size:var(--min-label,13px);color:#d9bf85;font-weight:700}
+.smith-mats p{display:flex;flex-wrap:wrap;gap:2px 10px;margin:0}
+.smith-mats span{display:flex;align-items:center;gap:3px;white-space:nowrap}.smith-mats b{color:var(--ink)}
+.smith-mats img{width:20px;height:20px;object-fit:contain}
 .smith-requests{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 /* Bron's five requests must read as live buttons, not as locked slots: warm lit face, gold rim, raised edge. */
 .smith-request{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:11px;border:1.5px solid #e9c27a;background:linear-gradient(#7a5530,#4a301a 55%,#3a2513);color:#ffeec8;font-weight:800;font-size:13px;text-shadow:0 1px 2px #000a;box-shadow:inset 0 1px #ffe3a866,0 3px 0 #1a0f08,0 0 10px #f0b55a33;cursor:pointer}
@@ -680,8 +684,10 @@ body.low-motion .check-control:after,body.power-saving .check-control:after{anim
 /* page */
 /* Starlight Market: the square on the base map, Ella's stall and its lists. */
 .town-map{background-image:url('./assets/arsenal/market/haven-map.webp')}
-.town-building[data-feature=market]{width:30%;height:12%;min-height:44px}
-.town-building[data-feature=market] .town-nameplate{min-width:100%}
+/* Its square sits low between the raid gate and the shop, so its touch area is only its own sign: the general
+   .ui-renewal .town-building size would reach up over both of their nameplates. */
+.ui-renewal .town-building[data-feature=market]{width:30%;height:12%;min-height:44px}
+.ui-renewal .town-building[data-feature=market] .town-nameplate{min-width:100%}
 
 .mk-scene{position:relative;height:150px;margin:-4px 0 8px;border-radius:12px;overflow:hidden;isolation:isolate;border:1px solid #c9a46e66}
 .mk-street{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%;filter:brightness(.78)}

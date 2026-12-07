@@ -2300,7 +2300,7 @@ weapon-portrait>img {position:absolute;inset:-18.75% auto auto -18.75%;width:137
 .party-roster i,.party-contribution i {display:block;height:4px;background:#151319;border-radius:3px;overflow:hidden;margin:4px 3px 0;}
 .party-roster em,.party-contribution em {display:block;height:100%;background:linear-gradient(90deg,#709e89,#bedabb);transition:width .14s;}
 .party-roster .down {filter:grayscale(1);opacity:.6;}
-.party-loot {display:flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums;}
+.party-loot {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-variant-numeric:tabular-nums;}
 .party-loot span {display:inline-flex;align-items:center;gap:3px;font-size:14px;}
 .party-loot :is(.art,.haven-coin) {width:24px;height:24px;}
 .party-recommend {text-align:center;font-size:13px;color:var(--muted);margin:10px 0 5px;}
@@ -3058,8 +3058,9 @@ body.ui-renewal button.is-claiming:disabled::after{content:'';position:absolute;
 .ui-renewal .town-screen>.screen-dock,#featureScreen:has(#mineView.mining)>.screen-dock{display:none}
 @media(max-width:359px){#featureScreen #screenTabs>button{min-width:36px;padding:0 5px}#featureScreen>.screen-dock{gap:4px;padding-inline:4px}}
 /* Section help: a small ? beside the heading it explains. */
-#screenContent .section-help,.popup .section-help{display:inline-grid;place-items:center;width:22px;height:22px;margin:0 0 0 5px;padding:0;border:1px solid #9e795099;border-radius:50%;background:#16121d;color:var(--gold,#f1c986);vertical-align:middle;line-height:1;flex:none;min-height:0;box-shadow:none}
-#screenContent .section-help>b,.popup .section-help>b{font-size:13px;font-weight:800;color:inherit}
+/* Popups are .dialog (inside #overlay); .popup is kept for older markup. */
+#screenContent .section-help,.popup .section-help,.dialog .section-help{display:inline-grid;place-items:center;width:22px;height:22px;margin:0 0 0 5px;padding:0;border:1px solid #9e795099;border-radius:50%;background:#16121d;color:var(--gold,#f1c986);vertical-align:middle;line-height:1;flex:none;min-height:0;box-shadow:none}
+#screenContent .section-help>b,.popup .section-help>b,.dialog .section-help>b{font-size:13px;font-weight:800;color:inherit}
 #screenContent .section-help:before{content:'';position:absolute;inset:-10px}
 #screenContent .section-help{position:relative}
 

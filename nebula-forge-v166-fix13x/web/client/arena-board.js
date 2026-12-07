@@ -58,7 +58,7 @@ const arenaBoard=(()=>{
   return '<section class="arena-foes"><header class="arena-bar"><span>'+art(ENTRY_PASSES.arena.resource)+' 무료 <b>'+entry.free+' / '+entry.limit+'</b> · 입장권 <b>'+num(entry.stock)+'</b>장</span>'+
     '<span><ui-mark data-shape=swords aria-hidden=true></ui-mark> 내 전투력 <b>'+ratingText(mine)+'</b></span></header>'+
    (rows||'<p class="arena-empty" role="status">'+empty+'</p>')+
-   '<p class="arena-prize"><span>승리 보상</span>'+Object.entries(prize.rewards).map(([key,amount])=>'<b>'+art(RESOURCE_ART[key]||'gem')+num(amount)+'</b>').join('')+'<b>'+havenCoin('arena')+num(prize.coins)+'</b><b>점수 +'+prize.rating+'</b></p>'+
+   '<p class="arena-prize"><span>승리 보상</span>'+Object.entries(prize.rewards).map(([key,amount])=>'<b>'+art(RESOURCE_ART[key]||'gem')+(RESOURCE_NAMES[key]||'')+' '+num(amount)+'</b>').join('')+'<b>'+havenCoin('arena')+HAVEN_COINS.arena.name+' '+num(prize.coins)+'</b><b>점수 +'+prize.rating+'</b></p>'+
    '<p class="arena-foe-note">'+ARENA_SAME_FOE_NOTE+'.</p>'+
    '<nav class="arena-actions two"><button type="button" class="muted-button" onclick="openMenu(\'arenaPreset\')">프리셋</button>'+
     '<button type="button" class="muted-button" onclick="arenaBoard.others()" '+(live&&!state.loading?'':'disabled')+'>다른 상대</button></nav></section>';

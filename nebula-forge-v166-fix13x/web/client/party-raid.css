@@ -42,7 +42,7 @@
 .party-roster i,.party-contribution i {display:block;height:4px;background:#151319;border-radius:3px;overflow:hidden;margin:4px 3px 0;}
 .party-roster em,.party-contribution em {display:block;height:100%;background:linear-gradient(90deg,#709e89,#bedabb);transition:width .14s;}
 .party-roster .down {filter:grayscale(1);opacity:.6;}
-.party-loot {display:flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums;}
+.party-loot {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-variant-numeric:tabular-nums;}
 .party-loot span {display:inline-flex;align-items:center;gap:3px;font-size:14px;}
 .party-loot :is(.art,.haven-coin) {width:24px;height:24px;}
 .party-recommend {text-align:center;font-size:13px;color:var(--muted);margin:10px 0 5px;}

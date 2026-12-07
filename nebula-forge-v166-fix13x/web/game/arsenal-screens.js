@@ -45,7 +45,7 @@ function expeditionScreenMarkup(){
  return `<div class="xp-map">
  <div class="xp-view" onscroll="expeditionMapScroll=this.scrollTop" onclick="if(event.target.closest('.xp-spot'))return;expeditionFocus=null;renderScreen()"><div class="xp-stage"><img class="xp-art" src="./assets/arsenal/expedition/world-map.webp" alt="원정 세계 지도" draggable="false">${expeditionMapPins(expeditionPick)}</div></div>
  <div class="xp-head"><span class="xp-stamina"><img src="./assets/arsenal/expedition/stamina.webp" alt="">행동력 <b>${stamina}</b>/${EXPEDITION_STAMINA}</span><small>충전 ${expeditionRefill()}</small>${sectionHelpButton('dungeon/expedition',0)}
-  <span class="xp-side">${expeditionAuto?`<button class="xp-auto-chip" onclick="toggleExpeditionAuto()" aria-label="반복 입장 끄기">반복 중</button>`:''}<button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><em>${arsenalWeaponCount(book)}</em></button></span></div>
+  <span class="xp-side">${expeditionAuto?`<button class="xp-auto-chip" onclick="toggleExpeditionAuto()" aria-label="반복 입장 끄기">반복 중</button>`:''}<button onclick="openMenu('expeditionLog')" aria-label="원정 기록"><img src="./assets/arsenal/expedition/log.webp" alt=""><small aria-hidden="true">기록</small></button><button onclick="openArsenalBag()" aria-label="무기 가방"><img src="./assets/arsenal/ui/bag-weapons.webp" alt=""><small aria-hidden="true">가방</small><em>${arsenalWeaponCount(book)}</em></button></span></div>
  </div>`;
 }
 // Keep the map where the player left it; the first visit opens at the bottom, where the live dungeons are.

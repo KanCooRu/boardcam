@@ -22,7 +22,7 @@ const partyRaid=(()=>{
   if(!Number.isFinite(p.best))p.best=0;delete p.tier;return p;
  }
  function payout(){return {...PARTY_RAID_PRIZE}}
- function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span aria-label="'+name+' '+num(n)+'" title="'+name+'">'+icon+num(n)+'</span>').join('')+'</div>'}
+ function rewardLine(r){return '<div class="party-loot">'+[[havenCoin('raid'),'레이드 코인',r.raidCoins],[art('coin'),'골드',r.gold],[art('stone'),'강화석',r.stones]].map(([icon,name,n])=>'<span>'+icon+name+' <b>'+num(n)+'</b></span>').join('')+'</div>'}
  function lobby(){
   // The server pays PARTY_RAID_DAILY raids a Korean day; the count shown is its ledger's.
   const left=partyRaidLeft();

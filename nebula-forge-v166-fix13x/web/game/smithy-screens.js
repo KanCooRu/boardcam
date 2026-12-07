@@ -19,10 +19,14 @@ SCREEN_GUIDES.forge.push(
 SECTION_HELP['forge/smithy']=[['.smith-head','forge',['대장간','무기 제작','성흔 정제','각성']]];
 
 function smithPick(kind){const list=SMITH_LINES[kind]||SMITH_LINES.idle;return list[Math.floor(Math.random()*list.length)]}
+// Each count says what it is: the three weapon types the blueprint pieces make (for this character's class) and the
+// colour of each element crystal, grouped under the material's name.
 function smithMaterialsMarkup(book){
- const m=book.mats,crystals=STIGMA_COLORS.map(([k, ,color])=>`<span title="${k}"><img src="./assets/arsenal/items/crystal-${k}.webp" alt=""><b style="color:${color}">${num(m.crystal[k]||0)}</b></span>`).join('');
- return `<div class="smith-mats"><span><img src="./assets/arsenal/items/star-ingot.webp" alt="">운철 <b>${num(m.ingot)}</b></span><span><img src="./assets/arsenal/items/refine-stone.webp" alt="">정제석 <b>${num(m.stone)}</b></span><span><img src="./assets/arsenal/items/awaken-core.webp" alt="">핵 <b>${num(m.core||0)}</b></span>
-  ${[0,1,2].map(k=>`<span><img src="./assets/arsenal/items/blueprint-${'abc'[k]}.webp" alt="">${'ABC'[k]} <b>${num(m.blueprint[k]||0)}</b></span>`).join('')}</div><div class="smith-crystals">${crystals}</div>`;
+ const m=book.mats,job=ARSENAL_JOBS.includes(s.classId)?s.classId:'warrior',item=(file,name,n,color)=>`<span><img src="./assets/arsenal/items/${file}.webp" alt="">${name} <b${color?` style="color:${color}"`:''}>${num(n||0)}</b></span>`;
+ const row=(label,items)=>`<div><small>${label}</small><p>${items.join('')}</p></div>`;
+ return `<div class="smith-mats">${row('재료',[item('star-ingot','운철 주괴',m.ingot),item('refine-stone','정제석',m.stone),item('awaken-core','각성의 핵',m.core)])}
+  ${row('설계도 조각',ARSENAL_TYPES[job].map((type,k)=>item('blueprint-'+'abc'[k],'ABC'[k]+' '+type[1],m.blueprint[k])))}
+  ${row('원소 결정',STIGMA_COLORS.map(([k,name,color])=>item('crystal-'+k,name,m.crystal[k],color)))}</div>`;
 }
 function smithyScreen(){
  const book=arsenalOf();

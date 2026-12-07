@@ -24,8 +24,10 @@
 .xp-head small{color:var(--muted);font-size:11px}
 .xp-stamina{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}.xp-stamina b{color:#9fe3ff;font-size:15px}
 .xp-side{margin-left:auto;display:flex;gap:4px}
-.xp-side button{position:relative;width:34px;height:34px;padding:0;border-radius:9px;border:1px solid #f1c98655;background:#21182e;display:grid;place-items:center}
-.xp-side img{width:24px;height:24px;object-fit:contain}.xp-side em{position:absolute;right:-3px;bottom:-4px;font-style:normal;font-size:10px;padding:1px 4px;border-radius:7px;background:#000c;color:#f6d38d}
+/* Icon plus a one-word caption: the pictures alone did not say which was the log and which the weapon bag. */
+.xp-side button{position:relative;width:44px;min-height:44px;padding:2px 0;border-radius:9px;border:1px solid #f1c98655;background:#21182e;display:grid;place-items:center;align-content:center;gap:1px}
+.xp-side small{font-size:var(--min-label,13px);line-height:1;color:#f1dcb4}
+.xp-side img{width:22px;height:22px;object-fit:contain}.xp-side em{position:absolute;right:-5px;top:-6px;font-style:normal;font-size:var(--min-label,13px);padding:1px 4px;border-radius:7px;background:#000c;color:#f6d38d}
 .xp-stamina img,.xp-auto img,.ar-mats img,.xp-loot img{width:20px;height:20px;object-fit:contain;flex:none}
 .xp-title{display:flex;align-items:baseline;gap:8px;line-height:1.2}.xp-title b{font-size:16px;color:#f6d38d}.xp-title small{font-size:12px;color:var(--muted)}
 .xp-go{position:absolute;left:0;top:4px;transform:translateX(-50%);min-height:0;padding:6px 18px;border-radius:999px;border:2px solid #edce86;background:linear-gradient(#84a953,#507d34);color:#fff1c6;font-size:14px;font-weight:800;letter-spacing:.04em;text-shadow:0 1px #314b20;box-shadow:0 0 0 2px #3b2c27,0 4px 10px #000a;white-space:nowrap;animation:xpGo .22s ease-out both}
