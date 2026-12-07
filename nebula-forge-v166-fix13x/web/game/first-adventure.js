@@ -83,12 +83,10 @@ function guardFeature(key){
 }
 function havenLocked(id){return !featureOpen(featureForHavenPlace(id))}
 function canOpenHaven(id){return guardFeature(featureForHavenPlace(id))}
-const adventureStarter=starter,adventureMigrate=migrate;
-starter=function(){
- const a=adventureStarter();a.seenUnlocks={};a.testUnlockAll=false;return a;
-};
-migrate=function(raw){
- const a=adventureMigrate(raw);
+addSaveStep('feature-unlocks',{start:function(prior){
+ const a=prior;a.seenUnlocks={};a.testUnlockAll=false;return a;
+},load:function(prior,raw){
+ const a=prior;
  const seen=raw?.seenUnlocks,hasLedger=!!seen&&typeof seen==='object'&&!Array.isArray(seen);
  a.seenUnlocks={};
  for(const [key,feature] of Object.entries(FEATURE_GATES)){
@@ -96,7 +94,7 @@ migrate=function(raw){
  }
  a.testUnlockAll=!!(TEST_TOOLS_ENABLED&&testSession&&a.testOnly===true&&raw?.testUnlockAll===true);
  return a;
-};
+}});
 let featureIntro=null;
 function selectFeatureUnlock(key){
  if(featureIntro?.owner!==s||!featureIntro.keys.includes(key))return false;

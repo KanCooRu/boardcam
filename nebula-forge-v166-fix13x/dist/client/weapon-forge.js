@@ -255,7 +255,6 @@ function weaponScreen(){
  '<button class="'+(ready?'gold-button':'muted-button')+'" onclick="openWeaponRitual(\'weaponImbue\')">'+(ready?'속성 부여 가능':'속성 확인')+'</button></section>'+
  '<section class="weapon-panel"><div class="weapon-heading"><h3>강화 재료</h3><button class="muted-button" onclick="openMenu(\'weaponSupplies\')">획득처</button></div>'+materialRows()+'</section></section>';
 }
-SCREEN_TABS.forge.splice(1,0,['weapon','무기 성장']);
 const forgeBeforeWeapons=forgeScreen;
 forgeScreen=function(){return screenTab==='weapon'?weaponScreen():forgeBeforeWeapons()};
 function materialRows(cost){

@@ -1,7 +1,5 @@
 /* Artwork catalogue and view integration. Purchase catalog intentionally has no local credit path. */
 'use strict';
-SCREEN_TABS.shop=[['diamonds','다이아'],['exchange','교환'],['summon','소환'],['costumes','스킨'],['packages','패키지']];
-SCREEN_TABS.dungeon.splice(2,0,['regions','지역 지도']);
 SHORTCUTS.shop=['shop','diamonds'];
 let selectedPet=0,lastEncounterKey='';
 function paintWorld(){
@@ -51,10 +49,6 @@ function petRatesPopup(){
  return '<p class="small">같은 등급 내 확률 동일 · 10회도 개별 추첨 · 중복 시 동료 조각 10~20개(희귀 ×1.2 · 영웅 ×1.5 · 전설 ×2 · 신화 ×2.5 · 천상 ×3). 강화에 드는 조각도 같은 배수입니다</p>'+groups;
 }
 function diamondProductPopup(){const i=+tab,p=DIAMOND_PRODUCTS[i];if(!p)return '<p>상품을 선택하세요.</p>';return `<div class="popup-hero diamond-detail">${art(p.art)}<h3>${p.name}</h3><p>다이아 ${num(p.gems)}개</p></div><div class="effect-table"><div><span>기본 수량</span><b>${num(p.gems)} 다이아</b></div><div><span>첫 구매 추가 수량</span><b>+${num(p.gems)} 다이아</b></div><div class="purchase-total"><span>첫 구매 시 총 수량</span><b>${num(p.gems*2)} 다이아</b></div><div><span>상품 가격</span><b>${num(p.price)}원</b></div></div><div class="payment-notice"><b>아직 구매할 수 없습니다</b><p>결제 연결 전입니다. 현재 구매와 다이아 지급은 불가합니다.</p></div><div class="action-row">${button('결제 연결 전','',true)}${button('상점으로 돌아가기','closeMenu()',false,true)}</div>`}
-function worldMapPopup(){return `<div class="atlas-intro"><h3>여덟 세계를 잇는 별길</h3><p>지역마다 9번의 사냥과 1번의 보스전.<br>배경·몬스터 3종·지역 보스가 함께 바뀝니다.</p></div><div class="world-grid">${BIOMES.map((b,i)=>`<button class="world-card ${currentRegion()===i?'current':''}" style="--world-bg:var(--region_${i})" onclick="openMenu('regionDetail',${i})"><span class="world-number">${String(i+1).padStart(2,'0')}</span><div><small>STAGE ${i*10+1}–${i*10+10}</small><b>${b.name}</b><em>${s.maxStage>=i*10+1?'지역 정보 보기':'미탐험 · 미리보기'}</em></div></button>`).join('')}</div><p class="small">STAGE 81부터 8개 지역을 순환하며 적이 강해집니다. 현재 ${Math.floor((s.stage-1)/80)+1}회차 · 최고 STAGE ${s.maxStage}</p>`}
-function regionDetailPopup(){const i=+tab,b=BIOMES[i];if(!b)return '<p>지역을 선택하세요.</p>';const cycle=Math.floor((s.stage-1)/80),start=cycle*80+i*10+1,target=start<=s.maxStage?start:i*10+1;return `<div class="region-preview" style="background-image:var(--region_${i})"><span>REGION ${String(i+1).padStart(2,'0')}</span><h3>${b.name}</h3><p>${b.sub}</p></div><p class="small">${b.desc}</p>${head('이 지역의 몬스터','스테이지마다 순서대로 등장')}<div class="bestiary-grid">${b.mobs.map((mob,j)=>`<div>${art('creature_'+i+'_'+j)}<b>${mob.name}</b><small>${j+1} · ${j+4} · ${j+7}번째 사냥</small></div>`).join('')}</div><div class="region-boss-preview">${art('creature_'+i+'_3')}<div><span>REGION BOSS · 10 / 10</span><h3>${b.boss}</h3><small>지역의 마지막 스테이지에서 등장</small></div></div><div class="action-row">${button('STAGE '+target+'로 이동',`travelToRegion(${i})`,target>s.maxStage||!!dungeonRun)}${button('지역 목록','closeMenu()',false,true)}</div>`}
-function travelToRegion(i){if(!Number.isInteger(i)||i<0||i>=8||dungeonRun)return;const start=Math.floor((s.stage-1)/80)*80+i*10+1,target=start<=s.maxStage?start:i*10+1;if(target>s.maxStage){notice('아직 탐험하지 않은 지역입니다');return}s.stage=target;s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;navigate('home');paint();save()}
-const existingDungeonScreen=dungeonScreen;
-dungeonScreen=function(){return screenTab==='regions'?worldMapPopup():existingDungeonScreen()};
 EXTRA_POPUPS.petDetail=['동료 관리',petDetail];
-Object.assign(EXTRA_POPUPS,{petSummonResult:['별의 동료 소환',petSummonPopup],petRates:['동료 소환 확률',petRatesPopup],diamondProduct:['다이아 상품',diamondProductPopup],worldMap:['지역 지도',worldMapPopup],regionDetail:['탐험 안내',regionDetailPopup]});
+Object.assign(EXTRA_POPUPS,{petSummonResult:['별의 동료 소환',petSummonPopup],petRates:['동료 소환 확률',petRatesPopup],diamondProduct:['다이아 상품',diamondProductPopup]});
+// The world map (worldMapPopup, regionDetailPopup, travelToRegion) lives in campaign-difficulties.js.

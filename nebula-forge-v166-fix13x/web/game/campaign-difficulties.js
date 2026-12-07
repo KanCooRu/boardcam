@@ -146,10 +146,8 @@ function relocateForBalance9(a){
  a.stage=stage;a.stageKills=0;a.stageBossAttempt=null;a.balanceMoved={from,to:stage};
  if(a.tactics)a.tactics.encounter=null;
 }
-const beforeCampaignStarter=starter,beforeCampaignMigrate=migrate;
-starter=function(){return normalizeCampaign(beforeCampaignStarter())};
-migrate=function(data){
- const a=beforeCampaignMigrate(data),version=data?.campaignBalanceVersion;
+addSaveStep('campaign',{start:function(prior){return normalizeCampaign(prior)},load:function(prior,data){
+ const a=prior,version=data?.campaignBalanceVersion;
  if([5,6,7].includes(version)&&data.enemyHp>0){
   const oldHp=({5:campaignV5Hp,6:campaignV6Hp,7:campaignEnemyHp})[version](a.stage,V7_HP_ANCHORS);
   a.enemyHp=Math.ceil(campaignEnemyHp(a.stage)*Math.min(1,data.enemyHp/oldHp));
@@ -164,7 +162,7 @@ migrate=function(data){
  if(version!==10&&version!==11)openLateDifficulties(result);
  if(version!==11)openCelestial(result);
  return result;
-};
+}});
 stageText=function(stage=s.stage){const p=campaignPosition(stage);return p.name+' '+p.local};
 currentRegion=function(){return CAMPAIGN_CREATURE_REGIONS[campaignPosition().area]};
 function nightmareTourTarget(){
@@ -232,10 +230,13 @@ let atlasDifficulty=0;
 function selectAtlasDifficulty(i){if(!Number.isInteger(i)||!CAMPAIGN_DIFFICULTIES[i])return;atlasDifficulty=i;if(view==='worldMap')render();else renderScreen()}
 function worldMapPopup(){return `<div class="campaign-difficulty-tabs">${CAMPAIGN_DIFFICULTIES.map((d,i)=>`<button class="${atlasDifficulty===i?'active':''}${i>=4?' late':''}" style="--difficulty-accent:${d.color}" onclick="selectAtlasDifficulty(${i})">${d.name}<small>${s.maxStage>=i*CAMPAIGN_TIER_STAGES+1?'개방':'미개방'}</small></button>`).join('')}</div><div class="world-grid">${CAMPAIGN_REGIONS.map((r,i)=>{const b=BIOMES[r],start=atlasDifficulty*CAMPAIGN_TIER_STAGES+i*30+1;return `<button class="world-card${atlasDifficulty>=4?' late-difficulty':''} ${campaignPosition().tier===atlasDifficulty&&campaignPosition().area===i?'current':''}" style="--world-bg:var(--region_${r});--difficulty-accent:${CAMPAIGN_DIFFICULTIES[atlasDifficulty].color}" data-difficulty="${CAMPAIGN_DIFFICULTIES[atlasDifficulty].en.toLowerCase()}" onclick="openMenu('regionDetail',${i})"><span class="world-number">${String(i+1).padStart(2,'0')}</span><div><small>STAGE ${i*30+1}–${i*30+30}</small><b>${b.name}</b><em>${s.maxStage>=start?'지역 정보 보기':'미탐험 · 미리보기'}</em></div></button>`}).join('')}</div><p class="small">최고 도달 ${stageText(s.maxStage)} · 누적 ${num(s.campaignCleared)} / ${num(CAMPAIGN_LIMIT)} 클리어${s.legacyStageBest?' · 이전 최고 기록 '+num(s.legacyStageBest)+' 보존':''}</p>`}
 function regionDetailPopup(){const i=+tab,r=CAMPAIGN_REGIONS[i],b=BIOMES[r];if(!b)return '<p>지역을 선택하세요.</p>';const target=atlasDifficulty*CAMPAIGN_TIER_STAGES+i*30+1,d=CAMPAIGN_DIFFICULTIES[atlasDifficulty];return `<div class="region-preview${atlasDifficulty>=4?' late-difficulty':''}" data-difficulty="${d.en.toLowerCase()}" style="background-image:var(--region_${r});--difficulty-accent:${d.color}"><span>${CAMPAIGN_DIFFICULTIES[atlasDifficulty].en} · STAGE ${i*30+1}–${i*30+30}</span><h3>${b.name}</h3><p>${b.sub}</p></div><p class="small">일반전은 3마리씩 3웨이브. 10스테이지마다 30초 보스전이 열립니다.</p><div class="bestiary-grid">${b.mobs.map((mob,j)=>`<div>${art('creature_'+CAMPAIGN_CREATURE_REGIONS[i]+'_'+j)}<b>${mob.name}</b><small>${FOE_ROLES[mob.kind][0]}</small></div>`).join('')}</div><div class="region-boss-preview">${art('creature_'+CAMPAIGN_CREATURE_REGIONS[i]+'_3')}<div><span>지역 보스</span><h3>${b.boss}</h3><small>${CAMPAIGN_DIFFICULTIES[atlasDifficulty].name} ${i*30+30}</small></div></div><div class="action-row">${button('지역으로 이동',`travelToRegion(${i})`,target>s.maxStage||!!dungeonRun)}${button('지역 목록','closeMenu()',false,true)}</div>`}
-function travelToRegion(i){if(!Number.isInteger(i)||i<0||i>=10||dungeonRun)return false;const target=atlasDifficulty*CAMPAIGN_TIER_STAGES+i*30+1;if(target>s.maxStage)return false;s.stage=target;s.stageKills=0;s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;navigate('home');paint();save();return true}
+function travelToRegion(i){if(!Number.isInteger(i)||i<0||i>=10||dungeonRun)return false;const target=atlasDifficulty*CAMPAIGN_TIER_STAGES+i*30+1;if(target>s.maxStage)return false;
+ // Stop the hero's attack timers and skill effects first, as every other stage change does (travel, retry, retreat).
+ if(typeof cancelCombatAnimation==='function')cancelCombatAnimation();
+ s.stage=target;s.stageKills=0;s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;navigate('home');paint();save();return true}
 EXTRA_POPUPS.worldMap=['지역 지도',worldMapPopup];EXTRA_POPUPS.regionDetail=['탐험 안내',regionDetailPopup];
 
-const beforeCampaignOpenMenu=openMenu,beforeCampaignNavigation=navigate,beforeCampaignTab=switchScreenTab;
+const beforeCampaignOpenMenu=openMenu,beforeCampaignNavigation=navigate;
 openMenu=function(kind,arg){if(kind==='worldMap')atlasDifficulty=campaignPosition().tier;return beforeCampaignOpenMenu(kind,arg)};
-navigate=function(page,sub){if(page==='dungeon'&&sub==='regions')atlasDifficulty=campaignPosition().tier;return beforeCampaignNavigation(page,sub)};
-switchScreenTab=function(t){if(activeScreen==='dungeon'&&t==='regions')atlasDifficulty=campaignPosition().tier;return beforeCampaignTab(t)};
+// The map is a popup (home stage button). An old link to the former dungeon map tab opens the same popup.
+navigate=function(page,sub){if(page==='dungeon'&&sub==='regions')return openMenu('worldMap');return beforeCampaignNavigation(page,sub)};

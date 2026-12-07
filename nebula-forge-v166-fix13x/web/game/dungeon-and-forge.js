@@ -1,8 +1,5 @@
 'use strict';
 SCREEN_META.dungeon=['모험 콘텐츠','REALMS OF STARLIGHT','dungeon'];
-SCREEN_TABS.character.push(['pets','펫']);
-SCREEN_TABS.dungeon=[['challenges','던전'],['content','모험 콘텐츠'],['records','기록']];
-SCREEN_TABS.shop=[['exchange','교환'],['summon','스킬 소환'],['costumes','스킨'],['packages','패키지']];
 const oldCharacterScreen=characterScreen,oldEquipmentScreen=equipmentScreen,oldCollectionScreen=collectionScreen,oldForgeScreen=forgeScreen,oldMorePopup=morePopup,oldAttendancePopup=attendancePopup,oldRenderExpansion=render,oldInfoPopup=infoPopup;
 let missionTab='daily',attendanceMode='seven',passMode='growth';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -92,7 +89,6 @@ shopScreen=function(){
 };
 function passExchange(){return `<div class="summary-strip">보유 패스 코인 <b>${s.passCoins}</b></div>${PASS_COIN_OFFERS.map(([k,n,c])=>`<div class="pass-row">${art(RESOURCE_ART[k])}<div><strong>${RESOURCE_NAMES[k]} ${n}</strong><small>패스 코인 ${c}</small></div>${purchaseButton('교환',`buyItem('${k}',${n},${c},'passCoins')`,s.passCoins<c)}</div>`).join('')}`}
 questsPopup=function(){return `<div class="tabs">${[['main','진행'],['daily','일일'],['weekly','주간'],['achievements','업적']].map(([k,n])=>`<button class="${missionTab===k?'active':''}" onclick="missionTab='${k}';render()">${n}</button>`).join('')}</div>${missionTab==='main'?mainQuestPopup():missionTab==='achievements'?achievementsPopup():missionTab==='daily'?DAILY_GOALS.map(([k,n,goal])=>missionCard(n,s.daily[k]||0,goal,!!s.daily.claimed[k],`dailyClaim('${k}')`,'다이아 50 · 패스 코인 5 · 시즌 20P')).join(''):WEEKLY_GOALS.map(([k,n,goal])=>missionCard(n,s.weekly[k]||0,goal,!!s.weekly.claimed[k],`weeklyClaim('${k}')`,'다이아 200 · 소환권 2 · 시즌 100P')).join('')}`};
-function missionCard(n,v,max,done,fn,reward){return `<div class="card"><h3>${n}</h3><div class="between"><small>${Math.min(v,max)} / ${max}</small><small>${reward}</small></div><div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div><div class="action-row">${button(done?'완료':'보상 수령',fn,done||v<max)}</div></div>`}
 function achievementsPopup(){return ACTIVE_ACHIEVEMENT_IDS.map(i=>{const [type,name,n,reward]=ACHIEVEMENTS[i];return missionCard(name,achieveValue(type),n,!!s.achievements[i],`claimAchievement(${i})`,'칭호 · 다이아 '+reward)}).join('')}
 attendancePopup=function(){return `<div class="tabs"><button class="${attendanceMode==='seven'?'active':''}" onclick="attendanceMode='seven';render()">7일 출석${rewardDot('attendance:seven')}</button><button class="${attendanceMode==='month'?'active':''}" onclick="attendanceMode='month';render()">월 출석${rewardDot('attendance:month')}</button></div>${attendanceMode==='seven'?sevenAttendance():monthAttendance()}`};
 function sevenAttendance(){

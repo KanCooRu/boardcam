@@ -13,7 +13,7 @@ const COSTUME_TIERS=[0,0,0,1,1,2,2,3],TIER_NAMES=['일반','희귀','영웅','�
 const FORGE_UNLOCK=[1,1,2,3,5,7,9,12,15,18,20];
 // All ten set families are random. Modest rarity uplift offsets the loss of targeted set completion.
 const FORGE_ANCHORS={1:[70,30],3:[38,41,15,6],5:[20,49,20,8,3],8:[8,42,31,12,5,2],10:[4,24,44,18,6.5,2.5,1],12:[0,12,52,23,8.5,3.1,1.1,.3],15:[0,5.5,31,39,15.5,6.2,2,.6,.2],18:[0,0,11,54,22,8.8,2.9,.9,.3,.1],20:[0,0,7,39,34,13,4.7,1.5,.55,.2,.05],25:[0,0,3,26,37,22,8,2.5,1,.4,.1],30:[0,0,1,16,35,29,12,4.5,1.5,.8,.2]};
-const baseStarterV2=starter,baseMigrateV2=migrate,baseResetDayV2=resetDay,baseSaveV2=save;
+const baseResetDayV2=resetDay,baseSaveV2=save;
 let extraTimer=0,forgeBusy=false,forgeNextAt=0,summonResults=[],costumeResults=[],pendingOffline=null,battleElapsed=0,heroCurrentHp=0,battleSlowUntil=0,forgePreviewLevel=0;
 const bounded=(n,min=0,max=1e100)=>Number.isFinite(Number(n))?Math.max(min,Math.min(max,Number(n))):min;
 const recordMap=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
@@ -75,13 +75,12 @@ function extendSave(a){
  normalizeDailyTrialState(a);
  return extendProfileSave(a);
 }
-starter=function(){const a=baseStarterV2();a.playerXpVersion=2;a.slots=[0,4,-1,-1];a.attendanceBook={last:'',pending:0};return extendSave(a)};
-migrate=function(data){const a=baseMigrateV2(data);
+addSaveStep('player-level-v2',{start:function(prior){const a=prior;a.playerXpVersion=2;a.slots=[0,4,-1,-1];a.attendanceBook={last:'',pending:0};return extendSave(a)},load:function(prior,data){const a=prior;
  if(data&&data.playerXpVersion!==2){
   const previousGoal=a.level*20;
   a.xp=Math.floor(Math.min(1,a.xp/previousGoal)*playerXpGoal(a.level));
  }
- a.playerXpVersion=2;a.dungeonSelectionVersion=data?.dungeonSelectionVersion;a.legacyGrowth=Array.isArray(data?.legacyGrowth)?data.legacyGrowth:data?.rebirthTree;a.stage=Math.floor(bounded(data?.stage||a.stage,1,1e7));a.maxStage=Math.floor(bounded(data?.maxStage||a.maxStage,a.stage,1e7));if(Array.isArray(data?.stats))a.stats=data.stats;restoreRelics(a,data);const saved=extendSave(a);restoreAttendance(saved,data);return saved};
+ a.playerXpVersion=2;a.dungeonSelectionVersion=data?.dungeonSelectionVersion;a.legacyGrowth=Array.isArray(data?.legacyGrowth)?data.legacyGrowth:data?.rebirthTree;a.stage=Math.floor(bounded(data?.stage||a.stage,1,1e7));a.maxStage=Math.floor(bounded(data?.maxStage||a.maxStage,a.stage,1e7));if(Array.isArray(data?.stats))a.stats=data.stats;restoreRelics(a,data);const saved=extendSave(a);restoreAttendance(saved,data);return saved}});
 resetDay=function(){const old=s.day;baseResetDayV2();if(old!==s.day){s.daily.fastBattle=0;s.daily.rush=0;normalizeDailyTrialState(s)}if(s.weekly&&s.weekly.key!==weekKey()){s.weekly={key:weekKey(),bosses:0,crafted:0,claimed:{}};s.rushWeekly=0}if(s.season){if(s.season.key!==monthKey()){s.lastVip={level:vipLevel(),month:s.season.key};s.season.key=monthKey();s.season.spent=0;s.season.vipGifts={}}if(s.season.cycle!==seasonCycle()){s.season.cycle=seasonCycle();s.season.points=0;s.season.claimed={}}}};
 save=function(){baseSaveV2()};
 function playerXpGoal(level=s.level){return level*(120+4*(level-1))}

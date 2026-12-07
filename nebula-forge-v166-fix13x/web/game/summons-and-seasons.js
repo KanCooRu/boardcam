@@ -83,9 +83,7 @@ function normalizeRoyalRoulette(a,raw={}){
  }
  a.costumeStatsVersion=1;a.rouletteVersion=4;delete a.costumeLevels;delete a.rouletteSkinPity;return a;
 }
-const royalStarter=starter,royalMigrate=migrate;
-starter=function(){return normalizeRoyalRoulette(royalStarter(),{rouletteVersion:4,costumeStatsVersion:1,normalCostumeRolls:0,costumeLegacyFloor:0})};
-migrate=function(data){return normalizeRoyalRoulette(royalMigrate(data),data||{})};
+addSaveStep('royal-roulette',{start:function(prior){return normalizeRoyalRoulette(prior,{rouletteVersion:4,costumeStatsVersion:1,normalCostumeRolls:0,costumeLegacyFloor:0})},load:function(prior,data){return normalizeRoyalRoulette(prior,data||{})}});
 function royalDrawPool(state=s,season=activeOutfitEventId()){
  const job=state.classId;
  const slots=ROYAL_SLOTS.map(slot=>{

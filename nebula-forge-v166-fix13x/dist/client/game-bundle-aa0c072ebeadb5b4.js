@@ -2622,7 +2622,6 @@ function weaponScreen(){
  '<button class="'+(ready?'gold-button':'muted-button')+'" onclick="openWeaponRitual(\'weaponImbue\')">'+(ready?'속성 부여 가능':'속성 확인')+'</button></section>'+
  '<section class="weapon-panel"><div class="weapon-heading"><h3>강화 재료</h3><button class="muted-button" onclick="openMenu(\'weaponSupplies\')">획득처</button></div>'+materialRows()+'</section></section>';
 }
-SCREEN_TABS.forge.splice(1,0,['weapon','무기 성장']);
 const forgeBeforeWeapons=forgeScreen;
 forgeScreen=function(){return screenTab==='weapon'?weaponScreen():forgeBeforeWeapons()};
 function materialRows(cost){
@@ -5790,7 +5789,6 @@ const SECTION_HELP={
  'forge/masterwork':[['.masterwork-hero h3','forge',['명장 제작']]],
  'dungeon/challenges':[['.reset-line>span:not(.art)','dungeon',['입장 전','도전 중']]],
  'dungeon/content':[['.reset-line>span:not(.art)','dungeon',['입장 전','도전 중']]],
- 'dungeon/regions':[['#screenContent>p.small','dungeon',['지역과 난이도']]],
  'dungeon/minigames':[['.mini-card h3','dungeon',['미니게임']]],
  'shop/diamonds':[['.shelf-head>h3','shop',['다이아 사용']]],
  'shop/summon':[['.skill-observatory h2','shop',['소환 순서']]],

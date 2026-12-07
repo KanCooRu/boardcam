@@ -21,9 +21,8 @@ function normalizePass(a){
  if(!season.rewardVersion){season.points*=2;season.rewardVersion=2}
  season.premiumClaimed=recordMap(season.premiumClaimed);return a;
 }
-const beforePassStarter=starter,beforePassMigrate=migrate,beforePassReset=resetDay;
-starter=function(){const a=beforePassStarter();a.season.rewardVersion=2;return normalizePass(a)};
-migrate=function(data){return normalizePass(beforePassMigrate(data))};
+const beforePassReset=resetDay;
+addSaveStep('passes',{start:function(prior){const a=prior;a.season.rewardVersion=2;return normalizePass(a)},load:function(prior,data){return normalizePass(prior)}});
 resetDay=function(){const cycle=s.season?.cycle;beforePassReset();if(cycle!==s.season?.cycle){s.season.premiumClaimed={};s.season.rewardVersion=2;passTrackScroll.free=passTrackScroll.premium=null}};
 function hasPremiumSeasonPass(){return gmAllowed() && testSession.premiumCycle===s.season.cycle}
 function enableTestSeasonPass(){if(!gmAllowed())return false;testSession.premiumCycle=s.season.cycle;paint();notice('테스트 세션에만 유료 패스를 활성화했습니다');return true}

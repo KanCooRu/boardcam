@@ -2,7 +2,6 @@
 'use strict';
 
 FEATURE_GATES.expedition={stage:60,name:'원정',go:()=>navigate('dungeon','expedition')};
-SCREEN_TABS.dungeon.splice(1,0,['expedition','원정']);
 const featureForDungeonBeforeArsenal=featureForDungeon;
 featureForDungeon=function(key){return key==='expedition'?'expedition':featureForDungeonBeforeArsenal(key)};
 SCREEN_GUIDES.dungeon.push(

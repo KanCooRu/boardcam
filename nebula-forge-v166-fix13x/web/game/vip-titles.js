@@ -63,9 +63,7 @@ function normalizeTitles(a){
  if(a.titleId)a.title=titleDefinition(a.titleId).name;
  return a;
 }
-const honorsStarter=starter,honorsMigrate=migrate;
-starter=function(){return normalizeTitles(honorsStarter())};
-migrate=function(data){return normalizeTitles(honorsMigrate(data))};
+addSaveStep('titles',{start:function(prior){return normalizeTitles(prior)},load:function(prior,data){return normalizeTitles(prior)}});
 function titleOwned(id,state=s){return state.titlesOwned?.[id]===true}
 function titleEligible(t){
  if(!t)return false;

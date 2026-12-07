@@ -14,16 +14,14 @@ const GROWTH_RULES=[
  {step:.005,later:[.008,.0116],max:100,base:90,split:2,previousMax:1}
 ];
 // Convert old purchase counts once and respect each stat's current level limit.
-const starterBeforeGrowthSteps=starter,migrateBeforeGrowthSteps=migrate;
-starter=function(){const a=starterBeforeGrowthSteps();a.growthStepVersion=2;a.growthBatchVersion=1;return a};
-migrate=function(raw){const a=migrateBeforeGrowthSteps(raw);
+addSaveStep('growth-steps',{start:function(prior){const a=prior;a.growthStepVersion=2;a.growthBatchVersion=1;return a},load:function(prior,raw){const a=prior;
  a.growthBatch=raw?.growthBatchVersion===1&&GROWTH_BATCHES.includes(raw.growthBatch)?raw.growthBatch:50;
  a.growthBatchVersion=1;
  if((Number(raw?.growthStepVersion)||0)<2)a.stats=a.stats.map((level,i)=>{
   const rule=GROWTH_RULES[i];
   return Math.min(rule.max,1+(Math.min(level,rule.previousMax)-1)*rule.split);
  });
- a.growthStepVersion=2;return a};
+ a.growthStepVersion=2;return a}});
 function growthBonus(i,level=s.stats[i]??1){
  const rule=GROWTH_RULES[i],end=Math.min(level,rule.max);
  let from=1,step=rule.step,total=0;

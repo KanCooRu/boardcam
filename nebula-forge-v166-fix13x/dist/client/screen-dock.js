@@ -19,7 +19,6 @@ const SECTION_HELP={
  'forge/masterwork':[['.masterwork-hero h3','forge',['명장 제작']]],
  'dungeon/challenges':[['.reset-line>span:not(.art)','dungeon',['입장 전','도전 중']]],
  'dungeon/content':[['.reset-line>span:not(.art)','dungeon',['입장 전','도전 중']]],
- 'dungeon/regions':[['#screenContent>p.small','dungeon',['지역과 난이도']]],
  'dungeon/minigames':[['.mini-card h3','dungeon',['미니게임']]],
  'shop/diamonds':[['.shelf-head>h3','shop',['다이아 사용']]],
  'shop/summon':[['.skill-observatory h2','shop',['소환 순서']]],

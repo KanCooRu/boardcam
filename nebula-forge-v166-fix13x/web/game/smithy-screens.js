@@ -11,7 +11,6 @@ const SMITH_LINES={
  ritual:['별빛이 응답했다… 각성이다!']
 };
 let smithMode='home',smithPose='idle',smithSay='',smithBusy=false;
-{const row=SCREEN_TABS.forge.find(entry=>entry[0]==='weapon');if(row)row[1]='대장간';}
 SCREEN_GUIDES.forge.push(
  ['대장간','대장장이 브론에게 무기를 맡깁니다. 제작·강화·성흔 정제·각성·분해 다섯 가지 의뢰가 있습니다. 강화는 지금까지의 무기 강화와 같습니다.'],
  ['무기 제작','설계도 조각 40 · 운철 주괴 20 · 원소 결정 10 · 골드 5만으로 고른 종류의 무기를 만듭니다. 희귀 62% · 영웅 30% · 전설 7.5% · 신화 0.5%. 넣은 결정의 색이 성흔 첫 줄 색이 되고, 제작자 이름이 영구히 새겨집니다.'],
@@ -41,10 +40,42 @@ function smithEnhance(){smithMode='enhance';renderScreen()}
 function smithHome(){smithMode='home';renderScreen()}
 const forgeScreenBeforeSmithy=forgeScreen;
 forgeScreen=function(){
- if(screenTab!=='weapon'){smithMode='home';return forgeScreenBeforeSmithy()}
+ gearPathFirstVisit();
+ if(screenTab!=='weapon'){smithMode='home';return gearPathLink()+forgeScreenBeforeSmithy()}
  if(smithMode==='enhance')return `<button class="muted-button content-back" onclick="smithHome()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 대장간으로</button>`+forgeScreenBeforeSmithy();
- return smithyScreen();
+ return gearPathLink()+smithyScreen();
 };
+
+// Gear path: armour and weapons come from four places that open between the start and stage 90. One card lists them in
+// the order they open, with where each item is worn, so the forge tabs read as steps rather than rivals. It opens by
+// itself once, the first time the forge is visited after expeditions open (a per-device note, not a save field).
+const GEAR_PATH_NOTE='nebula_gear_path_seen';
+function gearPathLink(){return `<button class="realm-more gear-path-link" onclick="openMenu('gearPath')">장비 성장 순서 <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></button>`}
+function gearPathFirstVisit(){
+ if(!s||view||!featureOpen('expedition'))return;
+ try{if(localStorage.getItem(GEAR_PATH_NOTE))return;localStorage.setItem(GEAR_PATH_NOTE,'1')}catch(e){return}
+ setTimeout(()=>{if(activeScreen==='forge'&&!view)openMenu('gearPath')},0);
+}
+function gearPathPopup(){
+ const mat=m=>materialOpen(s,m,0),mw=MASTERWORKS[0];
+ const steps=[
+  {title:'모루 · 방어구',when:'처음부터',open:true,go:"navigate('forge','craft')",
+   text:'성운석 1개로 투구·갑옷·하의·장갑·신발·장신구 중 하나를 무작위로 만듭니다. 모루 레벨이 오르면 높은 등급이 나옵니다.',
+   wear:'성장 › 장비'},
+  {title:'원정 · 무기와 네임드 방어구',when:'STAGE '+ARSENAL_DUNGEONS[0].stage+' 클리어',open:featureOpen('expedition'),go:"navigate('dungeon','expedition')",
+   text:'행동력으로 원정에 들어가면 직업 무기(A·B·C 종류)와 네임드 세트 방어구가 떨어집니다.',
+   wear:'가방 › 무기'},
+  {title:'재료 던전 → 무기 대장간',when:'STAGE '+MATERIAL_DUNGEONS.map(x=>x.stage).join('·')+' 클리어',open:mat(0),go:"navigate('forge','weapon')",
+   text:'용광 심연(운철 주괴)·원소 결정굴(원소 결정·정제석)·거인의 병기고(설계도 조각·각성의 핵). 설계도가 모이면 브론에게 무기 제작·성흔 정제·각성을 맡깁니다. 전용 무기 강화는 처음부터 브론의 강화로 합니다.',
+   wear:'가방 › 무기'},
+  {title:'명장 방어구',when:'STAGE '+mw.stage+' · Lv.'+mw.level+' · 모루 Lv.'+mw.forge,open:masterworkUnlocked(0),go:"navigate('forge','masterwork')",
+   text:'원하는 부위를 골라 만드는 세트 방어구입니다. 모루로 맞춘 방어구를 바꿔 갈 다음 단계입니다.',
+   wear:'성장 › 장비'}
+ ];
+ return `<ol class="gear-path">${steps.map((x,i)=>`<li class="${x.open?'open':'locked'}"><b class="gear-path-no">${i+1}</b><div><h3>${x.title}</h3><small>${x.open?'열림':x.when+' 시 열림'} · 끼우는 곳 ${x.wear}</small><p>${x.text}</p></div>${x.open?`<button class="gold-button" onclick="${x.go}">가 보기</button>`:''}</li>`).join('')}</ol>
+ <p class="gear-path-note">성장 › 장비(전용 무기·방어구)와 가방 › 무기(원정·브론 무기·네임드)는 따로 끼우고, 둘 다 능력치에 더해집니다.</p>`;
+}
+EXTRA_POPUPS.gearPath=['장비 성장 순서',gearPathPopup];
 // Bron's work: two hammer frames, then the result pose and its light.
 function smithPerform(final,fx,run){
  if(smithBusy)return Promise.resolve(null);

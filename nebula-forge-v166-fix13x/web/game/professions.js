@@ -24,7 +24,6 @@ SKILL_TYPES.splice(0,SKILL_TYPES.length,...CLASS_SKILLS.map((_,k)=>CLASSES[Math.
 COSTUME_NAMES.splice(0,COSTUME_NAMES.length,...CLASSES.flatMap(c=>c.outfits));
 COSTUME_TIERS.splice(0,COSTUME_TIERS.length,...CLASSES.flatMap(()=>[0,1,2,3,4,5]));
 OUTFITS.splice(0,OUTFITS.length,...CLASSES.flatMap(c=>c.outfits.map((n,r)=>[n,c.role+' · '+CLASS_RANKS[r]+' 스킨',r===0?'모험의 첫걸음을 위한 단정한 기본복':'직업의 무기는 유지하고 스킨과 장식이 달라집니다.'])));
-SCREEN_TABS.character.unshift(['class','직업']);
 let classPreview='warrior',classPreviewTier=0,combatSerial=0,combatBusyUntil=0,classAttackTimers=[];
 const classIndex=id=>CLASSES.findIndex(c=>c.id===id);
 function currentClass(){return CLASSES[Math.max(0,classIndex(s?.classId))]}
@@ -47,9 +46,7 @@ function extendClasses(a,raw=a){
  else{a.slots=[-1,-1,-1,-1];a.wear=0;a.autoBeforeClass=typeof raw.autoBeforeClass==='boolean'?raw.autoBeforeClass:raw.auto!==false;a.auto=false}
  return a;
 }
-const beforeClassesStarter=starter,beforeClassesMigrate=migrate;
-starter=function(){const a=beforeClassesStarter();a.skills={};a.costumes=[];a.costumeLevels={};a.classId=null;a.classVersion=2;return extendClasses(a)};
-migrate=function(data){return extendClasses(beforeClassesMigrate(data),data||{})};
+addSaveStep('classes',{start:function(prior){const a=prior;a.skills={};a.costumes=[];a.costumeLevels={};a.classId=null;a.classVersion=2;return extendClasses(a)},load:function(prior,data){return extendClasses(prior,data||{})}});
 function rememberClass(){if(!s?.classId)return;s.classLoadouts[s.classId]={slots:[...s.slots],wear:s.wear}}
 function unlockClassSkills(){if(!s?.classId)return;classSkillIds().forEach((k,i)=>{if(s.maxStage>=CLASS_GATES[i]){s.skills[k]=s.skills[k]||1;if(s.slots[i]===-1&&!s.slots.includes(k))s.slots[i]=k}})}
 function cancelCombatAnimation(){combatSerial++;classAttackTimers.forEach(clearTimeout);classAttackTimers=[];combatBusyUntil=0;const h=$('heroActor');if(h){h.dataset.motion='idle';h.style.setProperty('--frame-x','0%')}const layer=$('classFx');if(layer)layer.innerHTML=''}
@@ -186,9 +183,8 @@ const beforeClassLoad=load;
 load=function(){cancelCombatAnimation();beforeClassLoad();unlockClassSkills();classPreview=s.classId||'warrior';classPreviewTier=0};
 function initClassesCombat(){warmClassArt(s.classId||'warrior');unlockClassSkills();classPreview=s.classId||'warrior';showClassOnboarding();paint();save()}
 // A delayed impact belongs to one encounter and must never follow a reset or travel.
-const classBeforeTravel=travel,classBeforeRegionTravel=travelToRegion,classBeforeRetry=retryBoss,classBeforeRetreat=retreatBoss,classBeforeTestReset=resetTestCombat;
+const classBeforeTravel=travel,classBeforeRetry=retryBoss,classBeforeRetreat=retreatBoss,classBeforeTestReset=resetTestCombat;
 travel=function(d){cancelCombatAnimation();return classBeforeTravel(d)};
-travelToRegion=function(i){cancelCombatAnimation();return classBeforeRegionTravel(i)};
 retryBoss=function(){cancelCombatAnimation();return classBeforeRetry()};
 retreatBoss=function(){cancelCombatAnimation();return classBeforeRetreat()};
 resetTestCombat=function(){cancelCombatAnimation();return classBeforeTestReset()};

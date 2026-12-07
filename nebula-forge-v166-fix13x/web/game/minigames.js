@@ -1027,7 +1027,6 @@ function boardScreen(){
  <div class="board-shop">${shop}</div>
  <div class="board-bench owned" aria-label="내 동료">${bench||'<p class="board-empty">영입한 동료가 여기에 모입니다. 판에는 '+stage.limit+'마리까지 세웁니다.</p>'}</div></section>`;
 }
-SCREEN_TABS.dungeon.push(['minigames','미니게임']);
 const dungeonScreenBeforeMinigames=dungeonScreen;
 dungeonScreen=function(){return screenTab==='minigames'?minigameHub():dungeonScreenBeforeMinigames()};
 // Moving to another screen leaves the minigame first.

@@ -2,7 +2,6 @@
 'use strict';
 Object.assign(HD_ART,{"guildHall":["hub-icons",1254,1254,2,2,623,623],"arenaHall":["hub-icons",1254,1254,629,2,623,623],"worldBossGate":["hub-icons",1254,1254,2,629,623,623],"offlineChest":["hub-icons",1254,1254,629,629,623,623]});
 SCREEN_META.content=['콘텐츠','STARLIGHT HAVEN','guild'];
-SCREEN_TABS.content=[];
 const PRIMARY_NAV=['home','character','content','skills','dungeon','shop'];
 const TOWN_PLACES=[
  {id:'guild',name:'길드',group:'online',art:'guildHall',x:50,y:27,desc:'함께하는 기사들의 전당'},
@@ -38,9 +37,7 @@ function couponMails(a=s){
 function mailDefs(a=s){return MAIL_DEFINITIONS.concat(couponMails(a))}
 
 function extendMailbox(a){const old=a.mailbox&&typeof a.mailbox==='object'&&!Array.isArray(a.mailbox)?a.mailbox:{};a.mailbox={};for(const m of mailDefs(a)){const st=old[m.id]&&typeof old[m.id]==='object'?old[m.id]:{};const claimed=m.coupon?(Array.isArray(a.redeemedRewardCodes)&&a.redeemedRewardCodes.includes(m.coupon)):m.id==='welcome'?(a.mailClaimed===true||st.claimed===true):st.claimed===true;a.mailbox[m.id]={read:claimed||st.read===true,claimed,archived:st.archived===true&&(claimed||!Object.keys(m.rewards).length),receivedAt:Number.isFinite(st.receivedAt)&&st.receivedAt>0&&st.receivedAt<=Date.now()?st.receivedAt:Date.now()};}a.mailClaimed=a.mailbox.welcome.claimed;return a}
-const beforeTownStarter=starter,beforeTownMigrate=migrate;
-starter=function(){return extendMailbox(beforeTownStarter())};
-migrate=function(data){return extendMailbox(beforeTownMigrate(data))};
+addSaveStep('mailbox',{start:function(prior){return extendMailbox(prior)},load:function(prior,data){return extendMailbox(prior)}});
 function mailState(id){if(!s.mailbox||!s.mailbox[id])extendMailbox(s);return s.mailbox[id]}
 function mailboxEntries(filter=mailboxFilter){return mailDefs().filter(m=>{const st=mailState(m.id);return !st.archived&&(filter==='all'||(filter==='pending'&&Object.keys(m.rewards).length&&!st.claimed)||(filter==='received'&&st.claimed))}).sort((a,b)=>mailRank(a)-mailRank(b))}
 function mailRank(m){const st=mailState(m.id);return Object.keys(m.rewards).length&&!st.claimed?0:!st.read?1:st.claimed?3:2}

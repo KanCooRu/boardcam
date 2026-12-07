@@ -162,17 +162,14 @@ function starLockedPopup(){
 EXTRA_POPUPS.starNode=['별 각인',starNodePopup];
 EXTRA_POPUPS.starLocked=['알림',starLockedPopup];
 function normalizeConstellation(a){a.constellation=constellationLevel(a);delete a.anvilAwakening;constellationStars(a);constellationCharge(a);return a}
-const starterBeforeConstellation=starter,migrateBeforeConstellation=migrate;
-starter=function(){return normalizeConstellation(starterBeforeConstellation())};
-migrate=function(data){
- const a=migrateBeforeConstellation(data);
+addSaveStep('constellation',{start:function(prior){return normalizeConstellation(prior)},load:function(prior,data){
+ const a=prior;
  // The starter's starlight is today's; a save that never had starlight counts it from the day the account began.
  if(!validAttendanceDate(data?.constellationChargeDay)){delete a.constellationChargeDay;delete a.constellationCharge}
  return normalizeConstellation(a);
-};
+}});
 const powerBeforeConstellation=power,healthBeforeConstellation=health;
 power=function(){return Math.floor(powerBeforeConstellation()*(1+constellationBonus()))};
 health=function(){return Math.floor(healthBeforeConstellation()*(1+constellationBonus()))};
-SCREEN_TABS.character.push(['constellation','성좌']);
 const characterScreenBeforeConstellation=characterScreen;
 characterScreen=function(){return screenTab==='constellation'?constellationScreen():characterScreenBeforeConstellation()};

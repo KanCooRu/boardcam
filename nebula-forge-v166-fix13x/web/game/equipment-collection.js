@@ -15,9 +15,7 @@ function normalizeDiscoveries(a,raw=a){
  a.discoveryVersion=1;delete a.forgeSetChoice;
  return a;
 }
-const discoveriesStarter=starter,discoveriesMigrate=migrate;
-starter=function(){return normalizeDiscoveries(discoveriesStarter(),{})};
-migrate=function(data){return normalizeDiscoveries(discoveriesMigrate(data),data||{})};
+addSaveStep('discoveries',{start:function(prior){return normalizeDiscoveries(prior,{})},load:function(prior,data){return normalizeDiscoveries(prior,data||{})}});
 function collectionPending(p){return discoveryKeys(p).filter(k=>!s.discoveryClaimed[k])}
 function isNewDiscovery(p,r){return !!s.unlocked[p+'_'+r]&&!s.discoveryClaimed[p+'_'+r]}
 function newBadge(show){return show?'<span class="discovery-new" aria-label="새로 발견한 장비">NEW</span>':''}

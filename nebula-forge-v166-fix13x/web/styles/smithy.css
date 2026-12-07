@@ -48,3 +48,15 @@
 .md-loot{text-align:center;font-size:15px;color:#f6d38d;font-weight:700}
 .action-row button img{width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:3px}
 @media (max-width:360px){.smith-request{font-size:12px}.smith-request img{width:32px;height:32px}.smith-say{font-size:12px}}
+/* Gear path card: four numbered steps; a locked step stays readable but dim. */
+.gear-path-link{margin:0 0 8px}
+.gear-path{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gear-path li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:9px 10px;border-radius:12px;border:1px solid #f1c98655;background:linear-gradient(#2a2036,#1c1526)}
+.gear-path li.locked{opacity:.6}
+.gear-path-no{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e9c27a;color:#231508;font-size:14px}
+.gear-path li.locked .gear-path-no{background:#5b5166;color:#e6dcef}
+.gear-path h3{margin:0;font-size:14px;color:#ffeec8}
+.gear-path small{display:block;margin:2px 0 3px;color:#c9b6dd;font-size:12px}
+.gear-path p{margin:0;font-size:12.5px;line-height:1.45;color:#eee4f6}
+.gear-path .gold-button{white-space:nowrap;padding:7px 10px;font-size:13px}
+.gear-path-note{margin:10px 2px 0;font-size:12.5px;line-height:1.45;color:#d9cbe6}
