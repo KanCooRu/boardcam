@@ -189,5 +189,4 @@ eventPopup=function(){
 // Swipe gift contents without replacing the current VIP selection or claim rules.
 const vipGiftScroll={};
 vipRewardTiles=function(reward){return `<div class="vip-gift-heading"><small>옆으로 밀어 ${Object.keys(reward).length}종 모두 보기</small><span><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark>  <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></div><div class="vip-reward-track" id="vipGiftTrack" tabindex="0" role="list" aria-label="VIP ${vipPreview} 승급 선물, 좌우로 스크롤" onscroll="vipGiftScroll[${vipPreview}]=this.scrollLeft">${Object.entries(reward).map(([k,n])=>`<div role="listitem">${art(RESOURCE_ART[k])}<b>${num(n)}</b><small>${RESOURCE_NAMES[k]}</small></div>`).join('')}</div>`};
-const renderBeforeEquipmentGrowth=render;
-render=function(){renderBeforeEquipmentGrowth();if(view==='vip'){const el=document.getElementById('vipGiftTrack');if(el)el.scrollLeft=vipGiftScroll[vipPreview]||0}};
+render=actionLayer('render','combat-balance',render,prev=>function(){prev();if(view==='vip'){const el=document.getElementById('vipGiftTrack');if(el)el.scrollLeft=vipGiftScroll[vipPreview]||0}});

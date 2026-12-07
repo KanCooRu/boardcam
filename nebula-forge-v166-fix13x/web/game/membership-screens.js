@@ -88,7 +88,6 @@ EXTRA_POPUPS.offline[1]=function(){
  const double=`<button class="gold-button purple offline-double" onclick="claimOfflineDouble()" ${ready&&left&&!offlineAd?'':'disabled'}>${member?'2배 받기':'광고 보고 2배'}<small>${member?'월정액 · 광고 없음':'오늘 '+left+'/'+OFFLINE_AD_DAILY}</small></button>`;
  return html.replace(/(<button class="gold-button profile-wide" onclick="claimOffline\(\)"[^>]*>[^<]*<\/button>)/,'<div class="offline-claims">$1'+double+'</div>');
 };
-const closeBeforeOfflineAd=closeMenu,dismissBeforeOfflineAd=dismissPopup;
-closeMenu=function(...args){if(view==='offlineAd')cancelOfflineAd();return closeBeforeOfflineAd(...args)};
-dismissPopup=function(...args){if(view==='offlineAd')cancelOfflineAd();return dismissBeforeOfflineAd(...args)};
+closeMenu=actionLayer('closeMenu','membership-screens',closeMenu,prev=>function(...args){if(view==='offlineAd')cancelOfflineAd();return prev(...args)});
+dismissPopup=actionLayer('dismissPopup','membership-screens',dismissPopup,prev=>function(...args){if(view==='offlineAd')cancelOfflineAd();return prev(...args)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&offlineAd&&!offlineAd.settling){cancelOfflineAd();if(view==='offlineAd')closeMenu()}});

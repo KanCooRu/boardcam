@@ -202,17 +202,16 @@ function resultFooter(action){
  return `<div class="result-actions">${balance}${action?button(resultActionLabel(action),"repeatResult("+(wallet?.method==='daily'?"'daily'":wallet?.ticket??'')+")",disabled,false,'',!!wallet):''}${button('확인','closeMenu()',false,true)}</div>`;
 }
 function defaultResultAction(kind){if(kind!=='loot'||!lastLoot.length)return null;const g=lastLoot[0];return masterworkDef(g)?{kind:'masterwork',i:g.masterwork,p:g.p}:{kind:'forge',n:lastLoot.length}}
-const resultPriorRender=render;
-render=function(){
+render=actionLayer('render','reward-reveal',render,prev=>function(){
  const el=$('content');
  if(view==='summonRitual'&&el.dataset.ritualKind===summonRitualKind)return;
  if(view!=='summonRitual')delete el.dataset.ritualKind;
- if(!RESULT_VIEWS.has(view)){delete el.dataset.resultSession;el.classList.remove('result-surface');el.classList.remove('result-settled');if(view==='summonRitual')el.dataset.ritualKind=summonRitualKind;return resultPriorRender()}
+ if(!RESULT_VIEWS.has(view)){delete el.dataset.resultSession;el.classList.remove('result-surface');el.classList.remove('result-settled');if(view==='summonRitual')el.dataset.ritualKind=summonRitualKind;return prev()}
  if(resultSnapshot?.view===view){
   if(el.dataset.resultSession!==String(resultSnapshot.id)){el.innerHTML=resultSnapshot.html;$('heading').textContent=resultSnapshot.title;el.dataset.resultSession=String(resultSnapshot.id);el.classList.add('result-surface');el.classList.add('result-settled');if(view==='loot')refreshForgeReceipt();else refreshResultFooter();paintTransactionControls(el)}
   return;
  }
- resultPriorRender();
+ prev();
  // Hydrated markup is the immutable receipt for this batch, even when auto-forging continues.
  const action=currentResultAction(view);
  el.classList.add('result-surface');el.classList.remove('result-settled');
@@ -223,9 +222,8 @@ render=function(){
   receiptHTML=receiptHTML.replace(/<video class="grimoire-scene"[^>]*><\/video>/,'<img class="grimoire-scene" alt="" src="'+video.getAttribute('poster')+'">');
  }
  resultSnapshot={id:++resultSerial,view,title:$('heading').textContent,html:receiptHTML,action};if(view==='loot'){resultSnapshot.loot=lastLoot.map(g=>({...g}));resultSnapshot.selected=new Set()}el.dataset.resultSession=String(resultSnapshot.id);
-};
-const resultPriorOpen=openMenu;
-openMenu=function(kind,arg){
+});
+openMenu=actionLayer('openMenu','reward-reveal',openMenu,prev=>function(kind,arg){
  if(!resultCommitting&&resultAction)cancelResultAction();
  if(RESULT_VIEWS.has(kind)){
   // Retain a real parent, but discard old receipts and their detail pages on repeat.
@@ -234,14 +232,11 @@ openMenu=function(kind,arg){
   if(index>=0||RESULT_VIEWS.has(view)||view==='summonRitual'){view='';tab=''}
   resultSnapshot=null;
  }
- return resultPriorOpen(kind,arg);
-};
-const resultPriorDismiss=dismissPopup;
-dismissPopup=function(){cancelResultAction();resultSnapshot=null;resultRepeat=null;delete $('content').dataset.resultSession;return resultPriorDismiss()};
-const resultPriorClose=closeMenu;
-closeMenu=function(){cancelResultAction();return resultPriorClose()};
-const resultPriorTab=switchScreenTab;
-switchScreenTab=function(t){cancelResultAction();return resultPriorTab(t)};
+ return prev(kind,arg);
+});
+dismissPopup=actionLayer('dismissPopup','reward-reveal',dismissPopup,prev=>function(){cancelResultAction();resultSnapshot=null;resultRepeat=null;delete $('content').dataset.resultSession;return prev()});
+closeMenu=actionLayer('closeMenu','reward-reveal',closeMenu,prev=>function(){cancelResultAction();return prev()});
+switchScreenTab=actionLayer('switchScreenTab','reward-reveal',switchScreenTab,prev=>function(t){cancelResultAction();return prev(t)});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden||!resultAction)return;
  if(view==='summonRitual')closeMenu();else cancelResultAction();

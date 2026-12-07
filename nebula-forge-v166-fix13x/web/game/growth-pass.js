@@ -1,7 +1,7 @@
 /* Growth and seasonal passes share existing claim ledgers and quest progress. */
 'use strict';
 const GROWTH_PASS_REWARDS=Array.from({length:30},(_,i)=>({id:(i+1)*10,goal:(i+1)*10,reward:{gems:100+Math.min(10,i)*20,...[{ore:30},{stones:40},{shards:10},{relicShards:10},{summonTickets:1}][i%5]}}));
-const SEASON_PASS_PRICE=14000,SEASON_PASS_PRODUCT='season_pass_14000';
+const SEASON_PASS_PRICE=14000;
 // Each entry is the season level's resource, free quantity and premium quantity.
 const SEASON_LEVEL_LOOT=[
  ['ore',60,180], ['stones',80,240], ['gems',200,400],
@@ -127,9 +127,7 @@ function restorePassTrack(){
  // A track that was not rebuilt already sits where the player left it; touching its scroll would force a layout.
  document.querySelectorAll('[data-pass-track]').forEach(el=>{if(el._passRestored)return;el._passRestored=true;const mode=el.dataset.passTrack,offset=passTrackScroll[mode];if(offset!==null)el.scrollLeft=offset;else{const target=el.querySelector('[data-pass-target="ready"],[data-pass-target="eligible"]')||el.querySelector('[data-pass-target="next"]')||el.querySelector('.rail-stage:last-child');el.scrollLeft=target?Math.max(0,target.offsetLeft-8):0}});
 }
-const beforePassRender=render,beforePassScreen=renderScreen;
-render=function(){beforePassRender();if(view==='pass')restorePassTrack()};
-renderScreen=function(keepScroll=true){beforePassScreen(keepScroll);if(activeScreen==='shop'&&screenTab==='pass')restorePassTrack()};
+render=actionLayer('render','growth-pass',render,prev=>function(){prev();if(view==='pass')restorePassTrack()});
+renderScreen=actionLayer('renderScreen','growth-pass',renderScreen,prev=>function(keepScroll=true){prev(keepScroll);if(activeScreen==='shop'&&screenTab==='pass')restorePassTrack()});
 
-const beforePassNavigation=navigate;
-navigate=function(page,sub){if(page==='shop'&&sub==='pass'){openMenu('pass');return}beforePassNavigation(page,sub)};
+navigate=actionLayer('navigate','growth-pass',navigate,prev=>function(page,sub){if(page==='shop'&&sub==='pass'){openMenu('pass');return}prev(page,sub)});

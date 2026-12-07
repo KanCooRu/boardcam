@@ -63,7 +63,7 @@ def union(images, cut=1):
 
 
 def rig_rest(job):
-    src = (CLIENT / 'skin-rigs.js').read_text(encoding='utf-8')
+    src = (CLIENT.parents[1] / 'web/client/skin-rigs.js').read_text(encoding='utf-8')
     rigs = json.loads(src[src.index('{'):src.rindex('}') + 1])
     sx, sy, w, h, dx, dy = rigs[job + '-0']['body'][0]
     image = Image.open(CLIENT / 'assets' / 'hero-rigs' / (job + '-0.webp')).convert('RGBA')

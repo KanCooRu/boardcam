@@ -45,9 +45,9 @@ function captureCampaignDefeat(){
 }
 const attackBeforeFeedback=performClassAttack;
 performClassAttack=function(k=-1,automatic=false){if(Date.now()<enemyRespawnUntil)return false;return attackBeforeFeedback(k,automatic)};
-const travelBeforeFeedback=travel,navBeforeFeedback=navigate,loadBeforeFeedback=load;
+const travelBeforeFeedback=travel,loadBeforeFeedback=load;
 travel=function(d){clearDefeatFeedback();return travelBeforeFeedback(d)};
-navigate=function(page,sub){if(page!=='home')clearDefeatFeedback();return navBeforeFeedback(page,sub)};
+navigate=actionLayer('navigate','combat-feedback',navigate,prev=>function(page,sub){if(page!=='home')clearDefeatFeedback();return prev(page,sub)});
 load=function(){clearDefeatFeedback();return loadBeforeFeedback()};
 
 const VIP_LEVELS=[
@@ -71,12 +71,10 @@ function setVipPreview(i){vipPreview=Math.max(1,Math.min(VIP_LEVELS.length,i));r
 function previewVipEntitlement(){if(!gmAllowed())return false;testSession.vipSpend=VIP_LEVELS[vipPreview-1].threshold;paint();return true}
 function claimVipGift(i){const v=VIP_LEVELS[i-1];if(!v||!gmAllowed()||vipSpend()<v.threshold||s.vipRewards.gifts[i])return false;s.vipRewards.gifts[i]=true;grant(v.gift);save();paint();rewardNotice(v.gift,'VIP '+i+' 승급 선물');return true}
 // Old cached controls cannot grant the removed daily benefit.
-function claimVipDaily(){return false}
 claimVip=claimVipGift;
 function vipRewardTiles(reward){return '<div class="vip-reward-grid">'+Object.entries(reward).map(([k,n])=>'<div>'+art(RESOURCE_ART[k])+'<b>'+num(n)+'</b><small>'+RESOURCE_NAMES[k]+'</small></div>').join('')+'</div>'}
 vipUI=function(){const v=VIP_LEVELS[vipPreview-1],spent=vipSpend(),owned=vipLevel()>=vipPreview,claimed=!!s.vipRewards.gifts[vipPreview];return '<section class="vip-center-banner"><h3>별빛 혜택 센터</h3><p>모험을 오래 함께할수록 빛나는 선물</p>'+art('vip')+'</section><div class="vip-ribbon">누적 충전 VIP</div><section class="vip-parchment"><div class="vip-rank-selector"><button onclick="setVipPreview(vipPreview-1)" aria-label="이전 VIP" '+(vipPreview===1?'disabled':'')+'><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button><div class="vip-medallion">'+art('vip')+'<b>'+vipPreview+'</b></div><div><h3>VIP '+vipPreview+'</h3><span>누적 '+num(v.threshold)+'원</span></div><button onclick="setVipPreview(vipPreview+1)" aria-label="다음 VIP" '+(vipPreview===9?'disabled':'')+'><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div><h4>승급 선물 · 등급별 1회</h4>'+vipRewardTiles(v.gift)+'<div class="vip-progress-copy"><span>현재 누적 금액</span><b>'+num(spent)+' / '+num(v.threshold)+'원</b></div><div class="vip-progress" role="progressbar" aria-valuemin="0" aria-valuemax="'+v.threshold+'" aria-valuenow="'+Math.min(spent,v.threshold)+'"><i style="width:'+Math.min(100,spent/v.threshold*100)+'%"></i></div><button class="gold-button profile-wide" onclick="claimVipGift('+vipPreview+')" '+(!gmAllowed()||!owned||claimed?'disabled':'')+'>'+(claimed?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 수령 완료':!gmAllowed()?'결제 연결 준비 중':owned?'승급 선물 받기':'등급 미달성')+'</button></section><div class="vip-rules"><b>혜택 안내</b><p>누적 충전 등급은 매월 유지됩니다. 승급 선물은 등급별 1회입니다.</p><p>결제 연결 후 혜택이 열리며, 시즌 패스 금액도 VIP에 누적될 예정입니다.</p></div>'};
-const openBeforeVip=openMenu;
-openMenu=function(kind,arg){if(kind==='vip')vipPreview=Math.max(1,vipLevel());return openBeforeVip(kind,arg)};
+openMenu=actionLayer('openMenu','combat-feedback',openMenu,prev=>function(kind,arg){if(kind==='vip')vipPreview=Math.max(1,vipLevel());return prev(kind,arg)});
 
 // Additional main quests continue the first difficulty without changing old IDs.
 const EXTRA_MAIN_STAGES=[150,200,250,300],legacyQuestCount=Q.length;

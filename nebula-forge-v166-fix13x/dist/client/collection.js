@@ -65,12 +65,6 @@ petsScreen=function(){
 };
 const dailyGifts={gems:{art:'gem',label:'다이아',flag:'shopGift',amount:()=>30},gold:{art:'coin',label:'골드',flag:'shopGold',amount:()=>Math.max(100,Math.round(goldGain()*6))}};
 function giftAds(kind){return Math.min(2,Math.max(0,Math.floor(Number(s.daily.giftAds?.[kind])||0)))}
-function dailyShopCards(){
- return Object.entries(dailyGifts).map(([kind,g])=>{
-  const free=!!s.daily[g.flag],n=giftAds(kind),action=free?"startGiftAd('"+kind+"')":"claimFreeGift('"+kind+"')";
-  return '<div class="offer-card daily-gift"><small>일일 선물</small><strong>'+g.label+' '+num(g.amount())+'</strong>'+art(g.art)+button(!free?'무료 수령':n<2?'광고 · '+(2-n)+'회 남음':'오늘 수령 완료',action,n>=2)+'</div>';
- }).join('');
-}
 function claimFreeGift(kind){
  resetDay();const g=dailyGifts[kind];if(!g||s.daily[g.flag])return false;
  if(kind==='gems'){const result=claimShopDaily();return saveGuard.usesServer()?result:true}
@@ -116,14 +110,13 @@ EXTRA_POPUPS.rewardAd=['광고 보상',()=>{
  const done=Date.now()>=a.ends;
  return '<div class="test-ad">'+art(dailyGifts[a.kind].art)+'<h3>'+dailyGifts[a.kind].label+' '+num(a.amount)+'</h3><p>'+(testSession?'테스트 재생 · 3초':'광고 시청 중 · 3초')+'</p><i></i></div><div class="action-row">'+button('닫기','closeMenu()',false,true)+button('보상 받기','collectTestAd()',!done||a.settling)+'</div>';
 }];
-const closeBeforeGift=closeMenu,dismissBeforeGift=dismissPopup;
-closeMenu=function(...args){if(view==='rewardAd')cancelGiftAd();return closeBeforeGift(...args)};
-dismissPopup=function(...args){
+closeMenu=actionLayer('closeMenu','collection',closeMenu,prev=>function(...args){if(view==='rewardAd')cancelGiftAd();return prev(...args)});
+dismissPopup=actionLayer('dismissPopup','collection',dismissPopup,prev=>function(...args){
  if(view==='rewardAd')cancelGiftAd();
- const result=dismissBeforeGift(...args);
+ const result=prev(...args);
  if(activeScreen==='home'&&s?.guidance?.status==='active')paintJourneyPanel();
  return result;
-};
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&pendingGiftAd){cancelGiftAd();if(view==='rewardAd')closeMenu()}});
 // Preset cards: tap a slot to change it, 적용 for hunting, 사용처 picks the contents that use it.
 const PRESET_LABEL={skill:'전투 스킬',pet:'동료'};
@@ -193,6 +186,5 @@ EXTRA_POPUPS.presetPet=['동료 선택',()=>{
  return '<p class="preset-sheet-head"><i>'+(i+1)+'</i><b>'+safeText(petBook().list[i].name)+'</b></p><div class="collection-grid4">'+owned.map(p=>collectionTile({name:PETS[p],icon:petArt(p),grade:petTier(p).name,color:petTier(p).color,level:s.pets[p],equipped:p===now,action:'setPresetPet('+i+','+p+');closeMenu()'})).join('')+'</div>'+
   '<div class="action-row">'+(now>=0?button('동행 없음','setPresetPet('+i+',-1);closeMenu()'):'')+button('상점에서 소환',"openShopSummons('pet')")+'</div>';
 }];
-const presetRender=render;
 // Combat repaints popups on a timer; keep the name being typed.
-render=function(){if(view==='presetName'&&document.getElementById('presetNameInput'))return;return presetRender()};
+render=actionLayer('render','collection',render,prev=>function(){if(view==='presetName'&&document.getElementById('presetNameInput'))return;return prev()});

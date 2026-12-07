@@ -236,7 +236,6 @@ function travelToRegion(i){if(!Number.isInteger(i)||i<0||i>=10||dungeonRun)retur
  s.stage=target;s.stageKills=0;s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;navigate('home');paint();save();return true}
 EXTRA_POPUPS.worldMap=['지역 지도',worldMapPopup];EXTRA_POPUPS.regionDetail=['탐험 안내',regionDetailPopup];
 
-const beforeCampaignOpenMenu=openMenu,beforeCampaignNavigation=navigate;
-openMenu=function(kind,arg){if(kind==='worldMap')atlasDifficulty=campaignPosition().tier;return beforeCampaignOpenMenu(kind,arg)};
+openMenu=actionLayer('openMenu','campaign-difficulties',openMenu,prev=>function(kind,arg){if(kind==='worldMap')atlasDifficulty=campaignPosition().tier;return prev(kind,arg)});
 // The map is a popup (home stage button). An old link to the former dungeon map tab opens the same popup.
-navigate=function(page,sub){if(page==='dungeon'&&sub==='regions')return openMenu('worldMap');return beforeCampaignNavigation(page,sub)};
+navigate=actionLayer('navigate','campaign-difficulties',navigate,prev=>function(page,sub){if(page==='dungeon'&&sub==='regions')return openMenu('worldMap');return prev(page,sub)});

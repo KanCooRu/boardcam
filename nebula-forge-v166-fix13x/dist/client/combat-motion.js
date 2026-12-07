@@ -226,9 +226,9 @@ combatImpact=function(d,crit,e,token,effect,big,skillId=-1,echo=false,factor=1){
 };
 const cancelBeforeSmoothWarrior=cancelCombatAnimation;
 cancelCombatAnimation=function(){warriorMotion.stop();return cancelBeforeSmoothWarrior()};
-const navigateBeforeSmoothWarrior=navigate,menuBeforeSmoothWarrior=openMenu,preferencesBeforeSmoothWarrior=applyPreferences;
-navigate=function(...args){warriorMotion.stop();return navigateBeforeSmoothWarrior(...args)};
-openMenu=function(...args){warriorMotion.stop();return menuBeforeSmoothWarrior(...args)};
+const preferencesBeforeSmoothWarrior=applyPreferences;
+navigate=actionLayer('navigate','combat-motion',navigate,prev=>function(...args){warriorMotion.stop();return prev(...args)});
+openMenu=actionLayer('openMenu','combat-motion',openMenu,prev=>function(...args){warriorMotion.stop();return prev(...args)});
 applyPreferences=function(...args){warriorMotion.stop();return preferencesBeforeSmoothWarrior(...args)};
 const costumeBeforeSmoothWarrior=paintHeroCostume;
 let motionCostumeKey='';
@@ -242,7 +242,6 @@ paintHeroCostume=function(){
  }
  motionCostumeKey=key;warriorMotion.stop();costumeBeforeSmoothWarrior();warriorMotion.outfit();
 };
-const warmBeforeSmoothWarrior=warmClassArt;
 warmClassArt=function(id){
  if(classIndex(id)<0)return;
  // The old multi-outfit atlas is no longer used by the current warrior artwork.

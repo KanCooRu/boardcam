@@ -1030,5 +1030,4 @@ function boardScreen(){
 const dungeonScreenBeforeMinigames=dungeonScreen;
 dungeonScreen=function(){return screenTab==='minigames'?minigameHub():dungeonScreenBeforeMinigames()};
 // Moving to another screen leaves the minigame first.
-const navigateBeforeMinigames=navigate;
-navigate=function(...args){if(miniStageOpen()){stopBoardBattle();miniView='hub';miniRefresh();miniMusic()}return navigateBeforeMinigames(...args)};
+navigate=actionLayer('navigate','minigames',navigate,prev=>function(...args){if(miniStageOpen()){stopBoardBattle();miniView='hub';miniRefresh();miniMusic()}return prev(...args)});

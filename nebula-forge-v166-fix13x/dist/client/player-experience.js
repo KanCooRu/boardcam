@@ -60,8 +60,6 @@ function playerImportPopup(){
  return `<p>서버 기록을 먼저 확인합니다. 서버에 저장이 없을 때만 선택한 파일을 복구합니다.</p><div class="import-columns"><section><h3>현재 모험</h3>${playerSaveSummary(s)}</section><section><h3>선택한 파일</h3>${playerSaveSummary(choice.data)}</section></div><div class="action-row"><button class="gold-button purple" onclick="cancelPlayerImport()" ${disabled}>취소</button><button class="gold-button" onclick="confirmPlayerImport()" ${disabled}>${choice.busy?'서버 확인 중':'복구하기'}</button></div>`;
 }
 EXTRA_POPUPS.playerImport=['저장 기록 비교',playerImportPopup];
-function dismissBackupReminder(){s.backupInfo={...recordMap(s.backupInfo),reminderSeen:true};save();paint()}
-function backupReminderHTML(){return !testSession&&s.maxStage>=10&&!s.backupInfo?.reminderSeen&&!s.backupInfo?.exportedAt?`<section class="journey-card backup-reminder"><b>모험 기록을 파일로 보관해 보세요</b><p>기기 변경·브라우저 데이터 삭제 전에 백업하세요.</p><button class="gold-button purple" onclick="openMenu('saveManager')">백업 관리</button><button class="muted-button" onclick="dismissBackupReminder()">알겠어요</button></section>`:''}
 
 // 02. Optional guided first adventure, with completion tied to real game state.
 function freshJourney(status='offer'){return {version:1,status,step:0,attacks:0,skills:0}}
@@ -84,8 +82,8 @@ function nextPlayerJourney(){const j=journeyState(),step=JOURNEY_STEPS[j.step];i
 function goPlayerJourney(){const j=journeyState();if(j.status!=='active')return;if(j.step>=JOURNEY_STEPS.length)return;JOURNEY_STEPS[j.step].go();paintJourneyPanel()}
 function playerJourneyPopup(){const j=journeyState();if(j.status==='done')return `<section class="journey-card"><h3>첫 모험 준비 완료</h3><p>STAGE 10·30에서 스킬 슬롯이 열립니다. 메인 퀘스트를 따라 진행하세요.</p><button class="gold-button" onclick="navigate('home')">모험 계속하기</button><button class="muted-button" onclick="startPlayerJourney()">처음부터 다시 보기</button></section>`;const step=JOURNEY_STEPS[j.step]||JOURNEY_STEPS[0];return `<section class="journey-card"><small>첫 모험 안내 · ${j.step+1} / ${JOURNEY_STEPS.length}</small><h3>${step.title}</h3><p>${step.text}</p><small>${step.target}</small><div class="action-row">${button(step.done()?(j.step===5?'안내 마치기':'다음 단계'):'완료 후 다음 단계','nextPlayerJourney()',!step.done())}<button class="gold-button purple" onclick="goPlayerJourney()">해보러 가기</button></div><button class="muted-button" onclick="pausePlayerJourney()">나중에 이어하기</button><button class="muted-button" onclick="skipPlayerJourney()">건너뛰기</button></section><p class="small">완료는 자동 반영됩니다. 멈춘 안내는 설정에서 이어갈 수 있습니다.</p>`}
 EXTRA_POPUPS.playerJourney=['첫 모험 안내',playerJourneyPopup];
-const screenBeforeJourney=renderScreen,dashboardBeforeJourney=paintDashboard;
-renderScreen=function(keep=true){screenBeforeJourney(keep);paintJourneyPanel()};
+const dashboardBeforeJourney=paintDashboard;
+renderScreen=actionLayer('renderScreen','player-experience',renderScreen,prev=>function(keep=true){prev(keep);paintJourneyPanel()});
 paintDashboard=function(){dashboardBeforeJourney();paintJourneyPanel()};
 const damageBeforeJourney=applyDamage;
 applyDamage=function(...args){const r=damageBeforeJourney(...args);if(s&&journeyState().status==='active'&&!s.journey.attacks){s.journey.attacks=1;paintJourneyPanel()}return r};

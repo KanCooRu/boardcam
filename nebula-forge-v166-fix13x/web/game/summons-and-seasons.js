@@ -148,8 +148,7 @@ function skinRewardFrame(reward){
 }
 selectCostume=function(key){if(!wardrobeRows().some(r=>r.key===key))return false;selectedCostume=key;renderScreen(false);return true};
 changeCostume=function(d){if(d!==-1&&d!==1)return false;const rows=wardrobeRows(),i=rows.findIndex(r=>r.key===selectedCostume);return selectCostume(rows[(Math.max(0,i)+d+rows.length)%rows.length].key)};
-const unifiedWardrobeNavigate=navigate;
-navigate=function(page,sub){const result=unifiedWardrobeNavigate(page,sub);if(page==='character'&&sub==='costume'&&eventSkinEquipped()){selectedCostume='event:'+wornEventId();renderScreen(false)}return result};
+navigate=actionLayer('navigate','summons-and-seasons',navigate,prev=>function(page,sub){const result=prev(page,sub);if(page==='character'&&sub==='costume'&&eventSkinEquipped()){selectedCostume='event:'+wornEventId();renderScreen(false)}return result});
 costumeScreen=function(){
  const c=currentClass(),rows=wardrobeRows();let selected=rows.find(r=>r.key===selectedCostume);
  if(!selected){selected=rows.find(r=>r.worn)||rows[0];selectedCostume=selected.key}

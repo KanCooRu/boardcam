@@ -159,8 +159,7 @@ chooseClass=function(id){const ok=guidedChooseClass(id);if(ok){tacticsState().se
 
 // Stable navigation: useful default landing pages and explicit, searchable routes.
 SCREEN_META.character[0]='성장';SCREEN_META.content[0]='거점';
-const simplifiedNavigate=navigate;
-navigate=function(page,sub){if(page==='character'&&!sub)sub='growth';if(page==='shop'&&!sub)sub='exchange';if(page==='skills'&&!sub)sub='library';const result=simplifiedNavigate(page,sub);paintJourneyPanel();return result};
+navigate=actionLayer('navigate','guided-ui',navigate,prev=>function(page,sub){if(page==='character'&&!sub)sub='growth';if(page==='shop'&&!sub)sub='exchange';if(page==='skills'&&!sub)sub='library';const result=prev(page,sub);paintJourneyPanel();return result});
 const SYSTEM_TILES=[
  ['설정','settings',"openMenu('settings')"],['보상 코드','ticket',"openMenu('rewardCode')"],
  ['랭킹','ranking',"openMenu('ranking')"],
@@ -172,8 +171,7 @@ function convenientMenu(){
   `<button type="button" onclick="${action}">${art(icon)}<strong>${name}</strong>${action==='openGameNotices()'?rewardDot('notices'):''}</button>`).join('')+'</nav>';
 }
 EXTRA_POPUPS.more=['전체 메뉴',convenientMenu];
-const convenientOpen=openMenu;
-openMenu=function(kind,...args){if(kind==='more'){dismissPopup();}return convenientOpen(kind,...args)};
+openMenu=actionLayer('openMenu','guided-ui',openMenu,prev=>function(kind,...args){if(kind==='more'){dismissPopup();}return prev(kind,...args)});
 infoPopup=function(){const text={skills:'프리셋 5개에 스킬을 저장하고 적용하면 사냥에 사용합니다. 사용처에서 콘텐츠마다 프리셋을 고르면 입장할 때 바뀌고 끝나면 사냥 프리셋으로 돌아옵니다.',character:'능력·장비·직업을 탭으로 전환하세요. 동료 탭에서 동료 프리셋을 콘텐츠마다 지정할 수 있습니다.',dungeon:'필요한 보상을 고른 뒤 도전하세요.',shop:'재화를 확인하고 교환하세요.',home:'적을 누르면 집중 공격. 광역기는 모든 적을 공격해요.'};return `<div class="simple-guide"><h3>${SCREEN_META[tab]?.[0]||'모험'}</h3><p>${text[tab]||'하단 메뉴에서 이동할 곳을 선택하세요.'}</p></div>`};
 EXTRA_POPUPS.regionDetail=['지역 정보',regionDetailPopup];
 // fix13s: the 11.06 two-monster / eight-skill notice was replaced the same day (three monsters, twelve skills); it is no longer shown.

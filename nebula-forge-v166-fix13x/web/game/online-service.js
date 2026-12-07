@@ -10,11 +10,6 @@ const ARENA_SAME_FOE_WINS=2,ARENA_SAME_FOE_NOTE='같은 상대에게 받는 승�
 const ARENA_PRIZES={won:{rewards:{gold:1000,stones:10},coins:20,rating:20,message:'아레나 승리 · 점수 +20'},
  lost:{rewards:{gold:100},coins:10,rating:-10,message:'아레나 패배 · 점수 -10'},
  again:{rewards:{gold:100},coins:10,rating:0,message:'아레나 승리 · '+ARENA_SAME_FOE_NOTE+' · 참가 보상 지급'}};
-const TRAINING_OPPONENTS=[
- {id:'rookie',name:'수련 기사',factor:.72,art:'portrait'},
- {id:'veteran',name:'숙련 기사',factor:1,art:'arenaHall'},
- {id:'champion',name:'정예 기사',factor:1.3,art:'guildHall'}
-];
 function onlineDay(){return new Date().toISOString().slice(0,10)}
 function onlineDaily(){return {orderVersion:2,arena:0,raid:0,donated:false,mission:false,shop:false,shopPurchases:{},raidClaimed:[],raidDamage:0,bossMax:0,arenaBase:null}}
 function onlineState(){

@@ -1,0 +1,16 @@
+/* Screen frame: one row of tabs at the bottom (above the main menu); no title row. Help sits beside each section. */
+.ui-renewal #featureScreen>.screen-head{display:none}
+#featureScreen>.screen-dock{flex:none;display:flex;align-items:center;gap:6px;padding:5px 8px 5px 6px;border-top:1px solid #74604d99;background:linear-gradient(#2c2536,#1f1a27);box-shadow:0 -6px 14px #0000004d}
+#featureScreen #screenTabs{display:flex;flex:1 1 auto;flex-wrap:nowrap;align-items:stretch;gap:2px;min-width:0;min-height:0;margin:0;padding:3px;border:1px solid #74604d80;border-radius:10px;background:#16121d;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+#featureScreen #screenTabs::-webkit-scrollbar{display:none}
+#featureScreen #screenTabs>button{position:relative;flex:1 0 auto;min-width:38px;min-height:36px;margin:0;padding:0 6px;border:1px solid transparent;border-radius:7px;background:transparent;box-shadow:none;color:#cbbdd8;font-size:var(--min-label,13px);font-weight:700;line-height:1.1;white-space:nowrap;text-shadow:none}
+#featureScreen #screenTabs>button.active{background:linear-gradient(#f4d995,#d6a957);border-color:#fde7ad;color:#2a1c0e}
+#featureScreen #screenTabs>button:after{content:none}
+#featureScreen>.screen-dock.dock-empty{display:none}
+.ui-renewal .town-screen>.screen-dock,#featureScreen:has(#mineView.mining)>.screen-dock{display:none}
+@media(max-width:359px){#featureScreen #screenTabs>button{min-width:36px;padding:0 5px}#featureScreen>.screen-dock{gap:4px;padding-inline:4px}}
+/* Section help: a small ? beside the heading it explains. */
+#screenContent .section-help,.popup .section-help{display:inline-grid;place-items:center;width:22px;height:22px;margin:0 0 0 5px;padding:0;border:1px solid #9e795099;border-radius:50%;background:#16121d;color:var(--gold,#f1c986);vertical-align:middle;line-height:1;flex:none;min-height:0;box-shadow:none}
+#screenContent .section-help>b,.popup .section-help>b{font-size:13px;font-weight:800;color:inherit}
+#screenContent .section-help:before{content:'';position:absolute;inset:-10px}
+#screenContent .section-help{position:relative}

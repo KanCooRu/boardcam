@@ -2881,7 +2881,8 @@ function renderWithWeapons(){
  if(s?.guidance?.status==='active')paintJourneyPanel();
  if(focusHandler){const button=[...el.querySelectorAll('button:not(:disabled)')].find(b=>b.getAttribute('onclick')===focusHandler);button?.focus({preventScroll:true})}
 }
-render=function(){const result=renderWithWeapons();syncForgeLock();return result};
+// renderWithWeapons() calls renderBeforeWeapons (captured above), so this layer does not use its prev argument.
+render=actionLayer('render','weapon-forge',render,()=>function(){const result=renderWithWeapons();syncForgeLock();return result});
 
 function legacyWeaponDetail(g){
  return '<header class="gear-detail-hero"><div class="gear-detail-picture">'+gearArt(g)+'</div><div><h3>'+equipmentTitle(g)+'</h3><p>이전에 보관한 무기 · '+RAR[g.r]+'</p></div></header>'+
@@ -5814,14 +5815,13 @@ function placeSectionHelp(){
   anchor.insertAdjacentHTML('beforeend',sectionHelpButton(key,i));
  });
 }
-const dockBeforeRender=renderScreen;
-renderScreen=function(keepScroll=true){
- dockBeforeRender(keepScroll);
+renderScreen=actionLayer('renderScreen','screen-dock',renderScreen,prev=>function(keepScroll=true){
+ prev(keepScroll);
  if(activeScreen==='home')return;
  const bar=$('screenTabs');
  bar?.parentElement?.classList.toggle('dock-empty',!(SCREEN_TABS[activeScreen]||[]).length);
  placeSectionHelp();
-};
+});
 
 ;
 /* ./shop-shelf.js */

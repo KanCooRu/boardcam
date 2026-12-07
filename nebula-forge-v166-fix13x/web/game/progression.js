@@ -176,7 +176,6 @@ function obtainGear(g){const discovered=!s.unlocked[g.p+'_'+g.r];s.unlocked[g.p+
 function forgeCraft(n,quiet=false){if(!Number.isFinite(n)||n<1)return 0;const room=Math.max(0,GEAR_CAPACITY-s.gear.length);if(!room){if(!quiet)notice('장비 가방이 가득 찼습니다. 장비를 정리한 뒤 제작하세요');return 0}const count=Math.min(Math.floor(n),Math.floor(s.ore),100,room);if(count<=0){if(!quiet)notice('성운석이 부족합니다');return 0}lastLoot=[];for(let i=0;i<count;i++){s.ore--;s.crafted++;const g={id:'g_'+Date.now().toString(36)+'_'+s.crafted+'_'+i,p:1+Math.floor(Math.random()*6),r:rollR(),plus:0,set:rollCraftSet(),locked:false};lastLoot.push(obtainGear(g));advanceForge(1)}s.lastLoot=lastLoot;trackOrderEvent('crafted',count);s.daily.crafted=(s.daily.crafted||0)+count;s.weekly.crafted=(s.weekly.crafted||0)+count;paint();save();if(!quiet){playSound('forge');openMenu('loot')}return count}
 make=function(n){return animateForge(n)};
 function animateForge(n){return beginResultAction({kind:'forge',n})}
-function toggleAutoForge(){s.autoForge=!s.autoForge;forgeNextAt=Date.now()+2200;save();paint()}
 function upgradeCost(g){return slotUpgradeCost(gearEnhancement(g))}
 improve=function(id,maximum=false){const g=s.gear.find(item=>item.id===id);return g?improveGearSlot(g.p,maximum):false};
 function toggleGearLock(id){const g=s.gear.find(x=>x.id===id);if(!g)return;g.locked=!g.locked;paint();save()}

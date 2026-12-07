@@ -369,7 +369,6 @@ function creditEconomyLevels(state){
 const GUILD_DONATION={gold:500,coins:5,contribution:10,xp:10,daily:3,rewards:{stones:30,ore:20}};
 const GUILD_LEVEL_XP=[0,3000,8000,20000,35000,60000];
 const GUILD_PERKS=[{},{gold:.03},{gold:.03,attack:.02},{gold:.06,attack:.02,hp:.03},{gold:.06,attack:.04,hp:.03},{gold:.10,attack:.06,hp:.05}];
-function guildLevelOf(xp){let level=1;for(let i=1;i<GUILD_LEVEL_XP.length;i++)if((Number(xp)||0)>=GUILD_LEVEL_XP[i])level=i+1;return level}
 function guildCapacity(level){return level>=6?50:level>=3?40:30}
 function economyPeriod(ledger,kind,period){
  if(ledger[kind]?.period!==period)ledger[kind]={period,claims:{}};

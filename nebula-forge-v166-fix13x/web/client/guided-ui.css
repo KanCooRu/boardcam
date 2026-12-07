@@ -1,0 +1,86 @@
+.guided-ui .duo-battle .enemy-status{display:none}.guided-ui .side-nav,.guided-ui .right-nav{gap:11px}.guided-ui .feature-header small,.guided-ui #screenEyebrow{display:none}
+.guided-ui #screenTabs{display:flex;flex-wrap:wrap;overflow:visible;gap:5px;padding:8px 12px}.guided-ui #screenTabs button{flex:1 0 auto;min-height:37px;padding:8px 10px;font-size:var(--min-label,13px);border-radius:7px}.guided-ui #screenTabs button,.guided-ui .shop-summon-tabs button{background:#211b2c;border:1px solid #46394f}.guided-ui #screenTabs button.active,.guided-ui .shop-summon-tabs button[aria-pressed=true]{background:#d8bd86;color:#241c2d;border-color:#e7cb94}.guided-ui #screenContent{padding-top:12px}
+.guided-quest{padding:0!important;background:transparent!important;border:none!important}.quick-guide{display:flex;align-items:center;gap:8px;padding:11px 10px;border:1px solid #947651;border-radius:10px;background:linear-gradient(110deg,#302539,#201a2a);width:100%;box-sizing:border-box}.quick-guide>div{flex:1;min-width:0}.quick-guide small{display:block;font-size:var(--menu-label-size,10px);color:#c7ae83;margin-bottom:4px}.quick-guide b{font-size:var(--menu-label-size,12px);line-height:1.35;display:block}.quick-guide .gold-button{flex-shrink:0;min-height:41px;font-size:var(--menu-label-size,11px);padding:8px 10px}.quick-guide .guide-skip{font-size:var(--menu-label-size,11px);padding:8px 3px;min-width:24px;color:#bcabc6}.quick-guide .guide-skip[aria-label="안내 잠시 숨기기"]{font-size:19px}#playerJourneyPanel{margin:0 0 14px}.simple-guide p{line-height:1.7;color:#c4b7cc;font-size:13px}
+.guided-ui .screen-title h1{font-size:22px}.guided-ui .settings-link{min-height:44px}.guided-ui .class-choice-note{font-size:var(--min-label,13px)}
+@media(max-width:350px){.quick-guide{gap:5px;padding:9px 8px}.quick-guide b{font-size:var(--menu-label-size,11px)}.quick-guide .gold-button{font-size:var(--menu-label-size,10px);padding:8px}.guided-ui #screenTabs button{font-size:var(--min-label,13px);padding:7px 8px}}
+
+/* Compact settings on the same parchment used by the game menus. */
+.ui-renewal .dialog:has(.pref-sheet) {
+  width: min(100%, 410px);
+  height: auto;
+  padding: 5px;
+  color: #493820;
+  border: 2px solid #927347;
+  border-radius: 16px;
+  background: linear-gradient(130deg, #f5ead0, #e4cda4);
+  box-shadow: inset 0 0 0 2px #fff3d9, 0 14px 42px #100b17a8;
+}
+.ui-renewal .dialog:has(.pref-sheet) .dialoghead {
+  min-height: 42px;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+}
+.ui-renewal .dialog:has(.pref-sheet) .dialoghead h2 {
+  color: #48341f;
+  text-align: center;
+}
+.ui-renewal .dialog:has(.pref-sheet) .dialoghead button {
+  width: 42px;
+  height: 42px;
+  color: #634a2f;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+.ui-renewal .content:has(> .pref-sheet) { padding: 2px 9px 9px; }
+.pref-sheet { color-scheme: light; color: #493820; }
+.pref-frame {
+  padding: 12px;
+  border: 1px solid #b79b69;
+  border-radius: 9px;
+  background: #f7efd9;
+  box-shadow: inset 0 0 0 3px #efe1bc;
+}
+.pref-list, .pref-tools { display: grid; gap: 6px; }
+.pref-sheet .pref-switch, .pref-sheet .pref-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  gap: 11px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: #eae0c5;
+  color: #493820;
+  text-align: left;
+  text-shadow: none;
+  font-size: 15px;
+}
+.pref-switch svg { flex: 0 0 21px; width: 21px; height: 21px; color: #705739; }
+.pref-switch strong { flex: 1; line-height: 1.3; }
+.pref-sheet .switch-face { width: 70px; height: 29px; border-color: #63845a; background: #408056; }
+.pref-sheet .switch-face.is-off { border-color: #974c47; background: #a34843; }
+.pref-sheet .switch-thumb { width: 30px; height: 23px; top: 2px; right: 2px; }
+.pref-sheet .is-off .switch-thumb { right: calc(100% - 32px); }
+.pref-sheet .switch-word { font: 700 var(--min-label,13px)/1 system-ui, sans-serif; color: #fff; }
+.pref-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.pref-sheet .pref-link { justify-content: space-between; font-weight: 700; }
+.pref-shortcuts .pref-link { font-size: 13px; padding: 6px 8px; border: 1px solid #d2bf96; background: #f9f1df; }
+.pref-link span { color: #806944; font-size: 19px; }
+.pref-version { display: block; margin: 12px 0 0; text-align: center; color: #705b40; font-size:var(--min-label,13px); }
+.pref-tabs { display: flex; margin: 9px 1px 0; gap: 3px; padding: 3px; border-radius: 24px; background: #c7af89; }
+.pref-tabs button {
+  flex: 1; min-height: 40px; border: 1px solid transparent; border-radius: 20px;
+  font-size: 15px; font-weight: 700; background: transparent; color: #533e2a;
+}
+.pref-tabs button[aria-pressed="true"] { background: #fff2d7; border-color: #a68856; color: #473421; box-shadow: 0 1px 2px #73532d40; }
+.pref-sheet button:focus-visible { outline: 3px solid #65512c; outline-offset: 1px; }
+@media (max-width: 350px), (max-height: 600px) {
+  .pref-frame { padding: 8px; }
+  .pref-list { gap: 3px; }
+  .pref-sheet .pref-switch { min-height: 44px; }
+  .pref-shortcuts .pref-link { font-size:var(--min-label,13px); }
+}

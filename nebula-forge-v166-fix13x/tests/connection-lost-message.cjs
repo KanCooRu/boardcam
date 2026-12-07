@@ -3,7 +3,7 @@
 // at once (not only see the action's own "제작 중…" label), exactly once per outage, and the action must
 // finish by itself when the connection returns.
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../dist/client/save-guard.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../web/client/save-guard.js'),'utf8');
 const WAITING='서버 연결이 끊겼습니다. 연결되면 자동으로 이어서 처리합니다.';
 const firstDay=Date.UTC(2026,10,1,16,0);
 function device(){

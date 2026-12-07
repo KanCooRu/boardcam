@@ -1,0 +1,83 @@
+/* Skin frames sit over the edge of the portrait and never intercept a tap. */
+.skin-frame {
+  --metal: #a3a9b4;
+  --light: #e1e6ee;
+  --second: var(--metal);
+  --rim: 1px;
+  --corner: 0px;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  display: block;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 var(--rim) var(--metal);
+}
+.skin-frame[data-skin-grade="1"] {
+  --metal: #559de1; --light: #b3eaff; --corner: 9px;
+}
+.skin-frame[data-skin-grade="2"] {
+  --metal: #aa77e0; --light: #edd5ff; --second: #764fb4; --rim: 2px; --corner: 13px;
+}
+.skin-frame[data-skin-grade="3"] {
+  --metal: #ebb55e; --light: #fff0bd; --second: #a46b37; --rim: 2px; --corner: 15px;
+}
+.skin-frame[data-skin-grade="4"] {
+  --metal: #ed677d; --light: #ffddce; --second: #ac3868; --rim: 3px; --corner: 16px;
+}
+.skin-frame[data-skin-grade="5"] {
+  --metal: #7fe7e5; --light: #edffff; --second: #ae91ed; --rim: 3px; --corner: 17px;
+}
+.skin-frame[data-skin-grade="event"] {
+  --metal: #ff9560; --light: #fff0ab; --second: #e85388; --rim: 3px; --corner: 17px;
+}
+.skin-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--rim);
+  background: linear-gradient(135deg,var(--light),var(--metal) var(--corner),var(--second) 40%,var(--metal) 74%,var(--light));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.skin-frame:is([data-skin-grade="3"],[data-skin-grade="4"],[data-skin-grade="5"],[data-skin-grade="event"])::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg,transparent 41%,var(--light) 45% 51%,transparent 55%) top left,
+    linear-gradient(315deg,transparent 41%,var(--light) 45% 51%,transparent 55%) bottom right;
+  background-size: var(--corner) var(--corner);
+  background-repeat: no-repeat;
+}
+.skin-frame[data-skin-grade="4"]::after { inset: 4px; border-inline: 1px solid #ec78937d; }
+.skin-frame:is([data-skin-grade="5"],[data-skin-grade="event"])::after {
+  inset: 4px;
+  border: 1px solid color-mix(in srgb,var(--metal) 61%,transparent);
+  background-image:
+    linear-gradient(135deg,transparent 34%,var(--light) 39% 49%,transparent 54%),
+    linear-gradient(315deg,transparent 34%,var(--light) 39% 49%,transparent 54%);
+}
+.skin-frame[data-skin-grade="event"]::after { border-style: solid dashed; }
+:is(.costume-detail-hero,.skin-exchange,.royal-results .loot-card,.wheel-selection-art,.wheel-rate-art) { position: relative; }
+:is(.wardrobe-stage,.class-preview-stage,.motion-portrait) { border-radius: 12px; }
+:is(.wheel-selection-art,.wheel-rate-art) { border-radius: 6px; }
+.wardrobe-card.worn::after { z-index: 3; }
+.wardrobe-grid .wardrobe-card.selected { outline: 2px solid #fff2c9; outline-offset: 1px; }
+.wardrobe-grid .wardrobe-card:focus-visible,.wheel-slot:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.wardrobe-grid .wardrobe-card.unowned > .class-sprite { opacity: .62; }
+@keyframes skin-edge-light {
+  0%, 100% { opacity: .5; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.power-saving):not(.low-motion) :is(.wardrobe-stage,.class-preview-stage,.costume-detail-hero,.motion-portrait)
+    > .skin-frame:is([data-skin-grade="3"],[data-skin-grade="4"],[data-skin-grade="5"],[data-skin-grade="event"])::after {
+    animation: skin-edge-light 3.8s ease-in-out infinite;
+  }
+}

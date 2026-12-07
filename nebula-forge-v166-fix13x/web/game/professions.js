@@ -101,8 +101,7 @@ function classPicker(initial=false){
 function showClassOnboarding(force=false){const layer=$('classOnboarding');if(!layer)return;if(s.classId){if(!layer.hidden){layer.hidden=true;document.querySelectorAll('[data-class-blocked]').forEach(el=>{el.inert=false;el.removeAttribute('data-class-blocked')})}return}if(!force&&!layer.hidden&&layer.innerHTML)return;layer.innerHTML='<div class="class-onboarding-inner">'+classPicker(true)+'</div>';layer.hidden=false;if(layer.parentElement)for(const el of layer.parentElement.children)if(el!==layer&&!el.inert&&el.tagName!=='SCRIPT'){el.inert=true;el.setAttribute('data-class-blocked','true')}hydrateArt(layer);layer.querySelector('.class-selector .selected')?.focus()}
 const beforeClassCharacter=characterScreen;
 characterScreen=function(){if(screenTab==='class')return classPicker();return beforeClassCharacter()};
-const beforeClassNavigate=navigate;
-navigate=function(page,sub){if(page==='character'&&(!sub||sub==='class'))classPreview=s.classId||'warrior';if(page==='character'&&sub==='costume')selectedCostume=s.wear;return beforeClassNavigate(page,sub)};
+navigate=actionLayer('navigate','professions',navigate,prev=>function(page,sub){if(page==='character'&&(!sub||sub==='class'))classPreview=s.classId||'warrior';if(page==='character'&&sub==='costume')selectedCostume=s.wear;return prev(page,sub)});
 costumeSets=function(){return CLASSES.map((c,i)=>({name:c.name+' 스킨',ids:[i*OUTFIT_STRIDE+1,i*OUTFIT_STRIDE+2,i*OUTFIT_STRIDE+3],complete:[1,2,3].every(r=>s.costumes.includes(i*OUTFIT_STRIDE+r))}))};
 selectCostume=function(i){if(!classOutfitIds().includes(i))return false;selectedCostume=i;renderScreen(false);return true};
 changeCostume=function(d){const ids=classOutfitIds(),i=ids.indexOf(selectedCostume);selectCostume(ids[(i+d+ids.length)%ids.length])};

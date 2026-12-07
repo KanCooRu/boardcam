@@ -310,7 +310,7 @@ try{
   assert(source.includes("process.env.NEBULA_PREVIEW_HOST||'127.0.0.1'"));
  });
  await check('P4 a name placed in a tap handler of the guild screen cannot leave its quotes',async()=>{
-  const source=readFileSync(new URL('../dist/client/guild-hall.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../web/client/guild-hall.js',import.meta.url),'utf8');
   const jsq=/const jsq=(.+);/.exec(source)[1];
   const safeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const esc=v=>safeText(String(v??''));

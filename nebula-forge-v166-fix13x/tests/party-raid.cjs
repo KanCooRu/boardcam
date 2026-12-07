@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {run}=require('./harness.cjs');
 // Inspect the same battle loop without exposing a reward settlement API in the shipped game.
-const source=fs.readFileSync(path.join(__dirname,'../dist/client/party-raid.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../web/client/party-raid.js'),'utf8');
 run(source.slice(0,source.indexOf('EXTRA_POPUPS.partyRaidHelp')).replace('const partyRaid=','const testedRaid=').replace('inBattle:()=>!!run',"make,step,settle,mountBattle(){dialog=document.createElement('dialog');run=make();return run}"));
 for(const job of ['warrior','shadow','paladin','mage','archer']){
  const report=run(`(()=>{s=starter();chooseClass('${job}');const o=onlineState(),peers=['shadow','archer','warrior','mage'].map((job,i)=>({job,name:'기사'+i,outfit:'0',level:1,weapon:0})),r=testedRaid.make(peers);

@@ -143,9 +143,9 @@ function refreshRewardDots(){
  if(!s)return;const cache=new Map();document.querySelectorAll('[data-reward-key]').forEach(el=>{const key=el.dataset.rewardKey;if(!cache.has(key))cache.set(key,rewardReady(key));el.hidden=!cache.get(key)});
  $('questDot').hidden=!rewardReady('quests');$('attendanceDot').hidden=!rewardReady('attendance');$('vipLabel').classList.toggle('reward-ready',!!rewardReady('vip'));
 }
-const discoveryPaint=paint,discoveryScreen=renderScreen,discoveryRender=render,discoveryClocks=refreshRewardClocks,discoveryOpen=openMenu;
+const discoveryPaint=paint,discoveryClocks=refreshRewardClocks;
 paint=function(){discoveryPaint();refreshRewardDots()};
-renderScreen=function(keepScroll=true){discoveryScreen(keepScroll);refreshRewardDots()};
-render=function(){discoveryRender();if(view==='collectionPart'&&PARTS[Number(tab)])$('heading').textContent=PARTS[Number(tab)]+' 도감';refreshRewardDots()};
+renderScreen=actionLayer('renderScreen','equipment-collection',renderScreen,prev=>function(keepScroll=true){prev(keepScroll);refreshRewardDots()});
+render=actionLayer('render','equipment-collection',render,prev=>function(){prev();if(view==='collectionPart'&&PARTS[Number(tab)])$('heading').textContent=PARTS[Number(tab)]+' 도감';refreshRewardDots()});
 refreshRewardClocks=function(){discoveryClocks();if(!document.hidden)refreshRewardDots()};
-openMenu=function(kind,arg){if(kind==='inventory'&&view!=='inventory'){inventorySet=-1;bagSalvageSelection=null;}return discoveryOpen(kind,arg)};
+openMenu=actionLayer('openMenu','equipment-collection',openMenu,prev=>function(kind,arg){if(kind==='inventory'&&view!=='inventory'){inventorySet=-1;bagSalvageSelection=null;}return prev(kind,arg)});

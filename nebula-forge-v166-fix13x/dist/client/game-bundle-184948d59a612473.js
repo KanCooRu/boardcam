@@ -2009,9 +2009,9 @@ combatImpact=function(d,crit,e,token,effect,big,skillId=-1,echo=false,factor=1){
 };
 const cancelBeforeSmoothWarrior=cancelCombatAnimation;
 cancelCombatAnimation=function(){warriorMotion.stop();return cancelBeforeSmoothWarrior()};
-const navigateBeforeSmoothWarrior=navigate,menuBeforeSmoothWarrior=openMenu,preferencesBeforeSmoothWarrior=applyPreferences;
-navigate=function(...args){warriorMotion.stop();return navigateBeforeSmoothWarrior(...args)};
-openMenu=function(...args){warriorMotion.stop();return menuBeforeSmoothWarrior(...args)};
+const preferencesBeforeSmoothWarrior=applyPreferences;
+navigate=actionLayer('navigate','combat-motion',navigate,prev=>function(...args){warriorMotion.stop();return prev(...args)});
+openMenu=actionLayer('openMenu','combat-motion',openMenu,prev=>function(...args){warriorMotion.stop();return prev(...args)});
 applyPreferences=function(...args){warriorMotion.stop();return preferencesBeforeSmoothWarrior(...args)};
 const costumeBeforeSmoothWarrior=paintHeroCostume;
 let motionCostumeKey='';
@@ -2025,7 +2025,6 @@ paintHeroCostume=function(){
  }
  motionCostumeKey=key;warriorMotion.stop();costumeBeforeSmoothWarrior();warriorMotion.outfit();
 };
-const warmBeforeSmoothWarrior=warmClassArt;
 warmClassArt=function(id){
  if(classIndex(id)<0)return;
  // The old multi-outfit atlas is no longer used by the current warrior artwork.
@@ -2572,7 +2571,6 @@ function paintTactics(){
 }
 const tacticalPaintBattle=paintBattle;
 paintBattle=function(){if(duoTransaction)return;tacticalPaintBattle();paintTactics()};
-const tacticalCooldowns=paintCooldowns;
 paintCooldowns=function(){if(s?.tactics){const t=tacticsState(),now=trialPausedAt()??Date.now();cooldowns=s.slots.map(k=>k<0?0:Math.max(0,(Math.max(t.ready[k]||0,t.classReadyAt||0)-now)/1000*s.speed))}for(let i=0;i<4;i++){const el=$('cool'+i);if(el){el.style.display=cooldowns[i]>0?'grid':'none';el.textContent=Math.ceil(cooldowns[i]/s.speed)}}};
 const tacticalInit=initClassesCombat;
 initClassesCombat=function(){tacticalInit();for(let i=0;i<3;i++){const node=document.createElement('div');node.id='foeHud'+i;node.className='foe-hud foe-hud-'+i;$('battle').appendChild(node);const actor=foeNode(i);actor.addEventListener('click',()=>chooseEnemy(i));actor.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseEnemy(i)}})}combatEffectsHud=document.createElement('div');combatEffectsHud.id='combatBuffs';combatEffectsHud.className='combat-buffs';$('skillbuttons').appendChild(combatEffectsHud);setInterval(tickTactics,250);paintBattle()};
@@ -2580,7 +2578,6 @@ initClassesCombat=function(){tacticalInit();for(let i=0;i<3;i++){const node=docu
 // Loadout UI: free edits, four slots, per-skill cooldowns survive changes and reloads.
 const ROLE_NAMES={single:'단일',all:'광역',self:'지원'};
 const PRESET_NAMES={hunt:'사냥',boss:'보스',survive:'생존'};
-const PRESET_HINTS={hunt:'광역 공격으로 세 마리를 빠르게',boss:'약화와 단일 공격으로 집중 공략',survive:'제어와 회복으로 오래 버티기'};
 function suggestedLoadout(kind){const ci=Math.max(0,classIndex(s.classId)),b=ci*4,x=20+ci*4,orders={hunt:[[b+2,b+3,x+3,x],[b+2,x+1,b+3,x],[x,b+3,x+1,x+2],[x,x+1,b+3,b+2],[x,b+3,x+2,b+2]],boss:[[x,x+1,b+1,b],[x,b+1,x+2,b],[x+2,b,b+1,b+3],[x+2,b,b+2,b+1],[x+1,b+1,x+3,b]],survive:[[x+2,x+3,b+2,b],[x+3,x+1,x,b],[b+1,x+3,x+1,b],[x+3,x+1,b+1,b],[x+2,x+1,b+2,b]]};const n=40+4*ci;
  const priorities=kind==='boss'?[[n+3,x,n+2,b+1],[n+2,n+3,x,b+1],[n+2,n+3,x+2,b],[n+2,x+2,b,b+1],[n+3,x+1,b+1,b]][ci]
   :kind==='hunt'?[[n+1,b+2,b+3,x+3],[n+1,b+2,x+1,b+3],[n+1,x,b+3,x+1],[n+3,n+1,x,b+3],[n+1,n+2,x,b+3]][ci]:[];
@@ -3004,8 +3001,7 @@ chooseClass=function(id){const ok=guidedChooseClass(id);if(ok){tacticsState().se
 
 // Stable navigation: useful default landing pages and explicit, searchable routes.
 SCREEN_META.character[0]='성장';SCREEN_META.content[0]='거점';
-const simplifiedNavigate=navigate;
-navigate=function(page,sub){if(page==='character'&&!sub)sub='growth';if(page==='shop'&&!sub)sub='exchange';if(page==='skills'&&!sub)sub='library';const result=simplifiedNavigate(page,sub);paintJourneyPanel();return result};
+navigate=actionLayer('navigate','guided-ui',navigate,prev=>function(page,sub){if(page==='character'&&!sub)sub='growth';if(page==='shop'&&!sub)sub='exchange';if(page==='skills'&&!sub)sub='library';const result=prev(page,sub);paintJourneyPanel();return result});
 const SYSTEM_TILES=[
  ['설정','settings',"openMenu('settings')"],['보상 코드','ticket',"openMenu('rewardCode')"],
  ['랭킹','ranking',"openMenu('ranking')"],
@@ -3017,8 +3013,7 @@ function convenientMenu(){
   `<button type="button" onclick="${action}">${art(icon)}<strong>${name}</strong>${action==='openGameNotices()'?rewardDot('notices'):''}</button>`).join('')+'</nav>';
 }
 EXTRA_POPUPS.more=['전체 메뉴',convenientMenu];
-const convenientOpen=openMenu;
-openMenu=function(kind,...args){if(kind==='more'){dismissPopup();}return convenientOpen(kind,...args)};
+openMenu=actionLayer('openMenu','guided-ui',openMenu,prev=>function(kind,...args){if(kind==='more'){dismissPopup();}return prev(kind,...args)});
 infoPopup=function(){const text={skills:'프리셋 5개에 스킬을 저장하고 적용하면 사냥에 사용합니다. 사용처에서 콘텐츠마다 프리셋을 고르면 입장할 때 바뀌고 끝나면 사냥 프리셋으로 돌아옵니다.',character:'능력·장비·직업을 탭으로 전환하세요. 동료 탭에서 동료 프리셋을 콘텐츠마다 지정할 수 있습니다.',dungeon:'필요한 보상을 고른 뒤 도전하세요.',shop:'재화를 확인하고 교환하세요.',home:'적을 누르면 집중 공격. 광역기는 모든 적을 공격해요.'};return `<div class="simple-guide"><h3>${SCREEN_META[tab]?.[0]||'모험'}</h3><p>${text[tab]||'하단 메뉴에서 이동할 곳을 선택하세요.'}</p></div>`};
 EXTRA_POPUPS.regionDetail=['지역 정보',regionDetailPopup];
 // fix13s: the 11.06 two-monster / eight-skill notice was replaced the same day (three monsters, twelve skills); it is no longer shown.
@@ -3075,20 +3070,20 @@ function applyHeroDamage(amount,source){
 }
 const healthBeforeHitFeedback=paintHeroHealth;
 paintHeroHealth=function(){healthBeforeHitFeedback();$('heroHealth')?.classList.toggle('low-health',heroCurrentHp/Math.max(1,health())<=.3)};
-const cancelBeforeHitFeedback=cancelCombatAnimation,navigateBeforeHitFeedback=navigate,menuBeforeHitFeedback=openMenu,preferencesBeforeHitFeedback=applyPreferences;
+const cancelBeforeHitFeedback=cancelCombatAnimation,preferencesBeforeHitFeedback=applyPreferences;
 cancelCombatAnimation=function(...args){playerHitFeedback.clear();return cancelBeforeHitFeedback(...args)};
-navigate=function(page,sub){
+navigate=actionLayer('navigate','player-hit',navigate,prev=>function(page,sub){
  if(!guardFeature(featureForScreen(page,sub)))return false;
  playerHitFeedback.clear();
- const result=navigateBeforeHitFeedback(page,sub);
+ const result=prev(page,sub);
  updateAdventureUnlocks();return result;
-};
-openMenu=function(kind,arg){
+});
+openMenu=actionLayer('openMenu','player-hit',openMenu,prev=>function(kind,arg){
  if(!guardFeature(featureForMenu(kind,arg)))return false;
  playerHitFeedback.clear();
- const result=menuBeforeHitFeedback(kind,arg);
+ const result=prev(kind,arg);
  updateAdventureUnlocks();return result;
-};
+});
 applyPreferences=function(...args){playerHitFeedback.clear();return preferencesBeforeHitFeedback(...args)};
 const initBeforeHitFeedback=initClassesCombat;
 initClassesCombat=function(){initBeforeHitFeedback();playerHitFeedback.init()};
@@ -3162,12 +3157,6 @@ petsScreen=function(){
 };
 const dailyGifts={gems:{art:'gem',label:'다이아',flag:'shopGift',amount:()=>30},gold:{art:'coin',label:'골드',flag:'shopGold',amount:()=>Math.max(100,Math.round(goldGain()*6))}};
 function giftAds(kind){return Math.min(2,Math.max(0,Math.floor(Number(s.daily.giftAds?.[kind])||0)))}
-function dailyShopCards(){
- return Object.entries(dailyGifts).map(([kind,g])=>{
-  const free=!!s.daily[g.flag],n=giftAds(kind),action=free?"startGiftAd('"+kind+"')":"claimFreeGift('"+kind+"')";
-  return '<div class="offer-card daily-gift"><small>일일 선물</small><strong>'+g.label+' '+num(g.amount())+'</strong>'+art(g.art)+button(!free?'무료 수령':n<2?'광고 · '+(2-n)+'회 남음':'오늘 수령 완료',action,n>=2)+'</div>';
- }).join('');
-}
 function claimFreeGift(kind){
  resetDay();const g=dailyGifts[kind];if(!g||s.daily[g.flag])return false;
  if(kind==='gems'){const result=claimShopDaily();return saveGuard.usesServer()?result:true}
@@ -3213,14 +3202,13 @@ EXTRA_POPUPS.rewardAd=['광고 보상',()=>{
  const done=Date.now()>=a.ends;
  return '<div class="test-ad">'+art(dailyGifts[a.kind].art)+'<h3>'+dailyGifts[a.kind].label+' '+num(a.amount)+'</h3><p>'+(testSession?'테스트 재생 · 3초':'광고 시청 중 · 3초')+'</p><i></i></div><div class="action-row">'+button('닫기','closeMenu()',false,true)+button('보상 받기','collectTestAd()',!done||a.settling)+'</div>';
 }];
-const closeBeforeGift=closeMenu,dismissBeforeGift=dismissPopup;
-closeMenu=function(...args){if(view==='rewardAd')cancelGiftAd();return closeBeforeGift(...args)};
-dismissPopup=function(...args){
+closeMenu=actionLayer('closeMenu','collection',closeMenu,prev=>function(...args){if(view==='rewardAd')cancelGiftAd();return prev(...args)});
+dismissPopup=actionLayer('dismissPopup','collection',dismissPopup,prev=>function(...args){
  if(view==='rewardAd')cancelGiftAd();
- const result=dismissBeforeGift(...args);
+ const result=prev(...args);
  if(activeScreen==='home'&&s?.guidance?.status==='active')paintJourneyPanel();
  return result;
-};
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&pendingGiftAd){cancelGiftAd();if(view==='rewardAd')closeMenu()}});
 // Preset cards: tap a slot to change it, 적용 for hunting, 사용처 picks the contents that use it.
 const PRESET_LABEL={skill:'전투 스킬',pet:'동료'};
@@ -3290,9 +3278,8 @@ EXTRA_POPUPS.presetPet=['동료 선택',()=>{
  return '<p class="preset-sheet-head"><i>'+(i+1)+'</i><b>'+safeText(petBook().list[i].name)+'</b></p><div class="collection-grid4">'+owned.map(p=>collectionTile({name:PETS[p],icon:petArt(p),grade:petTier(p).name,color:petTier(p).color,level:s.pets[p],equipped:p===now,action:'setPresetPet('+i+','+p+');closeMenu()'})).join('')+'</div>'+
   '<div class="action-row">'+(now>=0?button('동행 없음','setPresetPet('+i+',-1);closeMenu()'):'')+button('상점에서 소환',"openShopSummons('pet')")+'</div>';
 }];
-const presetRender=render;
 // Combat repaints popups on a timer; keep the name being typed.
-render=function(){if(view==='presetName'&&document.getElementById('presetNameInput'))return;return presetRender()};
+render=actionLayer('render','collection',render,prev=>function(){if(view==='presetName'&&document.getElementById('presetNameInput'))return;return prev()});
 
 ;
 /* ./archer-flight.js */

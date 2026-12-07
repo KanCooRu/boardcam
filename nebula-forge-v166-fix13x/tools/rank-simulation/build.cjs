@@ -23,7 +23,8 @@ for(const [index,match] of blocks.entries()){
  const src=match[1].match(/src="([^"]+)"/)?.[1].split('?')[0];
  if(index===0||index===blocks.length-1||src&&/rankings\.js|verified-rank|save-guard|community|social-server|unity-battle\/enable/.test(src))continue;
  if(src&&presentation.has(path.basename(src,'.js')))continue;
- let text=src?fs.readFileSync(path.join(dir,src),'utf8'):match[2];
+ // Page-loaded scripts are edited in web/client/ (dist/client/ holds the built copy); generated data stays in dist/client/assets/.
+ let text=src?fs.readFileSync([path.join(root,'web/client',src),path.join(dir,src)].find(f=>fs.existsSync(f)),'utf8'):match[2];
  const ast=parser.parse(text,{ecmaVersion:'latest',sourceType:'script'});
  const lifted=[];
  for(const node of ast.body){

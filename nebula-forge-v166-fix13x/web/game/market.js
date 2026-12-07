@@ -15,7 +15,6 @@ const MARKET={
  collect:50,        // rows settled by one collection
  pairWeek:5         // purchases from one seller in 7 days (limits moving gold between one's own accounts)
 };
-const MARKET_LISTING_ID=/^[0-9a-f]{16}$/;
 // The guide price (적정가) shown beside every listing. Sellers set the real price; the market finds the going rate.
 function marketGuidePrice(item){return arsenalBasePrice(item)}
 function marketFee(price){return Math.ceil(price*MARKET.fee)}

@@ -47,7 +47,7 @@ test('a stage boss shows the shared boss status',()=>{
  run("s.stage=1");
 });
 test('marks are small CSS drawings that stop moving with reduced effects',()=>{
- const css=fs.readFileSync(path.join(__dirname,'../dist/client/foe-status-marks.css'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../web/client/foe-status-marks.css'),'utf8');
  for(const k of ['burn','slow','break','weaken','stun','poison'])assert(css.includes(`data-marks~="${k}"`),k);
  assert.match(css,/body\.low-motion #battle \.foe-marks \*,body\.power-saving #battle \.foe-marks \*\{animation:none!important\}/);
  assert.match(css,/prefers-reduced-motion:reduce/);

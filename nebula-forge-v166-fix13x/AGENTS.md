@@ -56,7 +56,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 
 아레나 대결은 서버가 정산한다(`/api/arena/duel`, `economyArenaRule`). 서버가 두 기사의 인증 기록으로 실시간 대결을 재현하고, 하루 무료 5회(거점 일일 기준, 한국 시간 오전 9시 초기화)와 아레나 입장권을 차감하고, 보상·아레나 코인·점수·전적을 지급한다. 입장 횟수와 점수·전적은 서버가 지키는 `economyClaims`의 `arena`·`arenaRecord`에 두고, 기기의 `onlineTest` 값은 표시용이다. 아레나 코인은 기기 저장으로 늘릴 수 없다(`progressPace`의 `arenaCoins`). 같은 요청 번호는 첫 정산 결과만 돌려준다.
 
-아레나 화면은 들어가면 바로 순위표다(`dist/client/arena-board.js`). 화면에는 순위 목록, 아래에 고정된 내 순위, 버튼 3개(프리셋·도전·기록)만 둔다. 상대 선택(`arenaFoes`)·대전 기록(`arenaLog`)·프리셋(`arenaPreset`)·안내(`arenaHelp`)는 각각 따로 열리는 창이고, 설명 문구는 안내 창에만 쓴다. 순위와 기록은 서버가 준다: `/api/community/arena` 한 번에 순위표 상위 50명(`arena_ratings`, 점수 내림차순·같은 점수는 먼저 도달한 기사), 내 순위, 전투력이 가까운 상대 5명(`?page=1..3`은 그다음 5명), 내 최근 대결 20건(`arena_results`)이 온다. 두 표는 대결 정산과 같은 배치에서 영수증이 있을 때만 쓰인다(`resolveArenaDuel`의 `statements`). 규칙이 읽는 점수는 여전히 저장본의 `economyClaims.arenaRecord`이고 `arena_ratings`는 그것을 따라가는 순위용 사본이다. 순위표가 생기기 전에 싸운 기사는 화면을 처음 열 때 저장본의 장부에서 한 번 옮겨 적는다. DB 변경 0018(`arena_ratings`), PostgreSQL 쪽은 `server/pg/migrations/0018_arena_board.sql`.
+아레나 화면은 들어가면 바로 순위표다(`web/client/arena-board.js`). 화면에는 순위 목록, 아래에 고정된 내 순위, 버튼 3개(프리셋·도전·기록)만 둔다. 상대 선택(`arenaFoes`)·대전 기록(`arenaLog`)·프리셋(`arenaPreset`)·안내(`arenaHelp`)는 각각 따로 열리는 창이고, 설명 문구는 안내 창에만 쓴다. 순위와 기록은 서버가 준다: `/api/community/arena` 한 번에 순위표 상위 50명(`arena_ratings`, 점수 내림차순·같은 점수는 먼저 도달한 기사), 내 순위, 전투력이 가까운 상대 5명(`?page=1..3`은 그다음 5명), 내 최근 대결 20건(`arena_results`)이 온다. 두 표는 대결 정산과 같은 배치에서 영수증이 있을 때만 쓰인다(`resolveArenaDuel`의 `statements`). 규칙이 읽는 점수는 여전히 저장본의 `economyClaims.arenaRecord`이고 `arena_ratings`는 그것을 따라가는 순위용 사본이다. 순위표가 생기기 전에 싸운 기사는 화면을 처음 열 때 저장본의 장부에서 한 번 옮겨 적는다. DB 변경 0018(`arena_ratings`), PostgreSQL 쪽은 `server/pg/migrations/0018_arena_board.sql`.
 
 능력 강화·유물·동료·스킬 레벨·장비는 아직 기기에서 정한다. 서버는 능력치·유물·스킬·동료·성좌 레벨이 오른 만큼 골드·조각·별철·강화석이 줄었는지(허용량 안에서) 게임 비용 공식으로 확인하고(`upgradeSpend`), 못 낸 상승은 저장된 레벨로 되돌린다. 이 값들을 서버 명령으로 옮기기 전에는 전투력에 기반한 판정(탑 상한, 월드보스 피해 보상)을 조작된 기록이 높일 수 있다.
 
@@ -138,19 +138,21 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 ## 화면 공통 규칙 (2026-12-06, 13x)
 
 - 팝업 X: 모든 팝업에서 X(`closeFromX`)는 바로 아래 창으로 돌아간다(`popupStack`이 비었을 때만 전부 닫음). 다른 창 위에 연 창(원정 기록 등)을 닫았다고 원래 창까지 닫히면 안 된다.
-- 화면 탭 줄(`dist/client/screen-dock.js`): 탭이 없는 화면(거점·스킬 등)은 탭 줄을 아예 숨긴다(`.dock-empty`). 탭 하나짜리 줄을 만들지 않는다.
+- 화면 탭 줄(`web/client/screen-dock.js`): 탭이 없는 화면(거점·스킬 등)은 탭 줄을 아예 숨긴다(`.dock-empty`). 탭 하나짜리 줄을 만들지 않는다.
 - 던전 목록: 일일·재료 던전 모두 같은 `dg-row` 한 줄 카드(그림·종류·이름·보상·입장 버튼)를 쓴다. 잠긴 버튼은 어디서든 `feature-lock-badge`(자물쇠+STAGE n) 모양으로 보인다. 재료 던전은 `.md-go-locked`가 같은 규칙을 공유한다.
 - 자물쇠 그림: `img.lock-art`는 항상 정사각형 `object-fit:contain`이다. 카드 공통 규칙(`X img{aspect-ratio:3/2;object-fit:cover}`)이 자물쇠를 자르지 못하게 `first-adventure.css`에 고정 규칙이 있다.
 - 대장간 진입: 무기 카드·도감·임무 등 어디서 들어와도 브론 첫 화면이 먼저 나온다(운영자 결정). 바로 강화 화면으로 건너뛰게 바꾸지 않는다.
 - 화면 탭: 모든 탭 줄은 `web/game/navigation-and-bag.js`의 `SCREEN_TABS` 하나에만 적는다. 다른 파일에서 push·splice·이름 바꾸기를 하지 않는다(목록은 얼어 있어 오류가 난다). 잠긴 탭도 목록에 두고 `featureForScreen()`이 잠근다. 지역 지도는 탭이 아니라 홈 스테이지 버튼의 팝업이다.
 - 대장간 탭 이름은 만드는 것을 말한다: 방어구 제작(모루) · 무기 대장간(브론) · 명장 방어구. '장비 성장 순서' 카드(`gearPathPopup`, `smithy-screens.js`)가 네 경로(모루 → 원정 → 재료 던전·브론 → 명장)와 끼우는 곳을 보여 준다. 새 장비 경로를 만들면 이 카드에 한 단계로 넣는다.
 - 저장 항목: 새 콘텐츠가 저장 항목을 더할 때는 `addSaveStep('이름',{start(prior),load(prior,raw)})`(game-core.js)를 쓴다. `starter`/`migrate`를 다시 감싸지 않는다. 단계 순서는 `tests/save-steps.cjs`가 고정한다.
+- 화면 동작 덧붙이기: `navigate`·`openMenu`·`render`·`renderScreen`·`dismissPopup`·`closeMenu`·`switchScreenTab`에 동작을 더할 때는 `NAME=actionLayer('NAME','파일 이름',NAME,prev=>function(...){... prev(...) ...})`(game-core.js)로 쓴다. `const before=navigate; navigate=function(){...}`처럼 직접 감싸거나 `function navigate(` 를 다른 파일에서 다시 선언하지 않는다(앞 파일들의 동작이 소리 없이 사라진다). 순서는 `tests/action-layers.cjs`가 고정하고, 게임 시작 때 `actionLayersBroken()`이 끊긴 줄을 콘솔 오류로 알린다. 새 층을 넣으면 그 시험의 목록도 함께 고친다.
+- 웹 소스 위치: 손으로 쓰는 코드는 `web/` 아래만 고친다(`web/game`, `web/styles`, `web/client`). `dist/client/`의 `.js`·`.css`는 빌드 결과물이고 `tests/web-sources.cjs`가 원본과 같은지 확인한다.
 - 같은 이름의 함수를 다른 파일에서 `function 이름(`으로 다시 정의하지 않는다. 앞 파일이 그 함수를 감싸 둔 것이 조용히 지워진다(지역 이동 연출 정지가 이렇게 사라졌었다). 바꿀 때는 원래 정의를 고친다.
 - 프리셋(스킬·동료): 번호 5칸 줄 + 선택한 프리셋 카드 1장만 보인다. 접힌 행을 늘어놓지 않는다. 번호를 누르면 `openPresetCard()`가 팝업이 있으면 `render()`, 없으면 `renderScreen()`을 부른다(`render()`는 팝업만 다시 그린다).
 - 누를 수 있는 버튼은 밝은 면·금테·아래 그림자로 '켜진' 느낌을 준다. 거의 검은 배경에 흐린 테두리는 잠긴 칸처럼 보이니 쓰지 않는다(브론 의뢰 버튼 `.smith-request` 참고). 꺼진 버튼은 `:disabled`로 확실히 다르게.
 - 원정 반복 입장: 이기면 같은 던전·단계로 다시 들어가고, 게임을 켜 둔 동안만 돈다. 행동력 부족·포기 시 멈춘다.
 - 상점 교환 골드 상자(`SHOP_GOLD_BOXES`): 1·5·15·24시간 = 다이아 50·200·500·750, 보너스 배율 없음.
-- 무기 그림: 모든 무기 그림(도감·스킨 목록·성장 카드·대장간)은 `weaponArtSource()`(`dist/client/weapon-forge.js`) 하나로 정한다. 기본 무기는 `weapon-forge/<직업>-0`(궁수·암살자는 `weapon-icons/`), 시즌 무기는 `season-weapons/`. 옛 `ui-regalia/weapon-*` 아이콘과 `weapon-forge/<직업>-1~5`는 지웠으니 다시 만들지 않는다(`weapon-forge`에는 기본 무기 `-0`과 대장간 소품만 남음). 스킬이 무기 그림을 날릴 때도 `season-weapons/`를 쓴다(`spell-flight.js`: 비취 단검 `shadow-3`, 까마귀 `shadow-4`).
+- 무기 그림: 모든 무기 그림(도감·스킨 목록·성장 카드·대장간)은 `weaponArtSource()`(`web/client/weapon-forge.js`) 하나로 정한다. 기본 무기는 `weapon-forge/<직업>-0`(궁수·암살자는 `weapon-icons/`), 시즌 무기는 `season-weapons/`. 옛 `ui-regalia/weapon-*` 아이콘과 `weapon-forge/<직업>-1~5`는 지웠으니 다시 만들지 않는다(`weapon-forge`에는 기본 무기 `-0`과 대장간 소품만 남음). 스킬이 무기 그림을 날릴 때도 `season-weapons/`를 쓴다(`spell-flight.js`: 비취 단검 `shadow-3`, 까마귀 `shadow-4`).
 - 화풍 바꾼 그림: 캐릭터·동료·칭호·스킬·초상화는 바꾸지 않는다(운영자 결정). 적 포즈 줄(`art/enemy-poses`, `art/enemy-attacks`)을 바꾸면 `tools/bake-enemy-motion.py`의 `pack()`으로 그 키만 다시 묶고 `registration.js`의 그 키만 바꾼다(전체 bake는 Unity 곡선 파일이 없어서 실패). `pack()`이 "original paint was clipped"를 내면 그 줄은 원본을 유지한다.
 
 ## 미니게임 (2026-11-26)
@@ -181,7 +183,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 
 그림은 `dist/client/assets/minigames/`, 소리는 그 아래 `sfx/`에 둔다. 파일 이름과 크기는 `GPT-미니게임-그림·UI·소리-상세.md`에 있다. 카드·버튼 틀은 모서리 24픽셀을 고정하고 늘려 쓰며(`border-image`), 게이지 틀은 가운데가 뚫린 테를 막대 위에 덮는다. 소리는 `miniSound(게임, 이름)` 한 곳에서 재생하고, 스위치가 켜진 미니게임 화면이 열려 있는 동안에는 그 게임의 배경 음악(`mini-furnace`, `mini-board`)이 난다.
 
-전투 연출 층(`dist/client/battle-presentation.js`·`.css`)은 보기만 바꾼다. 스테이지 경로, 보스 체력 창, 맞는 쪽 번쩍임, 스킬 이름 띠, 보스 등장 경고, 보스 크기, 광산의 광석·콤보·시간 막대·결과 창, 그리고 스테이지·월드보스·레이드 공통 데미지 숫자(`battlePresentation.damageNumber`)를 그린다. 버튼·스위치·팝업·하단 메뉴의 입체감은 `ui-kit.css`에 있다. 피해·보상·시간 규칙과 저장은 건드리지 않고, 서버 규칙 시뮬레이션은 이 파일을 읽지 않는다(`tools/rank-simulation/build.cjs`의 presentation 목록). 그림 스위치 여섯 개가 파일 맨 위에 있고 기본은 모두 꺼짐이며, 꺼져 있으면 코드로 그린 모습을 쓴다.
+전투 연출 층(`web/client/battle-presentation.js`·`.css`)은 보기만 바꾼다. 스테이지 경로, 보스 체력 창, 맞는 쪽 번쩍임, 스킬 이름 띠, 보스 등장 경고, 보스 크기, 광산의 광석·콤보·시간 막대·결과 창, 그리고 스테이지·월드보스·레이드 공통 데미지 숫자(`battlePresentation.damageNumber`)를 그린다. 버튼·스위치·팝업·하단 메뉴의 입체감은 `ui-kit.css`에 있다. 피해·보상·시간 규칙과 저장은 건드리지 않고, 서버 규칙 시뮬레이션은 이 파일을 읽지 않는다(`tools/rank-simulation/build.cjs`의 presentation 목록). 그림 스위치 여섯 개가 파일 맨 위에 있고 기본은 모두 꺼짐이며, 꺼져 있으면 코드로 그린 모습을 쓴다.
 
 | 스위치 | 켜면 쓰는 파일 | 지시서 카드 |
 |---|---|---|
@@ -194,9 +196,9 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 | `MINER_ART` | `assets/star-mine/` miner-body·miner-arm 2장 (꼬마 광부, 안내도 `art/gpt-guides/M1_miner_기준점.png`) | M1 |
 | `BOSS_GAUGE_ART` | `assets/battle-ui/` gauge-frame·gauge-fill·time-frame·time-fill·time-icon 5장 (안내도 `art/gpt-guides/G1_boss-gauge_안내.png`) | G1 |
 
-기본 스킨(직업별 0번)의 모험 전투 동작은 `assets/hero-motion/<직업>-idle|attack|run.webp` 격자 시트를 `dist/client/hero-motion.js`가 초당 15장으로 넘겨 그린다. 원본 움직이는 WebP(256px, 15fps)에서 `tools/bake-hero-motion.py <원본 폴더>`로 시트와 `assets/hero-motion/films.js`(칸 크기·발 위치·타격 칸)를 다시 만든다. 공격 영상의 타격 칸(`ATTACK_KEYS`)은 피해 시점(자세 시계 270, 원거리는 발사 시점)에 맞춘다. 다른 스킨, 효과 끔·절전·동작 줄이기, +5 이상 강화 무기 외형(`FILMS_WITH_FORGED_WEAPON` 꺼짐)은 기존 자세 리그를 쓴다.
+기본 스킨(직업별 0번)의 모험 전투 동작은 `assets/hero-motion/<직업>-idle|attack|run.webp` 격자 시트를 `web/client/hero-motion.js`가 초당 15장으로 넘겨 그린다. 원본 움직이는 WebP(256px, 15fps)에서 `tools/bake-hero-motion.py <원본 폴더>`로 시트와 `assets/hero-motion/films.js`(칸 크기·발 위치·타격 칸)를 다시 만든다. 공격 영상의 타격 칸(`ATTACK_KEYS`)은 피해 시점(자세 시계 270, 원거리는 발사 시점)에 맞춘다. 다른 스킨, 효과 끔·절전·동작 줄이기, +5 이상 강화 무기 외형(`FILMS_WITH_FORGED_WEAPON` 꺼짐)은 기존 자세 리그를 쓴다.
 
-몬스터 상태이상(화상·둔화·약화·공격 감소·기절·중독)은 글씨 대신 `dist/client/foe-status-marks.js`·`.css`가 몬스터 몸에 작은 그림으로 표시한다. 전투 상태를 읽기만 하고 바꾸지 않는다.
+몬스터 상태이상(화상·둔화·약화·공격 감소·기절·중독)은 글씨 대신 `web/client/foe-status-marks.js`·`.css`가 몬스터 몸에 작은 그림으로 표시한다. 전투 상태를 읽기만 하고 바꾸지 않는다.
 
 스킬 효과 필름은 `tools/bake-skill-effects-smooth.py`가 만든 36장(6×6) `assets/skill-casts/<이름>.s36.avif|webp`를 쓴다. `skill-films.js` 여섯째 칸이 36이면 이 파일을 읽고, 원래 16장 시트는 선택형 Unity 렌더러용으로 남겨 둔다. 원본 그림이나 조합을 바꾸면 두 도구를 차례로 다시 돌린다.
 
@@ -204,7 +206,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 
 ## 웹 원본과 배포 빌드
 
-화면 뼈대와 기존 인라인 기능의 편집 원본은 `web/index.html`, `web/game/`, `web/styles/`에 있다. 개별 전투·온라인 스크립트 및 스타일은 `dist/client/`의 원래 이름으로 편집한다. 변경 후 `python tools/build-web.py`로 `dist/client/index.html`과 콘텐츠 해시 번들을 함께 갱신한다. `python tools/build-web.py --check`로 배포 파일이 원본과 일치하는지 검사한다. 원래의 스크립트 경계를 사용하는 도구는 `--print-source` 출력을 읽는다.
+손으로 쓰는 웹 코드는 모두 `web/` 아래에서 편집한다. 화면 뼈대는 `web/index.html`, 인라인으로 들어가는 기능은 `web/game/`·`web/styles/`, 주소로 불러오는 개별 스크립트·스타일(`<script src="./x.js">`, `<link href="./x.css">`)은 `web/client/`에 있다. `dist/client/`의 같은 이름 파일은 빌드가 `web/client/`에서 복사한 결과물이므로 직접 고치지 않는다(다음 빌드에 덮어쓰이고 `--check`가 잡는다). `dist/client/assets/`의 그림과 굽기 도구가 만든 데이터(`poses.js`, `films.js`, `views.js` 등)는 그대로 그곳에 둔다. 굽기 도구가 만드는 스크립트(`skill-films.js`, `skin-rigs.js`, `season-rigs.js`, `art-metadata.js` 등)는 `web/client/`에 쓰므로, 굽기 후에도 빌드를 다시 돌린다. 변경 후 `python tools/build-web.py`로 `dist/client/index.html`과 콘텐츠 해시 번들을 함께 갱신한다. `python tools/build-web.py --check`로 배포 파일이 원본과 일치하는지 검사한다. 원래의 스크립트 경계를 사용하는 도구는 `--print-source` 출력을 읽는다.
 
 ## 서버 보안 규칙 (2026-12-05)
 

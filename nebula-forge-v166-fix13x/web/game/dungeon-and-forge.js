@@ -1,6 +1,6 @@
 'use strict';
 SCREEN_META.dungeon=['모험 콘텐츠','REALMS OF STARLIGHT','dungeon'];
-const oldCharacterScreen=characterScreen,oldEquipmentScreen=equipmentScreen,oldCollectionScreen=collectionScreen,oldForgeScreen=forgeScreen,oldMorePopup=morePopup,oldAttendancePopup=attendancePopup,oldRenderExpansion=render,oldInfoPopup=infoPopup;
+const oldCharacterScreen=characterScreen,oldEquipmentScreen=equipmentScreen,oldCollectionScreen=collectionScreen,oldForgeScreen=forgeScreen,oldInfoPopup=infoPopup;
 let missionTab='daily',attendanceMode='seven',passMode='growth';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(label,fn,disabled=false,alt=false,guide='',transaction=false)=>`<button${guide?' data-guide="'+guide+'"':''} class="gold-button ${alt?'purple':''}" onclick="${fn}" ${/^(animateForge|animateSummon|animatePetSummon|animateMasterwork|spinCostume|repeatResult)\(/.test(fn)?'data-result-action':''} ${transaction?transactionAttrs(disabled):disabled?'disabled':''}>${label}${buttonRewardDot(fn)}</button>`;
@@ -117,11 +117,11 @@ function offlinePopup(){const r=s.offlineRewards,ready=r.seconds>0,used=s.daily.
 function onlinePopup(){const text={guild:['길드','생성·가입, 최대 30명, 기부와 버프, 길드 보스·던전·상점·채팅'],raid:['월드 보스','서버 공용 HP, 하루 3회 도전, 누적 피해와 기여도 보상'],arena:['비동기 아레나','다른 플레이어의 저장 데이터와 대결, 티어·점수·시즌 보상']};const [n,d]=text[tab]||['온라인 연결','길드·월드 보스·아레나·온라인 랭킹·클라우드 저장'];return `<div class="popup-hero">${art('guild')}<h3>${n}</h3><p>${d}</p></div><div class="card"><h3>게임 서버 연결이 필요합니다</h3><p>현재 진행은 이 브라우저에 저장됩니다. 공용 보스·결제·광고 검증은 연결 전입니다.</p><p class="small">설정에서 진행 기록을 파일로 내보낼 수 있습니다.</p></div>`}
 infoPopup=function(){if(tab==='forge')return '<div class="card"><h3>모루 안내</h3><p>성운석 1개로 제작 1회. 모루 경험치는 제작으로 얻습니다.</p></div>';if(tab==='skills')return '<div class="card"><h3>스킬 안내</h3><p>3·4번 슬롯은 STAGE 10·30에서 열립니다. 스킬을 눌러 강화·장착하세요.</p></div>';if(tab==='dungeon')return '<div class="card"><h3>모험 콘텐츠</h3><p>던전에서 재료 던전·보스 러시·오늘의 탑·광산·탐험을 선택하세요.</p></div>';return oldInfoPopup()};
 const EXTRA_POPUPS={showcase:['장비 진열장',showcasePopup],showcaseConfirm:['진열장 등록',showcaseConfirm],petDetail:['동료 관리',petDetail],summonResult:['스킬 소환 결과',summonResult],summonRates:['스킬 소환 확률',summonRates],costumeResult:['룰렛 결과',costumeResult],passExchange:['패스 코인 교환',passExchange],challengeResult:['도전 결과',challengePopup],resources:['재화 가방',resourcePopup],offline:['오프라인 보상',offlinePopup],online:['온라인 콘텐츠',onlinePopup]};
-render=function(){
+render=actionLayer('render','dungeon-and-forge',render,prev=>function(){
  if(!view)return;
  const entry=EXTRA_POPUPS[view],el=$('content');
  el.dataset.surface=/skill|^slot$|saveBuild|summonResult|summonRates/i.test(view)?'skills':'interface';
- if(!entry){delete el.dataset.disclosureView;return oldRenderExpansion()}
+ if(!entry){delete el.dataset.disclosureView;return prev()}
  // Combat refreshes the popup periodically. Keep this form, its caret and receipt intact.
  if(view==='rewardCode' && document.getElementById('rewardCodeForm'))return;
  // The paused choice is stable until a floor changes. Keep keyboard and screen-reader focus.
@@ -152,5 +152,5 @@ render=function(){
  el.dataset.disclosureView=keepDetails?view:'';
  if(states.length)el.querySelectorAll('details').forEach((x,i)=>{if(i<states.length)x.open=states[i]});
  hydrateArt(el);if(scroll||el.scrollTop)el.scrollTop=scroll;setPopupInert(true);
-};
+});
 SCREEN_META.dungeon[0]='던전';

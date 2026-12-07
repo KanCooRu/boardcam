@@ -170,11 +170,10 @@ inventoryPopup=function(){
  const kinds=`<div class="bag-kinds" role="tablist"><button role="tab" class="${bagArsenal?'':'active'}" aria-selected="${!bagArsenal}" onclick="arsenalBagKind(false)">장비</button><button role="tab" class="${bagArsenal?'active':''}" aria-selected="${bagArsenal}" onclick="arsenalBagKind(true)">무기·네임드</button></div>`;
  return kinds+(bagArsenal?arsenalBagMarkup():inventoryBeforeArsenal());
 };
-const openMenuBeforeArsenal=openMenu;
-openMenu=function(kind,arg){
+openMenu=actionLayer('openMenu','arsenal-screens',openMenu,prev=>function(kind,arg){
  if(kind==='inventory'&&view!=='inventory'){bagArsenal=bagArsenalNext;bagArsenalNext=false}
- return openMenuBeforeArsenal(kind,arg);
-};
+ return prev(kind,arg);
+});
 function arsenalItemPopup(){
  const book=arsenalOf(),item=book.items[tab];
  if(!item)return '<div class="empty-state">분해되었거나 가방에 없는 무기입니다.</div>';

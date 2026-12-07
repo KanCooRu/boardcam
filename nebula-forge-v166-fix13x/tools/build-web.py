@@ -11,6 +11,10 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = ROOT / 'dist' / 'client'
 AUTHOR = ROOT / 'web'
+# Scripts and stylesheets the page loads by address (<script src="./x.js">, <link href="./x.css">) are edited in
+# web/client/. The build copies each one to dist/client/ under the same name, so pages, tools and the server see
+# the same layout as before. Generated data under dist/client/assets/ (poses, films, views) stays where it is.
+LOADED = AUTHOR / 'client'
 # Match whole scripts/styles first so HTML-looking markup inside their source stays literal.
 TAGS = re.compile(r'<script\b[^>]*>[\s\S]*?</script>|<style\b[^>]*>[\s\S]*?</style>|<link\b[^>]*>', re.I)
 INCLUDE = re.compile(r'<!-- include ([\w./-]+) -->')
@@ -21,6 +25,16 @@ ROOT_CSS = re.compile(r'<style>([\s\S]*)</style>\Z')
 STRICT = re.compile(r'^(?:\s+|//[^\n]*(?:\n|$)|/\*[\s\S]*?\*/)*(?:\x27use strict\x27|"use strict")\s*;')
 DATA_DECLARATION = re.compile(r'\s*const\s+[A-Za-z_$][\w$]*\s*=\s*')
 DATA_ASSIGNMENT = re.compile(r'\s*Object\.assign\([\w$]+,\s*')
+
+
+def loaded_file(client, name):
+    """A page-loaded script or stylesheet: web/client/ first, then generated files in dist/client/."""
+    source = LOADED / name
+    return source if source.is_file() else client / name
+
+
+def loaded_copies():
+    return {path.name: path.read_text(encoding='utf-8') for path in sorted(LOADED.iterdir()) if path.is_file()}
 
 
 def source_page(author):
@@ -89,7 +103,7 @@ def build(page, client):
                 asset = Path(urlsplit(link[1]).path)
                 # Relative url() tokens still resolve relative to the same directory.
                 if len(asset.parts) == 1:
-                    css, filename = (client / asset).read_text(encoding='utf-8'), str(asset)
+                    css, filename = loaded_file(client, asset).read_text(encoding='utf-8'), str(asset)
             if css is not None and not re.search(r'@(?:import|namespace|charset)\b', css, re.I):
                 parts.append(f'/* {filename} */\n{css}')
                 placeholders.append(len(output))
@@ -115,7 +129,10 @@ def build(page, client):
             return tag
         asset = (client / urlsplit(ref[1]).path).resolve()
         # (A bundle made here already has its hash in its name.)
-        if asset.name in files or not asset.is_relative_to(client.resolve()) or not asset.is_file():
+        if asset.name in files or not asset.is_relative_to(client.resolve()):
+            return tag
+        asset = loaded_file(client, asset.relative_to(client.resolve()))
+        if not asset.is_file():
             return tag
         key = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
         return tag.replace(ref[1], './' + urlsplit(ref[1]).path[2:] + '?v=' + key)
@@ -141,7 +158,7 @@ def build(page, client):
         src = SRC.fullmatch(tag)
         if src:
             name = urlsplit(src[1]).path
-            code = (client / name).read_text(encoding='utf-8')
+            code = loaded_file(client, name).read_text(encoding='utf-8')
             if ('document.currentScript' not in code and
                     (STRICT.match(code) or data_script(code)) and '/unity-battle/' not in name):
                 group.append((tag, name, code))
@@ -169,11 +186,14 @@ def main():
     args = parser.parse_args()
     if args.unpacked and args.output.resolve() == CLIENT:
         parser.error('--unpacked requires an output directory outside dist/client')
+    global LOADED
+    LOADED = args.source / 'client'
     source = source_page(args.source)
     if args.print_source:
         sys.stdout.buffer.write(source.encode())
         return
     index, files = (source, {}) if args.unpacked else build(source, CLIENT)
+    files.update(loaded_copies())
     files['index.html'] = index
     if args.check:
         stale = [name for name, val in files.items() if not (args.output / name).exists() or

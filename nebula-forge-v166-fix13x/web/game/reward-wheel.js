@@ -57,9 +57,8 @@ function royalSlotPopup(){
 EXTRA_POPUPS.royalSlot=['이벤트 보상 안내',royalSlotPopup];
 const fateTitle=titleDefinition('roulette-fate');if(fateTitle)fateTitle.condition='이벤트 룰렛에서 획득 · 300회 확정';
 function wheelPreparing(){return resultAction&&['costume','eventCostume'].includes(resultAction.kind)&&!resultCommitting}
-const wheelRender=render,wheelRenderScreen=renderScreen;
-render=function(){if(wheelPreparing()&&view==='royalEvent')return;return wheelRender()};
-renderScreen=function(keepScroll=true){if(wheelPreparing()&&activeScreen==='shop'&&screenTab==='costumes')return;return wheelRenderScreen(keepScroll)};
+render=actionLayer('render','reward-wheel',render,prev=>function(){if(wheelPreparing()&&view==='royalEvent')return;return prev()});
+renderScreen=actionLayer('renderScreen','reward-wheel',renderScreen,prev=>function(keepScroll=true){if(wheelPreparing()&&activeScreen==='shop'&&screenTab==='costumes')return;return prev(keepScroll)});
 function refreshRoyalClock(){
  const active=royalEventActive(),screen=document.querySelector('[data-wheel-season]');
  if(view==='royalEvent'&&screen?.dataset.wheelSeason&&

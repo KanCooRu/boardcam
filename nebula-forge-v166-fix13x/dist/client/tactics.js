@@ -531,7 +531,6 @@ function paintTactics(){
 }
 const tacticalPaintBattle=paintBattle;
 paintBattle=function(){if(duoTransaction)return;tacticalPaintBattle();paintTactics()};
-const tacticalCooldowns=paintCooldowns;
 paintCooldowns=function(){if(s?.tactics){const t=tacticsState(),now=trialPausedAt()??Date.now();cooldowns=s.slots.map(k=>k<0?0:Math.max(0,(Math.max(t.ready[k]||0,t.classReadyAt||0)-now)/1000*s.speed))}for(let i=0;i<4;i++){const el=$('cool'+i);if(el){el.style.display=cooldowns[i]>0?'grid':'none';el.textContent=Math.ceil(cooldowns[i]/s.speed)}}};
 const tacticalInit=initClassesCombat;
 initClassesCombat=function(){tacticalInit();for(let i=0;i<3;i++){const node=document.createElement('div');node.id='foeHud'+i;node.className='foe-hud foe-hud-'+i;$('battle').appendChild(node);const actor=foeNode(i);actor.addEventListener('click',()=>chooseEnemy(i));actor.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseEnemy(i)}})}combatEffectsHud=document.createElement('div');combatEffectsHud.id='combatBuffs';combatEffectsHud.className='combat-buffs';$('skillbuttons').appendChild(combatEffectsHud);setInterval(tickTactics,250);paintBattle()};
@@ -539,7 +538,6 @@ initClassesCombat=function(){tacticalInit();for(let i=0;i<3;i++){const node=docu
 // Loadout UI: free edits, four slots, per-skill cooldowns survive changes and reloads.
 const ROLE_NAMES={single:'단일',all:'광역',self:'지원'};
 const PRESET_NAMES={hunt:'사냥',boss:'보스',survive:'생존'};
-const PRESET_HINTS={hunt:'광역 공격으로 세 마리를 빠르게',boss:'약화와 단일 공격으로 집중 공략',survive:'제어와 회복으로 오래 버티기'};
 function suggestedLoadout(kind){const ci=Math.max(0,classIndex(s.classId)),b=ci*4,x=20+ci*4,orders={hunt:[[b+2,b+3,x+3,x],[b+2,x+1,b+3,x],[x,b+3,x+1,x+2],[x,x+1,b+3,b+2],[x,b+3,x+2,b+2]],boss:[[x,x+1,b+1,b],[x,b+1,x+2,b],[x+2,b,b+1,b+3],[x+2,b,b+2,b+1],[x+1,b+1,x+3,b]],survive:[[x+2,x+3,b+2,b],[x+3,x+1,x,b],[b+1,x+3,x+1,b],[x+3,x+1,b+1,b],[x+2,x+1,b+2,b]]};const n=40+4*ci;
  const priorities=kind==='boss'?[[n+3,x,n+2,b+1],[n+2,n+3,x,b+1],[n+2,n+3,x+2,b],[n+2,x+2,b,b+1],[n+3,x+1,b+1,b]][ci]
   :kind==='hunt'?[[n+1,b+2,b+3,x+3],[n+1,b+2,x+1,b+3],[n+1,x,b+3,x+1],[n+3,n+1,x,b+3],[n+1,n+2,x,b+3]][ci]:[];

@@ -73,7 +73,6 @@ const NAMED_SETS={
   weapons:{warrior:['서리왕의 창','frostSpear','관통 화살·5번째 타격이 적을 1초 빙결'],shadow:['빙하 발톱','frostClaw','빙결된 적에게 흡혈 2배'],
    paladin:['새벽 서리 성창','dawnHeal','스킬 회복량 +30%'],mage:['얼어붙은 별의 보주','frostOrb','얼음 속성 스킬 피해 +20%, 빙결 +0.5초'],archer:['눈보라 연궁','blizzard','다발 화살 1발 추가']}}
 };
-const NAMED_SET_KEYS=Object.keys(NAMED_SETS);
 // Expedition dungeons and their five tiers. Tier: [name, stamina, weapon grade odds, named %, stage offset]
 const ARSENAL_DUNGEONS=[
  {key:'tomb',name:'망각의 병기 묘역',stage:60,set:'warden',region:6,mobs:['묘역 망령','녹슨 파수병','무덤 까마귀'],elite:'묘지기 기사',boss:'망각의 수문장'},
@@ -355,7 +354,6 @@ function arsenalEffects(state=s){
  arsenalEffectCache.set(book,{key,fx});
  return fx;
 }
-function arsenalHas(flag){return !!arsenalEffects().flags[flag]}
 
 // Combat ---------------------------------------------------------------------------------------------------
 // Short-lived states of the current fight: hit count, burns, freezes and stuns on the enemy, the hero's brief buffs.
