@@ -30,7 +30,7 @@ const rangedCombat=(()=>{
  const clamp=t=>Math.max(0,Math.min(1,t));
  const shots=[],hostiles=new Map(),brushes=new Map();
  const limit=24,linger=105;
- let canvas=null,ctx=null,groundCanvas=null,groundCtx=null,battle=null,dirty=false,pixelRatio=1,seq=0,width=0,height=0;
+ let canvas=null,ctx=null,groundCanvas=null,groundCtx=null,groundDirty=false,battle=null,dirty=false,pixelRatio=1,seq=0,width=0,height=0;
  let swing=null;
  let counters={volleys:0,assists:0,casts:0,arrivals:0};
  const drawArrow=archerFlight.draw,arrowPose=archerFlight.pose,arrowLength=archerFlight.length;
@@ -48,7 +48,10 @@ const rangedCombat=(()=>{
  function resize(){
   if(!ctx)return;
   width=battle.clientWidth;height=battle.clientHeight;pixelRatio=Math.min(2,window.devicePixelRatio||1);
-  canvas.width=Math.max(1,Math.ceil(width*pixelRatio));canvas.height=Math.max(1,Math.ceil(height*pixelRatio));
+  // A canvas given its own size again is still emptied and reallocated; only a real change resizes the two layers.
+  const w=Math.max(1,Math.ceil(width*pixelRatio)),h=Math.max(1,Math.ceil(height*pixelRatio));
+  if(canvas.width===w&&canvas.height===h)return;
+  canvas.width=w;canvas.height=h;
   ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
   if(groundCtx){groundCanvas.width=canvas.width;groundCanvas.height=canvas.height;groundCtx.setTransform(pixelRatio,0,0,pixelRatio,0,0)}
  }
@@ -146,13 +149,16 @@ const rangedCombat=(()=>{
  }
  // CSS rotations on the actor and the padded canvas are rigid. Map the painted grip
  // and edge through those same rotations, instead of treating their rotated bounds as an axis-aligned sprite.
- function paintedPoints(node,coords){
+ // Each reading forces the browser to lay the page out again, and a frame asks for the same actor several times
+ // (arrow, contact, damage number), so one measurement serves an actor for the rest of its frame.
+ const measured=new WeakMap();
+ function measurePainted(node){
   const cel=node.querySelector?.('.actor-cel:not([hidden])');
   const host=battle||$('battle');
   if(!cel?.offsetWidth||!host?.clientWidth){
    const r=node.getBoundingClientRect(),b=host.getBoundingClientRect();
    const k=host.clientWidth/b.width||1;
-   return coords.map(([x,y])=>({x:(r.left-b.left+r.width*x/512)*k,y:(r.top-b.top+r.height*y/512)*k}));
+   return ([x,y])=>({x:(r.left-b.left+r.width*x/512)*k,y:(r.top-b.top+r.height*y/512)*k});
   }
   const r=cel.getBoundingClientRect(),b=host.getBoundingClientRect();
   const scale=host.clientWidth/b.width,centerX=(r.left+r.width*.5-b.left)*scale,centerY=(r.top+r.height*.5-b.top)*scale;
@@ -161,11 +167,16 @@ const rangedCombat=(()=>{
    const matrix=getComputedStyle(el).transform;
    if(matrix&&matrix!=='none'){const m=new DOMMatrixReadOnly(matrix);angle+=Math.atan2(m.b,m.a);}
   }
-  const cos=Math.cos(angle),sin=Math.sin(angle),extent=512*(1+2*(cel.actorPadding||0));
-  return coords.map(([x,y])=>{
-   const dx=(x-256)*cel.offsetWidth/extent,dy=(y-256)*cel.offsetHeight/extent;
+  const cos=Math.cos(angle),sin=Math.sin(angle),extent=512*(1+2*(cel.actorPadding||0)),w=cel.offsetWidth,h=cel.offsetHeight;
+  return ([x,y])=>{
+   const dx=(x-256)*w/extent,dy=(y-256)*h/extent;
    return {x:centerX+cos*dx-sin*dy,y:centerY+sin*dx+cos*dy};
-  });
+  };
+ }
+ function paintedPoints(node,coords){
+  const now=performance.now();let seen=measured.get(node);
+  if(!seen||now-seen.at>12){seen={at:now,map:measurePainted(node)};measured.set(node,seen)}
+  return coords.map(seen.map);
  }
  // The arrowhead, contact painting and damage number all sample the same landmark.
  function hitPoint(node,feet=false,bounds=null){
@@ -253,7 +264,7 @@ const rangedCombat=(()=>{
   finish(shot,$('heroActor'),performance.now());
  }
  function clear(){
-  swing=null;shots.length=0;hostiles.clear();boxes.clear();if(ctx&&dirty){ctx.clearRect(0,0,width,height);groundCtx?.clearRect(0,0,width,height)}dirty=false;
+  swing=null;shots.length=0;hostiles.clear();boxes.clear();if(ctx&&dirty)ctx.clearRect(0,0,width,height);if(groundDirty){groundCtx.clearRect(0,0,width,height);groundDirty=false}dirty=false;
  }
  function brush(color){
   if(brushes.has(color))return brushes.get(color);
@@ -336,6 +347,7 @@ const rangedCombat=(()=>{
   if(shot.actor==='hero'){
    const floor=impactDepth.launchOnGround(shot.skillId);
    if(hit&&combatEffects.ground(shot.skillId))return;
+   if(floor&&groundCtx)groundDirty=true;
    if(spellTrails.draw(floor?(groundCtx||ctx):ctx,a,b,t,shot.kind,width,fade,shot.skillId,shot.hit))return;
   }
   const head=curve(a,b,t,p,shot.serial);
@@ -369,7 +381,9 @@ const rangedCombat=(()=>{
  }
  function render(now,wall){
   if(!ctx||!shots.length&&!swing&&!dirty)return;
-  boxes.clear();frameMarks.clear();ctx.clearRect(0,0,width,height);groundCtx?.clearRect(0,0,width,height);dirty=!!swing;paintSwing(now);
+  boxes.clear();frameMarks.clear();ctx.clearRect(0,0,width,height);
+  // The ground layer only holds floor trails; it is cleared only after something was painted on it.
+  if(groundDirty){groundCtx.clearRect(0,0,width,height);groundDirty=false}dirty=!!swing;paintSwing(now);
   for(let i=shots.length-1;i>=0;i--){const shot=shots[i];
    if(!valid(shot,wall)||(shot.hitAt!==undefined?now>shot.hitAt+Math.max(linger,archerFlight.tailMs(shot.skillId)):now>shot.end+320)){remove(i);continue}
    if(shot.index>=0&&shot.hitAt===undefined&&shot.pair?.foes[shot.index]?.hp<=0){remove(i);continue}

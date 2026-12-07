@@ -163,8 +163,8 @@ addSaveStep('campaign',{start:function(prior){return normalizeCampaign(prior)},l
  if(version!==11)openCelestial(result);
  return result;
 }});
-stageText=function(stage=s.stage){const p=campaignPosition(stage);return p.name+' '+p.local};
-currentRegion=function(){return CAMPAIGN_CREATURE_REGIONS[campaignPosition().area]};
+function stageText(stage=s.stage){const p=campaignPosition(stage);return p.name+' '+p.local}
+function currentRegion(){return CAMPAIGN_CREATURE_REGIONS[campaignPosition().area]}
 function nightmareTourTarget(){
  return nightmareTourOpen()&&s.nightmareTour.step<10?900+30*(s.nightmareTour.step+1):0;
 }
@@ -200,19 +200,17 @@ function advanceCampaign(defeated){
  if(defeated%CAMPAIGN_TIER_STAGES===0)banner(campaignPosition(next).name+' 난이도 개방'+(defeated===CAMPAIGN_NIGHTMARE_END?' · 악몽 순례 시작':''));
  return s.stage!==defeated;
 }
-const beforeCampaignEncounter=encounterFor;
-encounterFor=function(stage,run=null){if(run)return beforeCampaignEncounter(stage,run);const p=campaignPosition(stage),region=CAMPAIGN_REGIONS[p.area],boss=p.local%10===0,species=boss?3:(p.local-1)%3,b=BIOMES[region];return {region,boss,name:boss?b.boss:b.mobs[species].name,art:'creature_'+CAMPAIGN_CREATURE_REGIONS[p.area]+'_'+species,background:'region_'+region}};
+encounterFor=actionLayer('encounterFor','campaign-difficulties',encounterFor,prev=>function(stage,run=null){if(run)return prev(stage,run);const p=campaignPosition(stage),region=CAMPAIGN_REGIONS[p.area],boss=p.local%10===0,species=boss?3:(p.local-1)%3,b=BIOMES[region];return {region,boss,name:boss?b.boss:b.mobs[species].name,art:'creature_'+CAMPAIGN_CREATURE_REGIONS[p.area]+'_'+species,background:'region_'+region}});
 MAIL_DEFINITIONS.push({id:'rebalance-157',title:'성장·스테이지 개편 보상',sender:'성운의 모루 운영 소식',date:'2026.11.25',body:'노말 100 이후의 몬스터 체력을 다시 맞추고, 하드 난이도부터 쓰는 성좌 각인을 열었습니다. 최고 기록과 해금은 그대로이며, 더 강해진 구간에 있던 기사님은 현재 전투력에 맞는 스테이지로 옮겨 드렸습니다. 개편 보상을 받아 주세요.',rewards:{gems:1000,starIron:300,forgeGuards:1}});
 GAME_NOTICES.unshift({id:'rebalance-157',date:'2026.11.25',tag:'밸런스',title:'성장·스테이지·보상 개편',body:'노말 100 이후 스테이지의 몬스터 체력을 성장 속도에 맞춰 다시 정했습니다. 노말 300을 클리어하면 성장 화면에 성좌 각인이 열립니다. 별철은 고대 무기고·오늘의 탑·임무에서 주로 얻고, 장비 분해는 레전드 등급부터 별철을 줍니다. 월드보스 다이아와 탐험대 스킨 코인을 줄이고 시즌 패스·탑 누적 층 보상을 늘렸습니다. 방지권 없이 무기가 파괴되면 무기 잔해가 쌓이며 30개를 방지권 1장으로 바꿉니다.'});
 GAME_NOTICES.unshift({id:'difficulties-2700',date:'2026.12.05',tag:'업데이트',title:'새 난이도 다섯 개 · 헬부터 이터널까지',body:'나이트메어 다음에 헬·인페르노·카오스·어비스·이터널 난이도가 열려 전체 2,700스테이지가 되었습니다. 노말~나이트메어의 몬스터는 그대로이며, 나이트메어 300을 이미 클리어했다면 헬 1에서 바로 이어집니다. 악몽 순례도 그대로 이용할 수 있습니다. 성좌 각인은 하루 1개씩 차오르는 별빛(최대 60개)을 함께 쓰고, 유물·동료의 최대 레벨은 클리어한 난이도마다 높아집니다. 이미 올린 레벨은 그대로입니다.'});
 GAME_NOTICES.unshift({id:'difficulty-celestial',date:'2026.12.06',tag:'업데이트',title:'열 번째 난이도 · 셀레스티얼',body:'이터널 다음에 셀레스티얼 난이도가 열려 전체 3,000스테이지가 되었습니다. 앞 난이도의 몬스터는 그대로이며, 이터널 300을 이미 클리어했다면 셀레스티얼 1에서 바로 이어집니다.'});
 let balanceMoveTold=false;
-const beforeCampaignBattle=paintBattle;
-paintBattle=function(){beforeCampaignBattle();
+paintBattle=actionLayer('paintBattle','campaign-difficulties',paintBattle,prev=>function(){prev();
  if(s.balanceMoved&&!balanceMoveTold){
   balanceMoveTold=true;const moved=s.balanceMoved;delete s.balanceMoved;
   setTimeout(()=>notice('밸런스 개편 · '+stageText(moved.from)+'에서 '+stageText(moved.to)+'(으)로 이동했습니다. 최고 기록은 유지됩니다'),1200);
- }const p=campaignPosition();$('difficultyBadge').hidden=!!dungeonRun;if(dungeonRun){paintDifficultyField(null);return}$('difficultyBadge').textContent=p.name+' · '+(p.tier+1)+'/'+CAMPAIGN_DIFFICULTIES.length;$('difficultyBadge').style.setProperty('--difficulty-accent',p.color);paintDifficultyField(p);$('stage').textContent='STAGE '+p.local+' / '+CAMPAIGN_TIER_STAGES;$('region').textContent=BIOMES[p.area].name+' · '+(s.campaignCompleted&&s.stage===CAMPAIGN_LIMIT?'전 난이도 완료':p.local%10===0?'지역 보스':'사냥 '+s.stageKills+'/'+campaignKillsNeeded());};
+ }const p=campaignPosition();$('difficultyBadge').hidden=!!dungeonRun;if(dungeonRun){paintDifficultyField(null);return}$('difficultyBadge').textContent=p.name+' · '+(p.tier+1)+'/'+CAMPAIGN_DIFFICULTIES.length;$('difficultyBadge').style.setProperty('--difficulty-accent',p.color);paintDifficultyField(p);$('stage').textContent='STAGE '+p.local+' / '+CAMPAIGN_TIER_STAGES;$('region').textContent=BIOMES[p.area].name+' · '+(s.campaignCompleted&&s.stage===CAMPAIGN_LIMIT?'전 난이도 완료':p.local%10===0?'지역 보스':'사냥 '+s.stageKills+'/'+campaignKillsNeeded());});
 // Hell and later difficulties keep the region art and mark the field: the battle element carries the
 // difficulty so the stylesheet can tint the land, raise the monsters' aura and enlarge bosses.
 function paintDifficultyField(p){
@@ -220,11 +218,9 @@ function paintDifficultyField(p){
  if(!p||p.tier<4){delete field.dataset.difficulty;field.style?.removeProperty?.('--difficulty-accent');return}
  field.dataset.difficulty=p.en.toLowerCase();field.style.setProperty('--difficulty-accent',p.color);
 }
-const beforeCampaignTravel=travel;
-travel=function(d){if(dungeonRun)return;const target=s.stage+d;if(target<1||target>Math.min(CAMPAIGN_LIMIT,s.maxStage))return;s.stageKills=0;beforeCampaignTravel(d)};
-const beforeCampaignRetreat=retreatBoss;
-retreatBoss=function(){s.stageKills=0;beforeCampaignRetreat()};
-gmStage=function(target){if(!gmAllowed()||!Number.isInteger(target)||target<1||target>CAMPAIGN_LIMIT){notice('GM 활성화 후 스테이지 1~'+CAMPAIGN_LIMIT+'을 선택하세요');return false}s.stage=target;s.maxStage=Math.max(s.maxStage,target);s.campaignCleared=Math.max(s.campaignCleared,target-1);s.stageKills=0;resetTestCombat();save();navigate('home');paint();notice('테스트 이동 · '+stageText(target));return true};
+travel=actionLayer('travel','campaign-difficulties',travel,prev=>function(d){if(dungeonRun)return;const target=s.stage+d;if(target<1||target>Math.min(CAMPAIGN_LIMIT,s.maxStage))return;s.stageKills=0;prev(d)});
+retreatBoss=actionLayer('retreatBoss','campaign-difficulties',retreatBoss,prev=>function(){s.stageKills=0;prev()});
+function gmStage(target){if(!gmAllowed()||!Number.isInteger(target)||target<1||target>CAMPAIGN_LIMIT){notice('GM 활성화 후 스테이지 1~'+CAMPAIGN_LIMIT+'을 선택하세요');return false}s.stage=target;s.maxStage=Math.max(s.maxStage,target);s.campaignCleared=Math.max(s.campaignCleared,target-1);s.stageKills=0;resetTestCombat();save();navigate('home');paint();notice('테스트 이동 · '+stageText(target));return true}
 
 let atlasDifficulty=0;
 function selectAtlasDifficulty(i){if(!Number.isInteger(i)||!CAMPAIGN_DIFFICULTIES[i])return;atlasDifficulty=i;if(view==='worldMap')render();else renderScreen()}
@@ -234,7 +230,7 @@ function travelToRegion(i){if(!Number.isInteger(i)||i<0||i>=10||dungeonRun)retur
  // Stop the hero's attack timers and skill effects first, as every other stage change does (travel, retry, retreat).
  if(typeof cancelCombatAnimation==='function')cancelCombatAnimation();
  s.stage=target;s.stageKills=0;s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;navigate('home');paint();save();return true}
-EXTRA_POPUPS.worldMap=['지역 지도',worldMapPopup];EXTRA_POPUPS.regionDetail=['탐험 안내',regionDetailPopup];
+EXTRA_POPUPS.worldMap=['지역 지도',worldMapPopup];EXTRA_POPUPS.regionDetail=['지역 정보',regionDetailPopup];
 
 openMenu=actionLayer('openMenu','campaign-difficulties',openMenu,prev=>function(kind,arg){if(kind==='worldMap')atlasDifficulty=campaignPosition().tier;return prev(kind,arg)});
 // The map is a popup (home stage button). An old link to the former dungeon map tab opens the same popup.

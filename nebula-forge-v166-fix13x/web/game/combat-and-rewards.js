@@ -15,10 +15,8 @@ const ACHIEVEMENTS=[['kills','첫 사냥',10,50],['kills','숲의 추적자',100
 ];
 // Saved achievement receipts and titles use the original catalogue indices.
 const ACTIVE_ACHIEVEMENT_IDS=ACHIEVEMENTS.flatMap(([type],id)=>type==='tower'?[]:[id]);
-const DAILY_GOALS=[['kills','몬스터 처치',100],['crafted','장비 제작',10],['dungeons','던전 클리어',1],['upgrades','능력·스킬·장비 강화',20]];
-const WEEKLY_GOALS=[['bosses','보스 처치',10],['crafted','성운석 소모',300]];
-let challengeResult=null,dungeonAdmissionPending=false,mineLastTick=0,hitLastAt=0;
-maxHp=function(){return campaignEnemyHp(s.stage)};
+let challengeResult=null,dungeonAdmissionPending=false,mineLastTick=0;
+function maxHp(){return campaignEnemyHp(s.stage)}
 function materialGuardianAttack(hp){
  const shoulder=materialDungeonHp(1)*1.5;
  const weight=hp<=shoulder?hp:shoulder*Math.pow(hp/shoulder,.72);
@@ -26,17 +24,14 @@ function materialGuardianAttack(hp){
 }
 function bossAttackFromHealth(hp){return MONSTER_DIFFICULTY*Math.max(2,Math.ceil(hp*.005/MONSTER_DIFFICULTY))}
 function enemyAttack(){if(dungeonRun?.mode==='daily')return materialGuardianAttack(dungeonRun.maxHp);return dungeonRun?bossAttackFromHealth(dungeonRun.maxHp):campaignEnemyAttack(s.stage)}
-paintBattle=function(){const run=dungeonRun,hp=run?run.hp:s.enemyHp,mx=run?run.maxHp:maxHp();if(!run){$('stage').textContent='STAGE '+stageText();$('region').textContent=REG[currentRegion()]+' · '+REGION_SETS[currentRegion()]}$('enemy').textContent=encounterFor(s.stage,run).name;$('enemybar').style.width=Math.max(0,Math.min(100,hp/mx*100))+'%';$('enemytext').textContent=compact(Math.max(0,hp))+' / '+compact(mx);$('mobActor').classList.toggle('boss-form',s.stage%10===0||!!run);const routeKey=String(s.stage);if($('route').dataset.stage!==routeKey){$('route').dataset.stage=routeKey;$('route').innerHTML=Array.from({length:10},(_,i)=>`<span class="${i<((s.stage-1)%10)+1?'filled':''} ${i===9?'boss-dot':''}" title="${i+1}${i===9?' · 보스':''}">${i===9?'<ui-mark data-shape=boss aria-hidden=true></ui-mark>':''}</span>`).join('');}paintWorld();paintHeroHealth();};
+function paintBattle(){const run=dungeonRun,hp=run?run.hp:s.enemyHp,mx=run?run.maxHp:maxHp();if(!run){$('stage').textContent='STAGE '+stageText();$('region').textContent=REG[currentRegion()]+' · '+REGION_SETS[currentRegion()]}$('enemy').textContent=encounterFor(s.stage,run).name;$('enemybar').style.width=Math.max(0,Math.min(100,hp/mx*100))+'%';$('enemytext').textContent=compact(Math.max(0,hp))+' / '+compact(mx);$('mobActor').classList.toggle('boss-form',s.stage%10===0||!!run);const routeKey=String(s.stage);if($('route').dataset.stage!==routeKey){$('route').dataset.stage=routeKey;$('route').innerHTML=Array.from({length:10},(_,i)=>`<span class="${i<((s.stage-1)%10)+1?'filled':''} ${i===9?'boss-dot':''}" title="${i+1}${i===9?' · 보스':''}">${i===9?'<ui-mark data-shape=boss aria-hidden=true></ui-mark>':''}</span>`).join('');}paintWorld();paintHeroHealth();}
 function paintHeroHealth(){
  const own=$('heroHealth'),fill=$('heroHealthFill'),label=$('heroHealthText');if(!own||!fill||!label)return;
  const maximum=Math.max(1,health()),current=Math.max(0,Math.min(maximum,Number(heroCurrentHp)||0));
  fill.style.width=(current/maximum*100)+'%';const text='HP '+compact(current);if(label.textContent!==text)label.textContent=text;
  own.setAttribute('aria-valuemin','0');own.setAttribute('aria-valuemax',String(maximum));own.setAttribute('aria-valuenow',String(Math.round(current)));
 }
-paintSkillButtons=function(){$('skillbuttons').innerHTML=s.slots.map((k,i)=>`<button class="${!slotOpen(i)||k<0?'locked':''}" onclick="cast(${i})" aria-label="${!slotOpen(i)?'STAGE '+(i===2?10:30)+' 해금':k<0?'스킬 장착':SK[k][0]}">${art(!slotOpen(i)?'lock':k<0?'skills':'s'+k)}<small id="cool${i}" style="display:${cooldowns[i]>0?'grid':'none'}">${Math.ceil(cooldowns[i])}</small>${!slotOpen(i)?'<b class="skill-lock">'+(i===2?'10':'30')+'</b>':''}<em>${i+1}</em></button>`).join('')};
-hit=function(){if(!s)return;const now=Date.now();if(now-hitLastAt<100)return;hitLastAt=now;visualStrike();const crit=Math.random()<criticalChance(),d=Math.floor(power()*(.9+Math.random()*.2)*(crit?criticalDamageMultiplier():1));applyDamage(d,crit);paintBattle()};
-cast=function(i,automatic=false){const k=s.slots[i];if(!slotOpen(i)){if(!automatic)notice('STAGE '+(i===2?10:30)+'에서 해금됩니다');return}if(k<0){if(!automatic)navigate('skills');return}if(cooldowns[i]>0){if(!automatic)notice('재사용 대기 '+Math.ceil(cooldowns[i])+'초');return}const r=SKILL_RULES[k];cooldowns[i]=r.cd;visualStrike();skillVisual(k);const d=skillDamage(k);applyDamage(d,true);for(let j=1;j<r.hits;j++)setTimeout(()=>damageText(Math.floor(d/r.hits),false,j%3),j*100);if(k===8)battleSlowUntil=Date.now()+4000;if(k===10)heroCurrentHp=Math.min(health(),heroCurrentHp+health()*.15);if(!automatic)banner(SK[k][0]);paintBattle();paintCooldowns()};
-applyDamage=function(d,crit=false){if(trialCombatPaused())return false;d=Math.max(0,Number(d)||0);damageText(d,crit);if(dungeonRun){const run=dungeonRun;run.hp-=d;run.damage=(run.damage||0)+d;if(run.hp<=0){enemySound.play(enemySound.forEncounter(encounterFor(s.stage,run)),'death',true);if(run.mode==='trial')nextTrialFloor(run);else if(run.mode==='rush'){run.bosses++;run.maxHp=Math.ceil(run.maxHp*1.35);run.hp=run.maxHp;heroCurrentHp=Math.min(health(),heroCurrentHp+health()*.15);banner('BOSS '+run.bosses+' CLEAR')}else finishDungeon(true)}return}s.enemyHp-=d;if(s.enemyHp>0)return;const defeat=duoTransaction?null:captureCampaignDefeat();if(!duoTransaction&&stageBossActive())enemySound.play(enemySound.forEncounter(encounterFor(s.stage,null)),'death',true);const defeated=s.stage,oreBefore=s.ore,stack=campaignMaterialStack(defeated);
+function applyDamage(d,crit=false){if(trialCombatPaused())return false;d=Math.max(0,Number(d)||0);damageText(d,crit);if(dungeonRun){const run=dungeonRun;run.hp-=d;run.damage=(run.damage||0)+d;if(run.hp<=0){enemySound.play(enemySound.forEncounter(encounterFor(s.stage,run)),'death',true);if(run.mode==='trial')nextTrialFloor(run);else if(run.mode==='rush'){run.bosses++;run.maxHp=Math.ceil(run.maxHp*1.35);run.hp=run.maxHp;heroCurrentHp=Math.min(health(),heroCurrentHp+health()*.15);banner('BOSS '+run.bosses+' CLEAR')}else finishDungeon(true)}return}s.enemyHp-=d;if(s.enemyHp>0)return;const defeat=duoTransaction?null:captureCampaignDefeat();if(!duoTransaction&&stageBossActive())enemySound.play(enemySound.forEncounter(encounterFor(s.stage,null)),'death',true);const defeated=s.stage,oreBefore=s.ore,stack=campaignMaterialStack(defeated);
  s.kills++;s.daily.kills=(s.daily.kills||0)+1;
  grantAdventureGold(campaignKillGoldBase(defeated));gainXP(4+Math.floor(campaignEconomyStage(defeated)/4));
  const weekend=[0,6].includes(new Date().getDay());
@@ -48,7 +43,7 @@ applyDamage=function(d,crit=false){if(trialCombatPaused())return false;d=Math.ma
  }
  if(s.ore>oreBefore)trackOrderEvent('fieldOre',s.ore-oreBefore);
  advanceCampaign(defeated);if(defeated%5===0)s.stones+=2*stack;
- s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;s.battleCount=(s.battleCount||0)+1;if(s.battleCount%10===0)recordPower();paint();save();if(defeat)showDefeatFeedback(defeat)};
+ s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;s.battleCount=(s.battleCount||0)+1;if(s.battleCount%10===0)recordPower();paint();save();if(defeat)showDefeatFeedback(defeat)}
 // Only active campaign kills use this stage premium. Replays pay for the defeated stage.
 function campaignMaterialStack(stage){
  return stage<25?1:2+Math.floor(Math.log2(stage/25));
@@ -153,9 +148,9 @@ function materialEntryLabel(i,n,label){
  return n<s.dungeonLevel[i]?label+' · 입장권 1장 사용':label;
 }
 function selectDifficulty(i,d){s.dungeonSelected[i]=Math.max(1,Math.min(materialTopLevel(i),s.dungeonSelected[i]+d));paint();save()}
-startDungeon=function(i){dungeon(i)};
-dungeon=function(i){if(dungeonRun||!Number.isInteger(i)||i<0||i>2)return;if(!allowDungeonEntry(MATERIAL_ENTRIES[i]))return;const n=Math.min(materialTopLevel(i),s.dungeonSelected[i]||1);challengeResult=null;const hp=materialDungeonHp(n);dungeonRun={i,n,mode:'daily',replay:n<s.dungeonLevel[i],hp,maxHp:hp,time:30,damage:0,startPower:power()};navigate('home');heroCurrentHp=health();paint();save();banner(DUNGEON_NAMES[i])};
-finishDungeon=function(win){const run=dungeonRun;if(!run)return;if(run.mode==='trial')return finishDailyTrial(run,heroCurrentHp<=0?'defeat':'timeout');dungeonRun=null;
+function startDungeon(i){dungeon(i)}
+function dungeon(i){if(dungeonRun||!Number.isInteger(i)||i<0||i>2)return;if(!allowDungeonEntry(MATERIAL_ENTRIES[i]))return;const n=Math.min(materialTopLevel(i),s.dungeonSelected[i]||1);challengeResult=null;const hp=materialDungeonHp(n);dungeonRun={i,n,mode:'daily',replay:n<s.dungeonLevel[i],hp,maxHp:hp,time:30,damage:0,startPower:power()};navigate('home');heroCurrentHp=health();paint();save();banner(DUNGEON_NAMES[i])}
+function finishDungeon(win){const run=dungeonRun;if(!run)return;if(run.mode==='trial')return finishDailyTrial(run,heroCurrentHp<=0?'defeat':'timeout');dungeonRun=null;
  if(run.mode!=='daily'&&run.mode!=='rush')return false;
  const completed=!run.abandoned&&(run.mode==='rush'?run.bosses>0:!!win);
  if(run.mode==='daily'&&(!completed||run.replay)){
@@ -172,7 +167,7 @@ finishDungeon=function(win){const run=dungeonRun;if(!run)return;if(run.mode==='t
  }
  if(!server||run.mode!=='rush')grant(rewards);
  if(earnedId)scheduleEarnedClaims();
- heroCurrentHp=health();challengeResult={...run,win,rewards};paint();save();openMenu('challengeResult');playSound(win?'victory':'defeat')};
+ heroCurrentHp=health();challengeResult={...run,win,rewards};paint();save();openMenu('challengeResult');playSound(win?'victory':'defeat')}
 let dungeonExitTarget=null;
 function askDungeonExit(){
  const run=dungeonRun;if(!run||run.endReason||dungeonExitTarget===run&&view==='dungeonExit')return false;
@@ -222,9 +217,6 @@ function summonPet(n=1,ticket=false){return executeGameDraw('pet',n,ticket)}
 function equipPet(i){if(!guardFeature('pets')||!Number.isInteger(i)||!PETS[i]||!s.pets[i])return;const hpRatio=Math.max(0,Math.min(1,heroCurrentHp/health()));s.activePet=i;heroCurrentHp=health()*hpRatio;paint();save();notice(PETS[i]+' 동행 시작')}
 function levelPet(i){if(!guardFeature('pets')||!Number.isInteger(i)||!PETS[i])return;const cost=petCost(i);if(!s.pets[i]||s.pets[i]>=difficultyLevelCap()||s.petShards<cost){if(s.pets[i]>=difficultyLevelCap()&&s.pets[i]<50)notice('동료 '+difficultyCapText());return}s.petShards-=cost;s.pets[i]++;paint();save()}
 function achieveValue(type){return{kills:s.kills,stage:s.maxStage,cleared:s.campaignCleared,craft:s.crafted,collection:Object.values(s.unlocked).filter(Boolean).length,plus:Math.max(s.highestGearPlus||0,...s.gearSlotLevels)}[type]||0}
-function claimAchievement(i){const a=ACHIEVEMENTS[i];if(!ACTIVE_ACHIEVEMENT_IDS.includes(i)||s.achievements[i]||achieveValue(a[0])<a[2])return;s.achievements[i]=true;s.gems+=a[3];s.title=a[1];paint();save();notice('칭호 '+a[1]+' · 다이아 +'+a[3])}
-dailyClaim=function(key){resetDay();const goal=DAILY_GOALS.find(x=>x[0]===key);if(!goal||s.daily.claimed[key]||(s.daily[key]||0)<goal[2])return;s.daily.claimed[key]=true;s.gems+=50;s.passCoins+=5;s.season.points+=20;paint();save();notice('다이아 +50 · 패스 코인 +5 · 시즌 포인트 +20')};
-function weeklyClaim(key){resetDay();const g=WEEKLY_GOALS.find(x=>x[0]===key);if(!g||s.weekly.claimed[key]||(s.weekly[key]||0)<g[2])return;s.weekly.claimed[key]=true;s.gems+=200;s.summonTickets+=2;s.season.points+=100;paint();save()}
 function claimMonthDay(){
  if(!guardFeature('attendance'))return false;
  recordAttendanceVisit();
@@ -251,7 +243,6 @@ function claimNewbie(i){
  }
  paint();save();
 }
-function claimSeason(i){resetDay();if(!Number.isInteger(i)||i<0||i>=20)return;const goal=(i+1)*50;if(s.season.claimed[i]||s.season.points<goal)return;s.season.claimed[i]=true;grant({gems:50+i*10,ore:10,summonTickets:i%3===2?1:0});paint();save()}
 function buyListedShopItem(itemId){
  if(!saveGuard.canTransact())return false;
  if(saveGuard.usesServer())return saveGuard.command('shop',{itemId}).then(receipt=>{
@@ -295,4 +286,4 @@ function initExpansion(){
 }
 function durationLeft(ms){if(ms<=0)return '탐험 완료';const sec=Math.ceil(ms/1000),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h+'시간 '+m+'분 '+sec%60+'초'}
 
-travel=function(d){if(dungeonRun){notice('도전 전투 중에는 이동할 수 없습니다');return}const target=s.stage+d;if(target<1||target>s.maxStage){notice('먼저 현재 스테이지를 클리어하세요');return}s.stage=target;s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;paint();save()};
+function travel(d){if(dungeonRun){notice('도전 전투 중에는 이동할 수 없습니다');return}const target=s.stage+d;if(target<1||target>s.maxStage){notice('먼저 현재 스테이지를 클리어하세요');return}s.stage=target;s.enemyHp=maxHp();heroCurrentHp=health();battleElapsed=0;paint();save()}

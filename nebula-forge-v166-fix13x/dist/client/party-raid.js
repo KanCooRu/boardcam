@@ -202,7 +202,9 @@ const partyRaid=(()=>{
  function step(r,dt){
   if(r.result)return;r.time=Math.min(duration,r.time+dt);resolveHits(r);
   if(r.time>=duration){r.result='done';return}
-  for(const m of r.members)if(!m.hp&&r.time>=m.downUntil){m.hp=64;m.next=r.time+800;effect(r,'heal',bossPoint,position(r,m),620)}
+  // The player who falls does not get back up: the raid ends there and is settled with the damage dealt so far.
+  if(!r.members[0].hp){r.result='done';r.fell=true;return}
+  for(const m of r.members)if(!m.self&&!m.hp&&r.time>=m.downUntil){m.hp=64;m.next=r.time+800;effect(r,'heal',bossPoint,position(r,m),620)}
   if(!r.warning&&r.time>=r.nextBoss-moves[r.index%3].wind)beginCast(r);
   if(r.warning&&r.time>=r.nextBoss)endCast(r,false);
   if(r.time>=r.healAt){
@@ -411,7 +413,7 @@ const partyRaid=(()=>{
  }
  function result(){
   const r=run,loot=settle(r);resumeAdventure(r);run=null;canvas=null;leaving=false;enemyUnity.cancelFrame(raf);
-  dialog.classList.remove('raid-in-combat');dialog.innerHTML='<section class="party-result"><div class="party-cover"><div class="party-cover-monster"></div><header><small>'+bossName+' · 60초</small><h2>레이드 완료</h2></header></div><div class="party-heading"><b>누적 피해</b><strong>'+num(r.damage)+'</strong></div>'+
+  dialog.classList.remove('raid-in-combat');dialog.innerHTML='<section class="party-result"><div class="party-cover"><div class="party-cover-monster"></div><header><small>'+bossName+' · '+(r.fell?Math.floor(r.time/1000)+'초 버팀':'60초')+'</small><h2>'+(r.fell?'쓰러져 레이드 종료':'레이드 완료')+'</h2></header></div><div class="party-heading"><b>누적 피해</b><strong>'+num(r.damage)+'</strong></div>'+
   (loot?'<div class="party-heading"><b>지급 완료</b>'+rewardLine(loot)+'</div>':'')+button('확인','partyRaid.close()')+'</section>';hydrateArt(dialog);dialog.querySelector('button')?.focus();playSound('reward');
  }
  function tick(now){
@@ -482,4 +484,4 @@ const partyRaid=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run?.phase==='battle'){enemyUnity.cancelFrame(raf);tick(performance.now())}});
  return {lobby,start,close,exit,stay,command,launch,search,inBattle:()=>!!run};
 })();
-EXTRA_POPUPS.partyRaidHelp=['월식 레이드 안내',()=>'<p>내 레벨 ±10인 기사 기록 중 최대 4명을 무작위 모집합니다. 오프라인 기사도 참여합니다.</p><p>60초간 장착 스킬 4개가 자동 발동합니다. 도끼·빙창은 회피하고, 월식 개문은 공격 스킬로 끊어 4초간 피해를 높이세요.</p><p>완료 보상은 하루 '+PARTY_RAID_DAILY+'회까지 받을 수 있고, 한국 시간 자정에 다시 채워집니다.</p>'];
+EXTRA_POPUPS.partyRaidHelp=['월식 레이드 안내',()=>'<p>내 레벨 ±10인 기사 기록 중 최대 4명을 무작위 모집합니다. 오프라인 기사도 참여합니다.</p><p>60초간 장착 스킬 4개가 자동 발동합니다. 도끼·빙창은 회피하고, 월식 개문은 공격 스킬로 끊어 4초간 피해를 높이세요. 내가 쓰러지면 레이드는 그 자리에서 끝납니다.</p><p>완료 보상은 하루 '+PARTY_RAID_DAILY+'회까지 받을 수 있고, 한국 시간 자정에 다시 채워집니다.</p>'];

@@ -1,27 +1,8 @@
 /* Clear claim states and illustrated dungeon entry lists. */
 'use strict';
 let mailClaimEffectUntil=0,dungeonListSignature='';
-const MAIL_ITEMS=[['gems','다이아',300,'gem'],['ore','성운석',30,'ore'],['shards','스킬 조각',30,'shard']];
-mailUI=function(){const claimed=!!s.mailClaimed,justClaimed=claimed&&Date.now()<mailClaimEffectUntil;
- return `<article class="mail-letter ${claimed?'mail-received':''} ${justClaimed?'mail-claim-animation':''}"><div class="mail-letter-heading">${art('mail')}<span>천공의 대장간<small>모험가에게 보내는 선물</small></span><b class="mail-status ${claimed?'received':''}">${claimed?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 수령 완료':'미수령'}</b></div><h3>성운기사에게 보내는 초대장</h3><p>천공의 대장간에 오신 것을 환영합니다.<br>기사의 첫 모험을 위한 선물을 받아 주세요.</p><div class="mail-reward-grid">${MAIL_ITEMS.map(([key,name,count,a],i)=>`<div class="mail-reward ${claimed?'claimed':''}" data-reward="${key}" style="--claim-delay:${i*90}ms"><div class="mail-reward-icon">${art(a)}${claimed?'<span class="received-check" aria-hidden="true"><ui-mark data-shape=check aria-hidden=true></ui-mark></span>':''}</div><strong>${name} <b>${num(count)}</b></strong><small>${claimed?'수령 완료':'받을 수 있는 선물'}</small>${claimed?'<span class="received-stamp">수령 완료</span>':''}</div>`).join('')}</div><div class="mail-summary"><span>첨부 아이템</span><b>${claimed?'3 / 3 수령 완료':'3개 보상 수령 가능'}</b></div><button class="gold-button mail-claim-button" onclick="claimMail()" ${claimed?'disabled':''}>${claimed?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 모든 보상을 수령했습니다':'모든 보상 받기'}</button></article>`;
-};
-const previousClaimMail=claimMail;
-claimMail=function(){if(!s.mailClaimed)mailClaimEffectUntil=Date.now()+1000;previousClaimMail()};
 
 function missionPriority(value,goal,claimed){return claimed?2:value>=goal?0:1}
-function sortedMissions(kind){const rows=kind==='daily'?DAILY_GOALS:WEEKLY_GOALS,data=kind==='daily'?s.daily:s.weekly;return rows.map(([key,name,goal],index)=>({key,name,goal,index,value:data[key]||0,claimed:!!data.claimed[key]})).sort((a,b)=>missionPriority(a.value,a.goal,a.claimed)-missionPriority(b.value,b.goal,b.claimed)||a.index-b.index)}
-function missionCard(n,v,max,done,fn,reward,key=''){
- const status=done?'claimed':v>=max?'ready':'progress';
- return `<article class="card mission-card mission-${status}" data-mission-key="${key}" data-mission-state="${status}"><div class="mission-card-heading"><h3>${n}</h3><span class="mission-status">${done?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 수령 완료':status==='ready'?'수령 가능':'진행 중'}</span></div><div class="mission-progress"><span>${num(Math.min(v,max))} / ${num(max)}</span><small>${reward}</small></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,v/max*100))}%"></i></div><div class="action-row">${button(done?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 수령 완료':status==='ready'?'보상 받기':'진행 중',fn,status!=='ready')}</div></article>`;
-}
-function missionList(kind){const rows=sortedMissions(kind),ready=rows.filter(r=>missionPriority(r.value,r.goal,r.claimed)===0).length,done=rows.filter(r=>r.claimed).length;return `<div class="mission-list-summary"><div><b>${ready?'받을 수 있는 보상 '+ready+'개':'새로운 도전을 이어가세요'}</b></div><span>${done}/${rows.length} 수령</span></div><div class="mission-reset">${kind==='daily'?'일일':'주간'} 초기화까지 <b data-reset-clock="${kind}">${resetCountdown(kind)}</b></div><div class="mission-list">${rows.map(r=>missionCard(r.name,r.value,r.goal,r.claimed,`${kind==='daily'?'dailyClaim':'weeklyClaim'}('${r.key}')`,kind==='daily'?'다이아 50 · 패스 코인 5 · 시즌 20P':'다이아 200 · 소환권 2 · 시즌 100P',r.key)).join('')}</div>`}
-questsPopup=function(){return `<div class="tabs">${[['main','진행'],['daily','일일'],['weekly','주간'],['achievements','업적']].map(([k,n])=>`<button class="${missionTab===k?'active':''}" onclick="missionTab='${k}';$('content').scrollTop=0;render()">${n}${rewardDot('quests:'+k)}</button>`).join('')}</div>${missionTab==='main'?mainQuestPopup():missionTab==='achievements'?achievementsPopup():missionList(missionTab==='weekly'?'weekly':'daily')}`};
-achievementsPopup=function(){return ACTIVE_ACHIEVEMENT_IDS.map(index=>{const [type,name,goal,reward]=ACHIEVEMENTS[index];return {name,goal,reward,index,value:achieveValue(type),claimed:!!s.achievements[index]}}).sort((a,b)=>missionPriority(a.value,a.goal,a.claimed)-missionPriority(b.value,b.goal,b.claimed)||a.index-b.index).map(r=>missionCard(r.name,r.value,r.goal,r.claimed,`claimAchievement(${r.index})`,'칭호 · 다이아 '+num(r.reward),'achievement_'+r.index)).join('')};
-const previousDailyClaim=dailyClaim,previousWeeklyClaim=weeklyClaim,previousAchievementClaim=claimAchievement;
-function afterMissionClaim(wasClaimed,isClaimed){if(!wasClaimed&&isClaimed&&view==='quests'){$('content').scrollTop=0;render()}}
-dailyClaim=function(key){const before=!!s.daily.claimed[key];previousDailyClaim(key);afterMissionClaim(before,!!s.daily.claimed[key])};
-weeklyClaim=function(key){const before=!!s.weekly.claimed[key];previousWeeklyClaim(key);afterMissionClaim(before,!!s.weekly.claimed[key]);if(!before&&s.weekly.claimed[key])notice('주간 보상 수령 · 다이아 200 · 소환권 2')};
-claimAchievement=function(i){const before=!!s.achievements[i];previousAchievementClaim(i);afterMissionClaim(before,!!s.achievements[i])};
 
 const DUNGEON_BANNERS={
  gold:{name:'황금 광산',sub:'황금빛 심장에 잠든 보물',region:2,subject:'creature_2_3',icon:'coin',tag:'골드 던전',tone:'gold',daily:0},
@@ -93,12 +74,10 @@ function dungeonBanner(key,featured=false){
   </div>
  </article>`;
 }
-function resetCountdown(kind='daily',now=Date.now()){const next=nextGameReset(kind,now),total=Math.max(0,Math.ceil((next-now)/1000)),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60),sec=total%60;return (days?days+'일 ':'')+[hours,mins,sec].map(v=>String(v).padStart(2,'0')).join(':')}
 // One line: what renews and when. The longer card took a quarter of the list's height for a timer.
 function dungeonResetBanner(content=false){return `<div class="tidy-line reset-line">${art('attendance')}<span>${content?'도전 횟수 갱신':'일일 입장권 3장 충전'}</span><small>00:00까지 <strong data-reset-clock="daily">${resetCountdown()}</strong></small></div>`}
-const priorDungeonList=dungeonScreen;
-dungeonScreen=function(){if(screenTab==='challenges')return dungeonResetBanner()+dungeonBanner('rush',true)+`<div class="realm-section-title"><b>일일 던전</b><span>제한 30초</span></div>`+['gold','armory','library'].map(k=>dungeonBanner(k)).join('')+`<button class="realm-more" onclick="switchScreenTab('content')">오늘의 탑 · 광산 · 탐험 <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span>${rewardDot('tab:content')}</button>`;if(screenTab==='content')return contentHub();return priorDungeonList()};
-contentHub=function(){trialRankingUI.visit();return dungeonResetBanner(true)+['trial','mine','explore'].map(k=>dungeonBanner(k,k==='trial')).join('')};
+dungeonScreen=actionLayer('dungeonScreen','mail-and-dungeons',dungeonScreen,prev=>function(){if(screenTab==='challenges')return dungeonResetBanner()+dungeonBanner('rush',true)+`<div class="realm-section-title"><b>일일 던전</b><span>제한 30초</span></div>`+['gold','armory','library'].map(k=>dungeonBanner(k)).join('')+`<button class="realm-more" onclick="switchScreenTab('content')">오늘의 탑 · 광산 · 탐험 <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span>${rewardDot('tab:content')}</button>`;if(screenTab==='content')return contentHub();return prev()});
+function contentHub(){trialRankingUI.visit();return dungeonResetBanner(true)+['trial','mine','explore'].map(k=>dungeonBanner(k,k==='trial')).join('')}
 function dungeonGuide(){const m=DUNGEON_BANNERS[tab],e=dungeonEntryState(tab);if(!m||!e)return '<p>던전을 선택해 주세요.</p>';let detail;
  if(tab==='trial')return trialEntryGuide(e);
  if(Number.isInteger(m.daily))detail=`30초 안에 처음 클리어하면 입장권을 유지하고 다음 단계가 열립니다. 이미 깬 단계에 재도전하거나 실패·포기하면 입장권 1장을 사용합니다. ${m.daily===1?'강화석은 슬롯·무기 강화에, 별철은 무기 강화에 씁니다.':''}`;
@@ -196,6 +175,9 @@ function dungeonLockStrip(key){return `<div class="summary-strip dg-locked"><spa
 function dungeonEntryPopup(){
  const key=tab,m=DUNGEON_BANNERS[key],e=dungeonEntryState(key);
  if(!m||!e||dungeonEntryDirect(key))return '<p>입장할 콘텐츠를 선택해 주세요.</p>';
+ // The fight's first pictures are fetched while the player reads this window (actorMotion.warmEncounter).
+ const opening=Number.isInteger(m.daily)?{mode:'daily',i:m.daily,n:e.lv}:key==='rush'?{mode:'rush',bosses:0}:key==='trial'?{mode:'trial',n:1}:null;
+ if(opening&&typeof actorMotion!=='undefined')actorMotion.warmEncounter(opening);
  const rows=[];
  if(e.recommended){
   const factors=combatPowerFactors(),current=combatPower(power(),factors),required=combatPower(e.recommended,factors);

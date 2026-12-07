@@ -144,7 +144,7 @@ function renderOrder(row,claim,goTo,daily=false){
  return `<article class="order-row ${row.ready?'completed':''}">${row.reward?lootIcon(row.reward):art(row.icon,'guild-task-icon')}<div><strong>${row.title}</strong>${progressGauge(row.title,row.value,row.goal)}${row.reward&&Object.keys(row.reward).length>1?'<small class="order-payout">'+orderRewardText(row.reward)+'</small>':''}</div><button${daily&&row.ready&&!row.claimed?' data-guide="claim"':''} class="${row.ready&&claim&&!row.claimed?'gold-button':'muted-button'}" ${row.claimed||!action?'disabled':`onclick="${action}"`}>${label}</button></article>`;
 }
 function adventureMissionList(kind){
- return orderChestStrip(kind)+`<div class="order-reset"><span>임무 보상 수령 시 +${activityPerOrder[kind]}</span><span>초기화 <time data-reset-clock="${kind}">${resetCountdown(kind)}</time></span></div>`+orderRows(kind).map(row=>renderOrder(row,`claimAdventure('${kind}','${row.id}')`,key=>`playerMissionGo('${orderMetrics[key][1]}')`,kind==='daily')).join('');
+ return orderChestStrip(kind)+`<div class="order-reset"><span>임무 보상 수령 시 +${activityPerOrder[kind]}</span><span>${kind==='weekly'?'매주 월':'매일'} 0시(한국) 초기화 <time data-reset-clock="${kind}">${resetCountdown(kind)}</time></span></div>`+orderRows(kind).map(row=>renderOrder(row,`claimAdventure('${kind}','${row.id}')`,key=>`playerMissionGo('${orderMetrics[key][1]}')`,kind==='daily')).join('');
 }
 function forgeDailyOrders(){
  const daily=orderRows('daily');

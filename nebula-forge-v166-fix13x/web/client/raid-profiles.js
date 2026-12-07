@@ -39,7 +39,7 @@ EXTRA_POPUPS.dungeonExit=['전투 포기',()=>{
  return '<p>'+note+'</p><div class="action-row">'+button('계속 전투','closeMenu()',false,true)+button('포기','confirmDungeonExit()')+'</div>';
 }];
 EXTRA_POPUPS.profileFaces=['초상화 선택',facePicker];
-const facePaint=paint;paint=function(){const result=facePaint();paintProfileFace();return result};
+paint=actionLayer('paint','raid-profiles',paint,prev=>function(){const result=prev();paintProfileFace();return result});
 
 const raidRecords=(()=>{
  let written='',writing=false,timer=null,owner=null,retryAfter=0;
@@ -71,6 +71,6 @@ const raidRecords=(()=>{
  }
  return {snapshot,schedule,recruit};
 })();
-const beforeRaidRecordSave=save;save=function(){const value=beforeRaidRecordSave();raidRecords.schedule();return value};
-const beforeRaidNameSync=syncAccountNickname;syncAccountNickname=async function(){await beforeRaidNameSync();raidRecords.schedule()};
+save=actionLayer('save','raid-profiles',save,prev=>function(){const value=prev();raidRecords.schedule();return value});
+syncAccountNickname=actionLayer('syncAccountNickname','raid-profiles',syncAccountNickname,prev=>async function(){await prev();raidRecords.schedule()});
 

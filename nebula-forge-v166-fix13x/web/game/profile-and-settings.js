@@ -51,7 +51,6 @@ function switchFace(on){return `<span class="switch-face ${on?'is-on':'is-off'}"
 function settingRow(key,label,detail='',icon='settings'){
  const on=!!s[key];return `<button class="setting-row" role="switch" aria-checked="${on}" aria-label="${label}" onclick="setPreference('${key}')">${art(icon,'setting-icon')}<span class="setting-copy"><b>${label}</b>${detail?`<small>${detail}</small>`:''}</span>${switchFace(on)}</button>`;
 }
-function paintBattleSwitch(id,label,on){const el=$(id);el.innerHTML=`<span>${label}</span>${switchFace(on)}`;el.setAttribute('role','switch');el.setAttribute('aria-checked',String(on));el.setAttribute('aria-label',label)}
 function setPreference(key){
  if(!SETTINGS_ALLOWED.has(key))return false;
  if(key==='autoForge')forgeNextAt=Date.now()+3000;
@@ -173,7 +172,7 @@ function playOptions(){
  return '<div class="switch-list">'+auto.map(([key,label,icon])=>settingRow(key,label,'',icon)).join('')+'</div>'+
  `${testSession?`<div class="kv"><span>전투 엔진</span><b>${enemyUnity.engine}</b></div>`:''}<div class="action-row"><button class="gold-button purple" onclick="toggleBattleSpeed()">전투 속도 ×${s.speedPref||s.speed}</button><button class="gold-button purple" onclick="toggleFullscreen()">전체 화면</button></div><button class="settings-link" onclick="openMenu('saveManager')">저장 · 백업 관리 <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></button><button class="settings-link" onclick="startPlayerJourney()">첫 모험 안내 · ${guidance().status==='paused'?'이어하기':'다시 보기'} <span><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span></button>`;
 }
-settingsUI=function(){return settingsPane()};
+function settingsUI(){return settingsPane()}
 EXTRA_POPUPS.settings=['설정',settingsPane];
 EXTRA_POPUPS.playOptions=['플레이 관리',playOptions];
 EXTRA_POPUPS.audioOptions=['음량 · 배경음 선택',()=>soundSettings()+musicSettings()];
@@ -271,12 +270,8 @@ function saveNow(){
  if(!storageOK)return false;
  void saveGuard.sync(true);notice('기기에 저장했습니다');return true;
 }
-const normalExportSave=exportSave;
-exportSave=function(){if(testSession){notice('테스트 저장본은 내보낼 수 없습니다');return false}save();normalExportSave()};
-const normalValidateImport=validateImport;
-validateImport=function(data){if(testSession)throw new Error('테스트 종료 후 저장 파일을 가져오세요');return normalValidateImport(data)};
-const normalResetSave=resetSave;
-resetSave=function(){normalResetSave();if(testSession)s.testOnly=true;applyPreferences();save()};
+validateImport=actionLayer('validateImport','profile-and-settings',validateImport,prev=>function(data){if(testSession)throw new Error('테스트 종료 후 저장 파일을 가져오세요');return prev(data)});
+resetSave=actionLayer('resetSave','profile-and-settings',resetSave,prev=>function(){prev();if(testSession)s.testOnly=true;applyPreferences();save()});
 function gmPopup(){
  if(!testSession)return `<div class="gm-hero">${art('forgeIcon')}<h3>GM 테스트 모드</h3><p>현재 기록의 복사본으로 테스트합니다.</p></div><div class="test-explainer"><div><b>본 플레이 보존</b><span>테스트 변경 사항은 본 기록에 반영되지 않습니다.</span></div><div><b>수동 활성화</b><span>테스트에 들어온 후 GM 스위치를 켜세요.</span></div><div><b>종료 시 복귀</b><span>새로고침하거나 종료하면 원래 모험으로 돌아갑니다.</span></div></div><button class="gold-button profile-wide" onclick="enterTestMode()">테스트 모드 시작</button>`;
  return `<div class="gm-session-label"><i></i> 테스트 전용 · 본 기록 미반영</div><button class="setting-row gm-toggle" role="switch" aria-checked="${testSession.enabled}" aria-label="GM 기능 활성화" onclick="toggleGM()">${art('forgeIcon','setting-icon')}<span class="setting-copy"><b>GM 기능 활성화</b><small>현재 테스트 세션에서만 사용</small></span>${switchFace(testSession.enabled)}</button><button type="button" class="setting-row gm-toggle" style="min-height:44px" role="switch" aria-checked="${s.testUnlockAll===true}" aria-label="모든 기능 열기" onclick="toggleTestFeatureUnlocks()">${art('settings','setting-icon')}<span class="setting-copy"><b>모든 기능 열기</b><small>이 테스트에서 스테이지 제한 해제</small></span>${switchFace(s.testUnlockAll===true)}</button><fieldset class="gm-tools" ${testSession.enabled?'':'disabled'}><legend>테스트 도구</legend><div class="gm-action-grid">${[['resources','재화팩 지급','골드 100만 · 다이아 1만'],['equipment','장비 66종 지급','6부위 · 11등급'],['pets','펫 12종 지급','모든 동료 Lv.1'],['costumes','직업 스킨 30종 지급','모든 스킨 외형 테스트'],['skills','모든 스킬 습득','미습득 스킬 Lv.1'],['growth','성장 Lv.100','5개 기본 능력'],['heal','체력 회복','기사 HP 완전 회복']].map(([key,label,desc])=>`<button onclick="gmAction('${key}')"><b>${label}</b><small>${desc}</small></button>`).join('')}</div><h4>구매 혜택 테스트</h4><div class="gm-action-grid"><button onclick="enableTestSeasonPass()" ${hasPremiumSeasonPass()?'disabled':''}>${hasPremiumSeasonPass()?'유료 패스 적용 완료':'유료 시즌 패스 활성화'}</button></div><div class="gm-stage-input"><label for="gmVipLevel">VIP 등급</label><select id="gmVipLevel" data-live-input="true" onchange="setVipPreview(Number(this.value))">${VIP_LEVELS.map((_,i)=>`<option value="${i+1}" ${vipPreview===i+1?'selected':''}>VIP ${i+1}</option>`).join('')}</select><button class="gold-button" onclick="previewVipEntitlement();notice('테스트 VIP 적용')">적용</button></div><h4>지역 · 보스 이동</h4><div class="gm-region-grid">${BIOMES.map((b,i)=>`<div><button onclick="gmStage(${i*30+1})">${b.name}</button><button onclick="gmStage(${i*30+30})">보스</button></div>`).join('')}</div><div class="gm-stage-input"><label for="gmStageInput">스테이지 번호</label><input id="gmStageInput" data-live-input="true" type="number" min="1" max="${CAMPAIGN_LIMIT}" value="${s.stage}"><button class="gold-button" onclick="gmStage(Number($('gmStageInput').value))">이동</button></div><button class="gold-button purple profile-wide" onclick="gmAction('defeat')">현재 몬스터 처치</button></fieldset><button class="gm-exit" onclick="leaveTestMode()">테스트 종료 · 본 플레이로 복귀</button>`;
@@ -310,16 +305,12 @@ function gmAction(action){
  else return false;
  save();paint();if(action!=='equipment')notice('테스트 저장본에 적용했습니다');return true;
 }
-function gmStage(target){if(!gmAllowed()||!Number.isInteger(target)||target<1||target>CAMPAIGN_LIMIT){notice('GM 활성화 후 스테이지 1~'+CAMPAIGN_LIMIT+'을 선택하세요');return false}s.stage=target;s.maxStage=Math.max(s.maxStage,target);resetTestCombat();save();navigate('home');paint();notice('테스트 이동 · STAGE '+stageText(target));return true}
 function leaveTestMode(){
  if(!testSession)return false;if(forgeBusy){notice('제작 연출이 끝난 후 종료하세요');return false}
  const original=testSession.saved;testSession=null;s=migrate(JSON.parse(original));try{localStorage.removeItem(KEY+'_test_session')}catch(e){}resetTestCombat();$('testRibbon').hidden=true;applyPreferences();navigate('home');save();paint();notice('테스트를 종료하고 본 플레이로 돌아왔습니다');return true;
 }
-const profilePriorMore=morePopup;
-morePopup=function(){return `<div class="menu-profile-card" onclick="openMenu('profile','stats')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMenu('profile','stats')}">${art('portrait')}<div><b>${safeText(s.nickname)}</b><span>Lv.${s.level} · 상세 스펙 보기</span></div><strong><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></strong></div><div class="menu-utilities">${[['profile','내 정보','portrait'],['notices','게임 공지','quests'],['servers','서버 선택','dungeon'],['support','도움말','mail']].map(([key,label,icon])=>`<button onclick="${key==='profile'?"openMenu('profile','identity')":key==='notices'?'openGameNotices()':`openMenu('${key}')`}">${art(icon)}${label}${key==='notices'&&hasUnreadNotices()?'<i class="notice-pip"></i>':''}</button>`).join('')}</div>`+profilePriorMore()};
-Object.assign(EXTRA_POPUPS,{profile:['기사 정보',profilePopup],editName:['기사 이름 변경',nameEditor],notices:['공지',noticesPopup],servers:['서버',serversPopup],support:['도움말',supportPopup],saveManager:['저장 관리',saveManager]});
+morePopup=actionLayer('morePopup','profile-and-settings',morePopup,prev=>function(){return `<div class="menu-profile-card" onclick="openMenu('profile','stats')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMenu('profile','stats')}">${art('portrait')}<div><b>${safeText(s.nickname)}</b><span>Lv.${s.level} · 상세 스펙 보기</span></div><strong><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></strong></div><div class="menu-utilities">${[['profile','내 정보','portrait'],['notices','게임 공지','quests'],['servers','서버 선택','dungeon'],['support','도움말','mail']].map(([key,label,icon])=>`<button onclick="${key==='profile'?"openMenu('profile','identity')":key==='notices'?'openGameNotices()':`openMenu('${key}')`}">${art(icon)}${label}${key==='notices'&&hasUnreadNotices()?'<i class="notice-pip"></i>':''}</button>`).join('')}</div>`+prev()});
+Object.assign(EXTRA_POPUPS,{profile:['기사 정보',profilePopup],editName:['기사 이름 변경',nameEditor],notices:['공지',noticesPopup],servers:['서버',serversPopup],support:['도움말',()=>supportPopup()],saveManager:['저장 · 백업 관리',()=>saveManager()]});
 if(TEST_TOOLS_ENABLED)EXTRA_POPUPS.gm=['GM 테스트',gmPopup];
 render=actionLayer('render','profile-and-settings',render,prev=>function(){if(document.activeElement?.dataset?.liveInput&&$('overlay').classList.contains('show')&&['editName','gm','support','online','guildNotice'].includes(view))return;prev()});
-const profilePriorNotice=notice;
-notice=function(text){profilePriorNotice(text);if(s?.haptics&&typeof navigator!=='undefined'&&navigator.vibrate)navigator.vibrate(20)};
 function initProfile(){extendProfileSave(s);try{localStorage.removeItem(KEY+'_test_session')}catch(e){}applyPreferences();document.addEventListener('pointerdown',wakeAudio,{passive:true});document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMusic();else wakeAudio()});document.addEventListener('change',e=>{if(e.target?.id==='importFile')setTimeout(()=>applyPreferences(),100)});save()}

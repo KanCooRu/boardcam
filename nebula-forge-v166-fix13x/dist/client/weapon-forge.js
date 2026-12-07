@@ -65,9 +65,7 @@ function initializeWeapons(a,raw={}){
  delete a.weaponSkinVersion;a.weaponVersion=1;
  return a;
 }
-const starterBeforeWeapons=starter, migrateBeforeWeapons=migrate;
-starter=function(){return initializeWeapons(starterBeforeWeapons())};
-migrate=function(raw){return initializeWeapons(migrateBeforeWeapons(raw),raw||{})};
+addSaveStep('weapons',{start:function(prior){return initializeWeapons(prior)},load:function(prior,raw){return initializeWeapons(prior,raw||{})}});
 function currentWeapon(){return s?.weapons?.[s.classId||'warrior']}
 function weaponAttack(w,at=w.plus){
  const base=12*GRADE_MULT[w.grade]*(1+w.inheritedPlus*.2)*(w.master?MASTERWORK_MULTIPLIER:1);
@@ -86,17 +84,14 @@ function signatureItem(){
  const w=currentWeapon();if(!w)return null;
  return {id:'signature_'+(s.classId||'warrior'),signature:true,p:0,set:null,r:Math.max(w.grade,weaponGrade(w.plus)),plus:w.plus,locked:true};
 }
-const equippedBeforeWeapons=equippedItem,valueBeforeWeapons=gearValue;
-equippedItem=function(p){return Number(p)===0&&s?.weapons?signatureItem():equippedBeforeWeapons(p)};
-gearValue=function(g){return g?.signature?weaponAttack(currentWeapon()):valueBeforeWeapons(g)};
+equippedItem=actionLayer('equippedItem','weapon-forge',equippedItem,prev=>function(p){return Number(p)===0&&s?.weapons?signatureItem():prev(p)});
+gearValue=actionLayer('gearValue','weapon-forge',gearValue,prev=>function(g){return g?.signature?weaponAttack(currentWeapon()):prev(g)});
 function weaponModifier(key){return 1+(currentWeapon()?.runes?.[key]||0)*WEAPON_ELEMENTS[key].step/100}
-const powerBeforeWeaponSkin=power,healthBeforeWeaponSkin=health,critBeforeWeaponSkin=criticalChance,speedBeforeWeaponSkin=attackSpeed;
-power=function(){const base=Math.floor(powerBeforeWeaponSkin()*(1+skinBonus('attack')));return Math.floor(base*(1+trialMod('attack')))};
-health=function(){return Math.floor(healthBeforeWeaponSkin()*(1+skinBonus('health')))};
-criticalChance=function(){return Math.min(1,Math.min(.6+(s.classId==='shadow'?.08:0),critBeforeWeaponSkin()+skinBonus('critical'))+trialMod('crit'))};
-attackSpeed=function(){return speedBeforeWeaponSkin()*(1+skinBonus('speed'))*(1+trialMod('speed'))};
-const skillBeforeWeapons=skillDamage;
-skillDamage=function(...args){const base=Math.ceil(skillBeforeWeapons(...args)*weaponModifier('fire')*(1+skinBonus('skill')));return Math.ceil(base*(1+trialMod('skillDamage')))};
+power=actionLayer('power','weapon-forge',power,prev=>function(){const base=Math.floor(prev()*(1+skinBonus('attack')));return Math.floor(base*(1+trialMod('attack')))});
+health=actionLayer('health','weapon-forge',health,prev=>function(){return Math.floor(prev()*(1+skinBonus('health')))});
+criticalChance=actionLayer('criticalChance','weapon-forge',criticalChance,prev=>function(){return Math.min(1,Math.min(.6+(s.classId==='shadow'?.08:0),prev()+skinBonus('critical'))+trialMod('crit'))});
+attackSpeed=actionLayer('attackSpeed','weapon-forge',attackSpeed,prev=>function(){return prev()*(1+skinBonus('speed'))*(1+trialMod('speed'))});
+skillDamage=actionLayer('skillDamage','weapon-forge',skillDamage,prev=>function(...args){const base=Math.ceil(prev(...args)*weaponModifier('fire')*(1+skinBonus('skill')));return Math.ceil(base*(1+trialMod('skillDamage')))});
 function gainWeaponXp(amount){
  const w=currentWeapon();if(!s.classId||!w||!weaponGoal(w)||amount<=0)return;
  w.xp=Math.min(2000000,w.xp+Math.floor(amount));
@@ -114,8 +109,7 @@ function promptWeaponIfReady(){
  w.seen=weaponRank(w)+1;save();
  notice('숙련 완료 · 모루의 무기 성장에서 속성을 부여하세요');
 }
-const rewardsClockBeforeWeapons=refreshRewardClocks;
-refreshRewardClocks=function(){rewardsClockBeforeWeapons();promptWeaponIfReady()};
+refreshRewardClocks=actionLayer('refreshRewardClocks','weapon-forge',refreshRewardClocks,prev=>function(){prev();promptWeaponIfReady()});
 // Star iron comes from daily content. Dismantling pays it only for legendary gear and above.
 const SALVAGE_IRON=[0,0,0,0,0,0,1,2,3,5,8];
 function salvageIron(g){return SALVAGE_IRON[g.r]||0}
@@ -123,11 +117,10 @@ RESOURCE_NAMES.starIron='별철';RESOURCE_ART.starIron='starIron';
 const FORGE_GUARD_ICON='./assets/reward-icons/forge-guard.webp';
 RESOURCE_NAMES.forgeGuards='파괴 방지권';
 RESOURCE_ART.forgeGuards='forgeGuards';
-const artBeforeWeapons=art;
-art=function(name,cls=''){
+art=actionLayer('art','weapon-forge',art,prev=>function(name,cls=''){
  if(name==='forgeGuards')return '<img class="art catalog-icon '+cls+'" data-icon="forgeGuards" src="'+FORGE_GUARD_ICON+'" width="40" height="40" alt="">';
- return artBeforeWeapons(name,cls);
-};
+ return prev(name,cls);
+});
 // Every weapon picture (codex, skin list, growth card, forge) uses the current weapon art. The old
 // toy-like ui-regalia/weapon-* icons were replaced by these and are no longer shipped.
 function weaponArtSource(job,skin){
@@ -255,8 +248,7 @@ function weaponScreen(){
  '<button class="'+(ready?'gold-button':'muted-button')+'" onclick="openWeaponRitual(\'weaponImbue\')">'+(ready?'속성 부여 가능':'속성 확인')+'</button></section>'+
  '<section class="weapon-panel"><div class="weapon-heading"><h3>강화 재료</h3><button class="muted-button" onclick="openMenu(\'weaponSupplies\')">획득처</button></div>'+materialRows()+'</section></section>';
 }
-const forgeBeforeWeapons=forgeScreen;
-forgeScreen=function(){return screenTab==='weapon'?weaponScreen():forgeBeforeWeapons()};
+forgeScreen=actionLayer('forgeScreen','weapon-forge',forgeScreen,prev=>function(){return screenTab==='weapon'?weaponScreen():prev()});
 function materialRows(cost){
  return '<div class="weapon-materials">'+(cost?['gold','stones','starIron']:['stones','starIron']).map(k=>'<div>'+art(RESOURCE_ART[k])+'<small>'+RESOURCE_NAMES[k]+'</small><b'+(cost&&s[k]<cost[k]?' class="short"':'')+'>'+compact(s[k])+(cost?' / '+compact(cost[k]):'')+'</b></div>').join('')+'</div>';
 }
@@ -537,4 +529,4 @@ GAME_NOTICES.unshift({id:'signature-weapons-1',date:'2026.11.13',tag:'무기 성
 // This keeps every 치명타 확률 growth level up to Lv.100 worth buying.
 function rawCriticalChance(){return .05+growthBonus(4)+setBonuses().critical+(s.relics[3]||0)*.005+gearValue(equippedItem(6))*.00005+petSpecial('critical')+costumeBonus('critical')+costumeWearBonus('critical')+(s.classId==='shadow'?.08:0)+skinBonus('critical')}
 function criticalOverflow(){return Math.max(0,rawCriticalChance()-(.6+(s.classId==='shadow'?.08:0)))}
-{const critDamageBeforeOverflow=criticalDamageBonus;criticalDamageBonus=function(){return critDamageBeforeOverflow()+criticalOverflow()}}
+{criticalDamageBonus=actionLayer('criticalDamageBonus','weapon-forge',criticalDamageBonus,prev=>function(){return prev()+criticalOverflow()})}

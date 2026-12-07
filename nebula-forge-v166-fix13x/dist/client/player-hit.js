@@ -42,10 +42,8 @@ function applyHeroDamage(amount,source){
  const actual=Math.min(heroCurrentHp,amount*(1-armorMitigation())*weaponModifier('frost'));heroCurrentHp=Math.max(0,heroCurrentHp-actual);
  actorMotion.hurt($('heroActor'),1/Math.max(1,s.speed||1));if(!source||isDuoBattle())paintAdventureImpact($('heroActor'),'impact',-1,'steel',false,false,false,true,source);paintHeroHealth();playerHitFeedback.show(actual);return actual;
 }
-const healthBeforeHitFeedback=paintHeroHealth;
-paintHeroHealth=function(){healthBeforeHitFeedback();$('heroHealth')?.classList.toggle('low-health',heroCurrentHp/Math.max(1,health())<=.3)};
-const cancelBeforeHitFeedback=cancelCombatAnimation,preferencesBeforeHitFeedback=applyPreferences;
-cancelCombatAnimation=function(...args){playerHitFeedback.clear();return cancelBeforeHitFeedback(...args)};
+paintHeroHealth=actionLayer('paintHeroHealth','player-hit',paintHeroHealth,prev=>function(){prev();$('heroHealth')?.classList.toggle('low-health',heroCurrentHp/Math.max(1,health())<=.3)});
+cancelCombatAnimation=actionLayer('cancelCombatAnimation','player-hit',cancelCombatAnimation,prev=>function(...args){playerHitFeedback.clear();return prev(...args)});
 navigate=actionLayer('navigate','player-hit',navigate,prev=>function(page,sub){
  if(!guardFeature(featureForScreen(page,sub)))return false;
  playerHitFeedback.clear();
@@ -58,6 +56,5 @@ openMenu=actionLayer('openMenu','player-hit',openMenu,prev=>function(kind,arg){
  const result=prev(kind,arg);
  updateAdventureUnlocks();return result;
 });
-applyPreferences=function(...args){playerHitFeedback.clear();return preferencesBeforeHitFeedback(...args)};
-const initBeforeHitFeedback=initClassesCombat;
-initClassesCombat=function(){initBeforeHitFeedback();playerHitFeedback.init()};
+applyPreferences=actionLayer('applyPreferences','player-hit',applyPreferences,prev=>function(...args){playerHitFeedback.clear();return prev(...args)});
+initClassesCombat=actionLayer('initClassesCombat','player-hit',initClassesCombat,prev=>function(){prev();playerHitFeedback.init()});

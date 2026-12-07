@@ -1,20 +1,21 @@
 /* Visible combat feedback, coherent shop values and isolated VIP previews. */
 'use strict';
 let enemyRespawnUntil=0,defeatTimer=0,noticeRewardTimer=0,noticeRewards={},vipPreview=1;
-paintBattleSwitch=function(id,label,on){const el=$(id);el.classList.toggle('orb-on',on);el.classList.toggle('orb-off',!on);el.innerHTML='<span class="orb-symbol">'+(id==='auto'?'<ui-mark data-shape=swords aria-hidden=true></ui-mark>':'<ui-mark data-shape=crown aria-hidden=true></ui-mark>')+'</span><span class="orb-label">'+label+'</span>';el.setAttribute('role','switch');el.setAttribute('aria-checked',String(on));el.setAttribute('aria-label',label+' '+(on?'켜짐':'꺼짐'));};
+function paintBattleSwitch(id,label,on){const el=$(id);el.classList.toggle('orb-on',on);el.classList.toggle('orb-off',!on);el.innerHTML='<span class="orb-symbol">'+(id==='auto'?'<ui-mark data-shape=swords aria-hidden=true></ui-mark>':'<ui-mark data-shape=crown aria-hidden=true></ui-mark>')+'</span><span class="orb-label">'+label+'</span>';el.setAttribute('role','switch');el.setAttribute('aria-checked',String(on));el.setAttribute('aria-label',label+' '+(on?'켜짐':'꺼짐'));}
 
 function rewardNotice(rewards,title='보상 수령 완료'){
  for(const [k,n] of Object.entries(rewards))if(Number.isFinite(n)&&n>0)noticeRewards[k]=(noticeRewards[k]||0)+n;
  if(!Object.keys(noticeRewards).length)return;
  clearTimeout(noticeRewardTimer);noticeRewardTimer=setTimeout(()=>{const el=$('notice'),rows=Object.entries(noticeRewards);noticeRewards={};el.className='notice reward-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=check aria-hidden=true></ui-mark></span><div class="notice-body"><strong>'+safeText(title)+'</strong><div class="notice-items">'+rows.map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+'<b>+'+compact(n)+'</b><small>'+safeText(RESOURCE_NAMES[k]||k)+'</small></span>').join('')+'</div></div>';hydrateArt(el);clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3800)},40);
 }
-notice=function(message){const el=$('notice');el.className='notice info-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=diamond aria-hidden=true></ui-mark></span><div class="notice-body">'+safeText(String(message))+'</div>';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600)};
+function notice(message){const el=$('notice');el.className='notice info-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=diamond aria-hidden=true></ui-mark></span><div class="notice-body">'+safeText(String(message))+'</div>';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
+ // The 진동 setting: a short buzz with each notice.
+ if(s?.haptics&&typeof navigator!=='undefined'&&navigator.vibrate)try{navigator.vibrate(20)}catch{}}
 // Capture actual wallet deltas, so every successful claim displays the exact paid amounts.
 function announceRewards(fn){const wrapped=function(...args){const before={};for(const k of Object.keys(RESOURCE_NAMES))if(k!=='tickets')before[k]=s[k]||0;const result=fn.apply(this,args),reward={};for(const k of Object.keys(before)){const after=s[k]||0;if(after>before[k])reward[k]=after-before[k]}rewardNotice(reward);return result};wrapped.original=fn;return wrapped}
-claimCollection=announceRewards(claimCollection);claimQuest=announceRewards(claimQuest);claimAttendance=announceRewards(claimAttendance);claimMonthDay=announceRewards(claimMonthDay);claimShopDaily=announceRewards(claimShopDaily);dailyClaim=announceRewards(dailyClaim);weeklyClaim=announceRewards(weeklyClaim);claimAchievement=announceRewards(claimAchievement);claimNewbie=announceRewards(claimNewbie);claimMine=announceRewards(claimMine);claimExpedition=announceRewards(claimExpedition);claimOffline=announceRewards(claimOffline);claimPass=announceRewards(claimPass);claimSeason=announceRewards(claimSeason);claimAllPass=announceRewards(claimAllPass);claimAllMail=announceRewards(claimAllMail);claimMailById=announceRewards(claimMailById);
+claimQuest=actionLayer('claimQuest','combat-feedback',claimQuest,announceRewards);claimAttendance=actionLayer('claimAttendance','combat-feedback',claimAttendance,announceRewards);claimMonthDay=actionLayer('claimMonthDay','combat-feedback',claimMonthDay,announceRewards);claimShopDaily=actionLayer('claimShopDaily','combat-feedback',claimShopDaily,announceRewards);claimNewbie=actionLayer('claimNewbie','combat-feedback',claimNewbie,announceRewards);claimMine=actionLayer('claimMine','combat-feedback',claimMine,announceRewards);claimExpedition=actionLayer('claimExpedition','combat-feedback',claimExpedition,announceRewards);claimOffline=actionLayer('claimOffline','combat-feedback',claimOffline,announceRewards);claimPass=actionLayer('claimPass','combat-feedback',claimPass,announceRewards);claimSeason=actionLayer('claimSeason','combat-feedback',claimSeason,announceRewards);claimAllPass=actionLayer('claimAllPass','combat-feedback',claimAllPass,announceRewards);claimAllMail=actionLayer('claimAllMail','combat-feedback',claimAllMail,announceRewards);claimMailById=actionLayer('claimMailById','combat-feedback',claimMailById,announceRewards);
 // Bulk mail wraps individual claims: suppress inner presentation to avoid double counts.
-const feedbackMailClaim=claimMailById;
-claimMailById=function(id,quiet=false){return quiet?feedbackMailClaim.original(id,quiet):feedbackMailClaim(id,quiet)};
+claimMailById=actionLayer('claimMailById','combat-feedback-2',claimMailById,prev=>function(id,quiet=false){return quiet?prev.original(id,quiet):prev(id,quiet)});
 
 function clearDefeatFeedback(){clearTimeout(defeatTimer);enemyRespawnUntil=0;const layer=$('defeatFx');if(layer)layer.remove();$('mobActor').classList.remove('awaiting-spawn');$('mobActor').classList.remove('enemy-arrival');$('battle').classList.remove('enemy-defeated')}
 function showDefeatFeedback(e){
@@ -43,12 +44,9 @@ function captureCampaignDefeat(){
  if(e.boss&&warriorMotion.visible())actorMotion.hitStop(190,target);
  return e;
 }
-const attackBeforeFeedback=performClassAttack;
-performClassAttack=function(k=-1,automatic=false){if(Date.now()<enemyRespawnUntil)return false;return attackBeforeFeedback(k,automatic)};
-const travelBeforeFeedback=travel,loadBeforeFeedback=load;
-travel=function(d){clearDefeatFeedback();return travelBeforeFeedback(d)};
+travel=actionLayer('travel','combat-feedback',travel,prev=>function(d){clearDefeatFeedback();return prev(d)});
 navigate=actionLayer('navigate','combat-feedback',navigate,prev=>function(page,sub){if(page!=='home')clearDefeatFeedback();return prev(page,sub)});
-load=function(){clearDefeatFeedback();return loadBeforeFeedback()};
+load=actionLayer('load','combat-feedback',load,prev=>function(){clearDefeatFeedback();return prev()});
 
 const VIP_LEVELS=[
  {threshold:1200,gift:{gems:22,ore:11}},
@@ -62,22 +60,17 @@ const VIP_LEVELS=[
  {threshold:500000,gift:{gems:1650,ore:308,rouletteCoins:10}}
 ];
 function normalizeBenefits(a){a.vipLifetimeSpent=Math.floor(bounded(Math.max(a.vipLifetimeSpent||0,a.season?.spent||0)));a.vipRewards=recordMap(a.vipRewards);a.vipRewards.gifts=recordMap(a.vipRewards.gifts);a.vipRewards.daily=typeof a.vipRewards.daily==='string'?a.vipRewards.daily:'';return a}
-const beforeBenefitsReset=resetDay;
 addSaveStep('benefits',{start:function(prior){return normalizeBenefits(prior)},load:function(prior,data){return normalizeBenefits(prior)}});
-resetDay=function(){if(s)normalizeBenefits(s);beforeBenefitsReset()};
+resetDay=actionLayer('resetDay','combat-feedback',resetDay,prev=>function(){if(s)normalizeBenefits(s);prev()});
 function vipSpend(){return gmAllowed()&&Number.isFinite(testSession.vipSpend)?testSession.vipSpend:s.vipLifetimeSpent||0}
-vipLevel=function(){return VIP_LEVELS.filter(v=>vipSpend()>=v.threshold).length};
+function vipLevel(){return VIP_LEVELS.filter(v=>vipSpend()>=v.threshold).length}
 function setVipPreview(i){vipPreview=Math.max(1,Math.min(VIP_LEVELS.length,i));render()}
 function previewVipEntitlement(){if(!gmAllowed())return false;testSession.vipSpend=VIP_LEVELS[vipPreview-1].threshold;paint();return true}
-function claimVipGift(i){const v=VIP_LEVELS[i-1];if(!v||!gmAllowed()||vipSpend()<v.threshold||s.vipRewards.gifts[i])return false;s.vipRewards.gifts[i]=true;grant(v.gift);save();paint();rewardNotice(v.gift,'VIP '+i+' 승급 선물');return true}
 // Old cached controls cannot grant the removed daily benefit.
-claimVip=claimVipGift;
-function vipRewardTiles(reward){return '<div class="vip-reward-grid">'+Object.entries(reward).map(([k,n])=>'<div>'+art(RESOURCE_ART[k])+'<b>'+num(n)+'</b><small>'+RESOURCE_NAMES[k]+'</small></div>').join('')+'</div>'}
-vipUI=function(){const v=VIP_LEVELS[vipPreview-1],spent=vipSpend(),owned=vipLevel()>=vipPreview,claimed=!!s.vipRewards.gifts[vipPreview];return '<section class="vip-center-banner"><h3>별빛 혜택 센터</h3><p>모험을 오래 함께할수록 빛나는 선물</p>'+art('vip')+'</section><div class="vip-ribbon">누적 충전 VIP</div><section class="vip-parchment"><div class="vip-rank-selector"><button onclick="setVipPreview(vipPreview-1)" aria-label="이전 VIP" '+(vipPreview===1?'disabled':'')+'><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button><div class="vip-medallion">'+art('vip')+'<b>'+vipPreview+'</b></div><div><h3>VIP '+vipPreview+'</h3><span>누적 '+num(v.threshold)+'원</span></div><button onclick="setVipPreview(vipPreview+1)" aria-label="다음 VIP" '+(vipPreview===9?'disabled':'')+'><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div><h4>승급 선물 · 등급별 1회</h4>'+vipRewardTiles(v.gift)+'<div class="vip-progress-copy"><span>현재 누적 금액</span><b>'+num(spent)+' / '+num(v.threshold)+'원</b></div><div class="vip-progress" role="progressbar" aria-valuemin="0" aria-valuemax="'+v.threshold+'" aria-valuenow="'+Math.min(spent,v.threshold)+'"><i style="width:'+Math.min(100,spent/v.threshold*100)+'%"></i></div><button class="gold-button profile-wide" onclick="claimVipGift('+vipPreview+')" '+(!gmAllowed()||!owned||claimed?'disabled':'')+'>'+(claimed?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 수령 완료':!gmAllowed()?'결제 연결 준비 중':owned?'승급 선물 받기':'등급 미달성')+'</button></section><div class="vip-rules"><b>혜택 안내</b><p>누적 충전 등급은 매월 유지됩니다. 승급 선물은 등급별 1회입니다.</p><p>결제 연결 후 혜택이 열리며, 시즌 패스 금액도 VIP에 누적될 예정입니다.</p></div>'};
+
 openMenu=actionLayer('openMenu','combat-feedback',openMenu,prev=>function(kind,arg){if(kind==='vip')vipPreview=Math.max(1,vipLevel());return prev(kind,arg)});
 
 // Additional main quests continue the first difficulty without changing old IDs.
 const EXTRA_MAIN_STAGES=[150,200,250,300],legacyQuestCount=Q.length;
 for(const stage of EXTRA_MAIN_STAGES)Q.push(['노말 STAGE '+stage+' 도달',()=>s.maxStage>=stage]);
-const progressBefore270=questProgress;
-questProgress=function(i){return i>=legacyQuestCount&&i<Q.length?[Math.min(s.maxStage,300),EXTRA_MAIN_STAGES[i-legacyQuestCount]]:progressBefore270(i)};
+questProgress=actionLayer('questProgress','combat-feedback',questProgress,prev=>function(i){return i>=legacyQuestCount&&i<Q.length?[Math.min(s.maxStage,300),EXTRA_MAIN_STAGES[i-legacyQuestCount]]:prev(i)});

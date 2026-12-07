@@ -109,18 +109,17 @@ const shopShelf=(()=>{
  }
  return {diamonds,exchange:exchangeTab,packages,shelf,cell};
 })();
-const shopBeforeShelves=shopScreen;
-shopScreen=function(){
+shopScreen=actionLayer('shopScreen','shop-shelf',shopScreen,prev=>function(){
  if(screenTab==='diamonds')return shopShelf.diamonds();
  if(screenTab==='exchange')return shopShelf.exchange();
  if(screenTab==='packages')return shopShelf.packages();
- return shopBeforeShelves();
-};
+ return prev();
+});
 
 // Nebula Shop: the four coin markets as tabs, the chosen coin and the reset time on the shelf, items as cells. The
 // coin's source doubles as the way to it, so the old wallet of four coins, the source note, the reset banner and the
 // separate "go earn" button fold into the shelf header and one link.
-havenShopPopup=function(){
+function havenShopPopup(){
  const o=OnlineService.snapshot(),kind=Object.hasOwn(HAVEN_COINS,tab)?tab:'guild',c=HAVEN_COINS[kind];
  const tabs='<nav class="nebula-shop-tabs" aria-label="교환 코인">'+[['guild','길드'],['arena','아레나'],['worldBoss','월드보스'],['raid','레이드']].map(([id,n])=>
   '<button class="'+(kind===id?'active':'')+'" onclick="selectHavenShop(\''+id+'\')" aria-pressed="'+(kind===id)+'">'+n+'</button>').join('')+'</nav>';
@@ -131,5 +130,5 @@ havenShopPopup=function(){
  });
  return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+num(o[c.key])+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
   '<button type="button" class="shelf-source" onclick="acquireHavenCoin(\''+kind+'\')">'+c.source+' <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>';
-};
+}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];

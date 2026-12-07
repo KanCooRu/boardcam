@@ -24,11 +24,10 @@ for(const entry of Object.values(ENTRY_PASSES)){
 RESOURCE_NAMES.tickets='입장권 '+Object.keys(ENTRY_PASSES).length+'종 묶음';
 RESOURCE_ART.tickets='passBundle';
 
-const artBeforeAdmissions=art;
-art=function(key,cls=''){
- if(!entryArtKeys.has(key))return artBeforeAdmissions(key,cls);
+art=actionLayer('art','admission',art,prev=>function(key,cls=''){
+ if(!entryArtKeys.has(key))return prev(key,cls);
  return catalogIcon(key,cls);
-};
+});
 
 function entryCount(value){
  return Number.isFinite(value)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(value))):0;
@@ -55,9 +54,7 @@ function initializeAdmission(save,raw){
  }
  return save;
 }
-const beforeAdmissionStarter=starter,beforeAdmissionMigrate=migrate;
-starter=function(){return initializeAdmission(beforeAdmissionStarter(),null)};
-migrate=function(raw){return initializeAdmission(beforeAdmissionMigrate(raw),raw)};
+addSaveStep('admission',{start:function(prior){return initializeAdmission(prior,null)},load:function(prior,raw){return initializeAdmission(prior,raw)}});
 
 function entryAvailability(key,arenaDaily){
  if(!Object.hasOwn(ENTRY_PASSES,key))return {limit:0,free:0,stock:0,can:false};

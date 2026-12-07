@@ -148,8 +148,7 @@ const guildHall=(()=>{
  };
 })();
 {
- const practiceGuildUI=onlineGuildUI;
- onlineGuildUI=function(o){return guildHall.render(()=>practiceGuildUI(o))};
+  onlineGuildUI=actionLayer('onlineGuildUI','guild-hall',onlineGuildUI,prev=>function(o){return guildHall.render(()=>prev(o))});
 }
 
 // fix13s: read the guild once after sign-in so its level bonus and dots are right before the guild screen is opened.

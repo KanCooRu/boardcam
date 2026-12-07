@@ -610,12 +610,11 @@ function boardHitSound(unit,hit){
 // With its own sounds on, a minigame also has its own music while its screen is open.
 if(BOARD_SOUND)BGM_TRACKS['mini-board']={title:'별빛 연무장',scene:'동료 배치전',src:'./assets/minigames/sfx/board-bgm.mp3',duration:9999,encounter:true};
 if(FURNACE_SOUND)BGM_TRACKS['mini-furnace']={title:'불꽃의 숨결',scene:'용광로 제련',src:'./assets/minigames/sfx/furnace-bgm.mp3',duration:9999,encounter:true};
-const bgmSceneBeforeMinigames=bgmScene;
-bgmScene=function(){
+bgmScene=actionLayer('bgmScene','minigames',bgmScene,prev=>function(){
  if(BOARD_SOUND&&miniView==='petBoard')return 'mini-board';
  if(FURNACE_SOUND&&miniView==='furnace')return 'mini-furnace';
- return bgmSceneBeforeMinigames();
-};
+ return prev();
+});
 function miniMusic(){
  if(!BOARD_SOUND&&!FURNACE_SOUND)return;
  if(miniView==='petBoard')miniSoundWarm('board');
@@ -1027,7 +1026,6 @@ function boardScreen(){
  <div class="board-shop">${shop}</div>
  <div class="board-bench owned" aria-label="내 동료">${bench||'<p class="board-empty">영입한 동료가 여기에 모입니다. 판에는 '+stage.limit+'마리까지 세웁니다.</p>'}</div></section>`;
 }
-const dungeonScreenBeforeMinigames=dungeonScreen;
-dungeonScreen=function(){return screenTab==='minigames'?minigameHub():dungeonScreenBeforeMinigames()};
+dungeonScreen=actionLayer('dungeonScreen','minigames',dungeonScreen,prev=>function(){return screenTab==='minigames'?minigameHub():prev()});
 // Moving to another screen leaves the minigame first.
 navigate=actionLayer('navigate','minigames',navigate,prev=>function(...args){if(miniStageOpen()){stopBoardBattle();miniView='hub';miniRefresh();miniMusic()}return prev(...args)});

@@ -101,24 +101,22 @@ function titlesUI(){
  return `<div class="honor-now"><small>장착</small>${s.titleId?titleBadge(s.titleId):'<b>없음</b>'}${s.titleId?button('해제',"equipTitle('')",false,true):''}</div><div class="honor-bar"><div class="filter-chips honor-filters">${[['all','전체'],['achievement','도전과제'],['stage','스테이지'],['vip','VIP'],['roulette','룰렛']].map(([k,n])=>`<button class="${titleFilter===k?'active':''}" aria-pressed="${titleFilter===k}" onclick="setTitleFilter('${k}')">${n}</button>`).join('')}</div><b class="honor-count">${Object.keys(s.titlesOwned).length}/${available.length}</b></div><div class="honor-list">${rows.map(t=>`<article class="honor-card ${titleFrameArt(t)?'honor-card-premium':''} ${t.ready?'honor-ready':''}">${art(t.kind==='vip'?'vip':t.kind==='stage'?'tower':t.kind==='roulette'?'rouletteCoin':'quests')}<div>${titleBadge(t.id)}<small>${safeText(t.condition)}</small></div><button class="gold-button ${t.owned?'purple':''}" onclick="${t.owned?`equipTitle('${t.id}')`:`claimTitle('${t.id}')`}" ${s.titleId===t.id||!t.owned&&!t.ready?'disabled':''}>${s.titleId===t.id?'장착 중':t.owned?'장착':t.ready?'받기':'미해금'}</button></article>`).join('')}</div>`;
 }
 EXTRA_POPUPS.titles=['칭호',titlesUI];
-claimAchievement=function(i){
+function claimAchievement(i){
  const a=ACHIEVEMENTS[i];if(!ACTIVE_ACHIEVEMENT_IDS.includes(i)||s.achievements[i]||achieveValue(a[0])<a[2])return false;
  if(saveGuard.usesServer())return claimAccountReward('achievement',i);
  s.achievements[i]=true;s.gems+=a[3];awardTitle('achievement-'+i,true);paint();save();notice('칭호 '+a[1]+' · 다이아 +'+a[3]);return true;
-};
-claimVipGift=function(i){
+}
+function claimVipGift(i){
  const v=VIP_LEVELS[i-1];if(!Number.isInteger(i)||!v||!gmAllowed()||vipSpend()<v.threshold||s.vipRewards.gifts[i])return false;
  s.vipRewards.gifts[i]=true;grant(v.gift);if(i>=10)awardTitle('vip-'+i,true);save();paint();rewardNotice(v.gift,'VIP '+i+' 승급 선물'+(i>=10?' · 전용 칭호 획득':''));return true;
-};
-claimVip=claimVipGift;
-vipUI=function(){
+}
+// Old cached controls still call claimVip(); it is the same as claiming the VIP gift.
+function claimVip(i){return claimVipGift(i)}
+function vipUI(){
  const v=VIP_LEVELS[vipPreview-1],spent=vipSpend(),owned=vipLevel()>=vipPreview,claimed=!!s.vipRewards.gifts[vipPreview];
  return `<div class="vip-ribbon">누적 충전 VIP · 16등급</div><section class="vip-parchment"><div class="vip-rank-selector"><button onclick="setVipPreview(vipPreview-1)" aria-label="이전 VIP" ${vipPreview===1?'disabled':''}><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button><div class="vip-medallion">${art('vip')}<b>${vipPreview}</b></div><div><h3>VIP ${vipPreview}</h3><span>누적 ${num(v.threshold)}원</span></div><button onclick="setVipPreview(vipPreview+1)" aria-label="다음 VIP" ${vipPreview===VIP_LEVELS.length?'disabled':''}><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div><h4>승급 선물 ${Object.keys(v.gift).length}종 · 등급별 1회</h4>${vipRewardTiles(v.gift)}${vipPreview>=10?`<div class="vip-title-gift"><small>추가 칭호 · 선물 종류 수와 별도</small>${titleBadge('vip-'+vipPreview)}<small>꾸미기 전용 · 승급 선물과 함께 획득</small></div>`:''}<div class="vip-progress-copy"><span>현재 누적 금액</span><b>${num(spent)} / ${num(v.threshold)}원</b></div><div class="vip-progress" role="progressbar" aria-label="VIP 누적 충전 진행도" aria-valuemin="0" aria-valuemax="${v.threshold}" aria-valuenow="${Math.min(spent,v.threshold)}"><i style="width:${Math.min(100,spent/v.threshold*100)}%"></i></div>${button(claimed?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 수령 완료':!gmAllowed()?'결제 연결 준비 중':owned?'승급 선물 받기':'등급 미달성',`claimVipGift(${vipPreview})`,!gmAllowed()||!owned||claimed)}</section><div class="vip-rules"><b>혜택 안내</b><p>VIP 1–16은 누적 충전으로 유지됩니다. 선물은 등급별 1회, 전용 칭호는 VIP 10(100만 원)부터 지급합니다.</p><p>전투 배속·자동 제작·자동 보스는 누구나 이용합니다. VIP 공격력·추가 입장권 혜택은 없습니다.</p><p>결제 연결 후 충전과 유료 혜택이 열립니다.</p></div>${button('칭호 목록',"openMenu('titles')",false,true)}`;
-};
-const honorsRewardReady=rewardReady;
-rewardReady=function(key){if(key==='titles')return TITLE_DEFS.some(t=>!titleOwned(t.id)&&titleEligible(t));return honorsRewardReady(key)};
+}
+rewardReady=actionLayer('rewardReady','vip-titles',rewardReady,prev=>function(key){if(key==='titles')return TITLE_DEFS.some(t=>!titleOwned(t.id)&&titleEligible(t));return prev(key)});
 function profileTitleControl(){return `<button class="profile-title-button" onclick="openMenu('titles')" aria-label="칭호 관리 · ${safeText(titleDefinition(s.titleId)?.name||'미장착')}"><ui-mark data-shape=spark aria-hidden=true></ui-mark> 칭호 관리 <span aria-hidden="true"><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></span>${rewardDot('titles')}</button>`}
-const honorsMore=morePopup;
-morePopup=function(){return `<button class="gold-button purple profile-wide" onclick="openMenu('titles')">칭호 · 도전과제와 모험의 기록${rewardDot('titles')}</button>`+honorsMore()};
-const honorsPaint=paint;
-paint=function(){honorsPaint();const el=$('heroTitle');if(el){const html=s.titleId?titleBadge(s.titleId):'';if(el.innerHTML!==html)el.innerHTML=html;el.hidden=!html}};
+morePopup=actionLayer('morePopup','vip-titles',morePopup,prev=>function(){return `<button class="gold-button purple profile-wide" onclick="openMenu('titles')">칭호 · 도전과제와 모험의 기록${rewardDot('titles')}</button>`+prev()});
+paint=actionLayer('paint','vip-titles',paint,prev=>function(){prev();const el=$('heroTitle');if(el){const html=s.titleId?titleBadge(s.titleId):'';if(el.innerHTML!==html)el.innerHTML=html;el.hidden=!html}});

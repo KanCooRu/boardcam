@@ -133,9 +133,7 @@ function normalizeGearSlots(state,raw={}){
  addForgeExperience(state,0);
  return state;
 }
-const starterBeforeGearSlots=starter,migrateBeforeGearSlots=migrate;
-starter=function(){return normalizeGearSlots(starterBeforeGearSlots())};
-migrate=function(raw){return normalizeGearSlots(migrateBeforeGearSlots(raw),raw)};
+addSaveStep('gear-slots',{start:function(prior){return normalizeGearSlots(prior)},load:function(prior,raw){return normalizeGearSlots(prior,raw)}});
 
 function gearEnhancement(item){
  return item.p===0?item.plus:(s?.gearSlotLevels?.[item.p]??0);

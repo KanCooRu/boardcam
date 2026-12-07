@@ -98,7 +98,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 
 - 장부: 모든 무기·네임드·재료·행동력·원정 기록은 서버가 지키는 `economyClaims.arsenal`에 있다(`{v,rev,seq,items,equip,named,stamina,run,pity,cleared,log,mats}`). 기기는 받은 장부를 읽기만 한다. 업로드가 이 값을 바꾸면 거절되고, 빠뜨리면 서버 사본이 복원된다(`tests/arsenal-expedition.mjs` X6).
 - 명령: `POST /api/arsenal` 하나(`economyRoute` → `parseCommand`의 `arsenal` → `settle` → `economyArsenalRule`). op는 `start {d,t}`·`finish {run,win}`·`equip {id}`·`unequip {slot}`·`lock {id,on}`·`dismantle {ids}`이고, 모르는 op나 남는 필드는 400이다. 같은 요청 번호는 첫 결과만 돌려준다. 서버 없는 로컬 플레이는 같은 규칙을 기기 난수로 돌린다(`arsenalSend`).
-- 원정: STAGE 60에 열린다. 던전 3곳(망각의 병기 묘역 STAGE 60·잿불 제련소 120·서리왕의 무덤 160) × 단계 5개(보통·숙련·명장·전설·심연, 앞 단계를 깨야 다음이 열림). 행동력은 하루 300(UTC 0시 = 한국 9시 충전), 단계별 8~16. 시작할 때 행동력을 쓰고, 정산은 시작 후 25초~30분 사이에 한 번만 된다. 서버는 저장된 캐릭터의 `combatPower()×150×1.5`가 원정 총 체력 이상일 때만 승리를 인정한다(`expeditionWinnable`).
+- 원정: STAGE 60에 열린다. 던전 3곳(망각의 병기 묘역 STAGE 60·잿불 제련소 120·서리왕의 무덤 160) × 단계 5개(보통·숙련·명장·전설·심연, 앞 단계를 깨야 다음이 열림). 행동력은 하루 300(UTC 0시 = 한국 9시 충전), 단계별 8~16. 시작할 때 행동력을 쓰고, 정산은 시작 후 3초~30분 사이에 한 번만 된다(승패는 서버 전투력 판정, 최소 시간은 시작과 같은 순간의 정산만 막는다). 서버는 저장된 캐릭터의 `combatPower()×150×1.5`가 원정 총 체력 이상일 때만 승리를 인정한다(`expeditionWinnable`).
 - 보상: 골드·경험치(오프라인 보상 60+30t초분 × 배율), 장인 재료(운철·정제석·성흔 결정), 12% 확률로 무기 1개(등급 확률은 `EXPEDITION_TIERS`, 전설 0.2~1%, 원정에서 신화는 나오지 않음), 네임드(단계 확률 0.02~0.2%, 같은 던전 800회 안에 없으면 확정). 일반 장비는 주지 않는다(장비는 모루 제작 몫). 무과금 1년 시뮬레이션(ARSENAL=1): 무기 약 1,400개 중 영웅 30~50·전설 3~11, 네임드 15개 안팎. 원정 화면은 세로 세계 지도(`assets/arsenal/expedition/world-map.webp`, `EXPEDITION_MAP` 10곳 중 3곳만 열림, 나머지는 '준비 중')가 화면을 다 채운다. 지역 이름표를 누르면 `.xp-go` 입장 버튼이 나오고, 그 버튼이 입장 창 `expeditionEntry`(다른 던전 입장 창과 같은 `dg-entry-popup` 틀)를 연다. 가방은 100칸이고 넘치면 자동 분해한다. 전설 이상·네임드는 월드 채팅에 알린다(`arsenalAnnouncements`, nonce `arsenal-<id>`로 한 번만).
 - 효과: 장착 무기의 등급 배율(1·1.12·1.25·1.4·1.6)이 대표 무기 수치(`gearValue`의 signature)에 곱해지고, 종류별 특성·성흔 3줄(네임드 4줄)·같은 색 2줄/3줄 공명·네임드 세트(2/4/7부위)가 `power`·`health`·`attackSpeed`·치명타·관통·스킬 피해·`applyDamage`·`applyHeroDamage`·`cast`에 더해진다. 서버의 순위·아레나·탑 재현도 같은 장부로 계산한다.
 - 밸런스: 등급 배율과 후반 체력은 원정을 매일 다 돌리는 무과금 계정이 약 13개월에 천상을 깨도록 맞췄다(docs/balance-difficulties.md). 배율이나 드롭 확률을 바꾸면 `ARSENAL=1` 시뮬레이션을 다시 돌린다.
@@ -113,7 +113,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 - 제작: 설계도 40·주괴 20·결정 10·골드 5만. 등급 확률 [0,62,30,7.5,.5](희귀·영웅·전설·신화). 첫 줄 색은 고른 색. 전설 이상은 월드 채팅에 알린다.
 - 정제: 성흔 한 줄을 같은 단계 안에서 다시 굴린다(색 유지, 다른 줄과 같은 능력치 제외). 정제석 5/10/20/40·골드 1만~16만. 단계 상승 확률 8/3/0.8%, 30/100/300번 안에 없으면 확정(`rp`). 누르는 시점은 결과에 영향이 없다. 색 바꾸기는 결정 10.
 - 각성: 모루 무기 강화 +15에서 1차(영웅 이상 재료 무기 1개·핵 1), +20에서 2차(전설 이상·핵 3). 재료 무기는 같은 직업·같은 종류, 잠금·장착 아닌 것. 2차 각성은 종류별 특수 효과(`SMITH_AWAKEN_TWO`).
-- 재료 던전: 용광 심연(STAGE 60, 주괴)·원소 결정굴(70, 결정·정제석, 요일 색 약점이면 2배)·거인의 병기고(80, 설계도·핵 10%). 각 10단계, 하루 3회(UTC 0시 충전), 별 3개면 소탕. 승리는 시작 20초 뒤부터, 서버 전투력 비율(`materialRatio`≥1)일 때만 인정. 패배하면 입장 횟수를 돌려준다.
+- 재료 던전: 용광 심연(STAGE 60, 주괴)·원소 결정굴(70, 결정·정제석, 요일 색 약점이면 2배)·거인의 병기고(80, 설계도·핵 10%). 각 10단계, 하루 5회(UTC 0시 충전), 별 3개면 소탕. 승리는 시작 3초 뒤부터, 서버 전투력 비율(`materialRatio`≥1)일 때만 인정. 패배하면 입장 횟수를 돌려준다.
 - 밸런스: 원정 드랍을 줄이고 장비·무기 성장은 대장간으로 옮겼다. 확률·비용을 바꾸면 `ARSENAL=1` 시뮬레이션을 다시 돌린다(`tests/campaign-longrun.cjs`의 `simArsenal`이 재료 던전·제작·정제·각성을 돈다).
 - 화면: 모루의 무기 탭이 '대장간'(브론 장면·재료·제작/강화/정제/각성/분해). 던전 화면 '도전' 탭 아래 재료 던전 카드 3장. 시험: `tests/arsenal-smithy.mjs`.
 
@@ -145,7 +145,9 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 - 화면 탭: 모든 탭 줄은 `web/game/navigation-and-bag.js`의 `SCREEN_TABS` 하나에만 적는다. 다른 파일에서 push·splice·이름 바꾸기를 하지 않는다(목록은 얼어 있어 오류가 난다). 잠긴 탭도 목록에 두고 `featureForScreen()`이 잠근다. 지역 지도는 탭이 아니라 홈 스테이지 버튼의 팝업이다.
 - 대장간 탭 이름은 만드는 것을 말한다: 방어구 제작(모루) · 무기 대장간(브론) · 명장 방어구. '장비 성장 순서' 카드(`gearPathPopup`, `smithy-screens.js`)가 네 경로(모루 → 원정 → 재료 던전·브론 → 명장)와 끼우는 곳을 보여 준다. 새 장비 경로를 만들면 이 카드에 한 단계로 넣는다.
 - 저장 항목: 새 콘텐츠가 저장 항목을 더할 때는 `addSaveStep('이름',{start(prior),load(prior,raw)})`(game-core.js)를 쓴다. `starter`/`migrate`를 다시 감싸지 않는다. 단계 순서는 `tests/save-steps.cjs`가 고정한다.
-- 화면 동작 덧붙이기: `navigate`·`openMenu`·`render`·`renderScreen`·`dismissPopup`·`closeMenu`·`switchScreenTab`에 동작을 더할 때는 `NAME=actionLayer('NAME','파일 이름',NAME,prev=>function(...){... prev(...) ...})`(game-core.js)로 쓴다. `const before=navigate; navigate=function(){...}`처럼 직접 감싸거나 `function navigate(` 를 다른 파일에서 다시 선언하지 않는다(앞 파일들의 동작이 소리 없이 사라진다). 순서는 `tests/action-layers.cjs`가 고정하고, 게임 시작 때 `actionLayersBroken()`이 끊긴 줄을 콘솔 오류로 알린다. 새 층을 넣으면 그 시험의 목록도 함께 고친다.
+- 함수 하나에 정의 하나: 모든 페이지 스크립트는 전역 이름을 함께 쓰므로, 같은 `function NAME(`을 두 파일에 쓰거나 `NAME=function(){...}`으로 통째로 바꾸면 앞의 동작이 소리 없이 사라진다. 기존 함수에 동작을 더할 때는(전투력·체력 같은 계산, `navigate`·`openMenu`·`render` 같은 화면 동작 모두) `NAME=actionLayer('NAME','파일 이름',NAME,prev=>function(...){... prev(...) ...})`(game-core.js)로 쓴다. 같은 파일에서 같은 함수에 층을 두 번 넣으면 두 번째 이름은 `'파일 이름-2'`로 한다. `const before=NAME; NAME=function(){...}`처럼 직접 감싸지 않는다. 다른 파일이 층을 더하기 전 값을 써야 하면 `const beforeX=NAME;`처럼 이름을 붙여 잡아 두고 이유를 주석으로 남긴다. `tests/one-definition.cjs`가 중복 선언과 actionLayer 밖의 덮어쓰기를 막고, `tests/action-layers.cjs`+`tests/action-layers.json`이 함수별 층 순서를 고정하며, 게임 시작 때 `actionLayersBroken()`이 끊긴 줄을 콘솔 오류로 알린다. 층을 더하거나 옮기면 `action-layers.json`도 함께 고친다.
+- 정렬: 한 줄에 라벨과 값 글자만 놓을 때는 `align-items:baseline`으로 맞춘다(가운데 정렬은 줄 높이가 다른 글꼴끼리 1~3px 어긋난다). 위아래로 이어지는 접이식 줄·카드는 왼쪽·오른쪽 끝과 글자 시작선을 같게 둔다(한쪽에만 padding을 더하지 않는다).
+- 팝업 등록: `EXTRA_POPUPS`의 각 팝업은 한 곳에서 한 번만 등록한다(뒤 등록이 앞 등록을 지운다). 나중 파일이 층을 더하는 그리기 함수는 `['제목',()=>NAME()]`처럼 열 때 현재 함수를 부르게 등록한다(등록 시점의 옛 함수가 남지 않게). `tests/one-definition.cjs`가 확인한다.
 - 웹 소스 위치: 손으로 쓰는 코드는 `web/` 아래만 고친다(`web/game`, `web/styles`, `web/client`). `dist/client/`의 `.js`·`.css`는 빌드 결과물이고 `tests/web-sources.cjs`가 원본과 같은지 확인한다.
 - 같은 이름의 함수를 다른 파일에서 `function 이름(`으로 다시 정의하지 않는다. 앞 파일이 그 함수를 감싸 둔 것이 조용히 지워진다(지역 이동 연출 정지가 이렇게 사라졌었다). 바꿀 때는 원래 정의를 고친다.
 - 프리셋(스킬·동료): 번호 5칸 줄 + 선택한 프리셋 카드 1장만 보인다. 접힌 행을 늘어놓지 않는다. 번호를 누르면 `openPresetCard()`가 팝업이 있으면 `render()`, 없으면 `renderScreen()`을 부른다(`render()`는 팝업만 다시 그린다).
@@ -245,7 +247,7 @@ HUD와 글씨는 모바일에서 한눈에 읽힐 크기로 배치하고 부연 
 
 ### 낮은 위험 항목 정리 (2026-12-06, 회귀 테스트 `tests/security-low.mjs`, `tests/record-fuzz.mjs`, `tests/lean-rules.mjs`)
 
-- 파티 레이드 보상은 한국 날짜 하루 10회다(`PARTY_RAID_DAILY`, 장부 `partyRaid`). 로비에 "오늘 남은 보상 n / 10회"를 보여 준다. 45초 서버 시계 제한은 그대로다.
+- 파티 레이드 보상은 한국 날짜 하루 10회다(`PARTY_RAID_DAILY`, 장부 `partyRaid`). 로비에 "오늘 남은 보상 n / 10회"를 보여 준다. 보상 사이 서버 시계 제한은 18초다(내가 쓰러지면 레이드가 그 자리에서 끝나며, 가장 빨리 쓰러져도 약 19초).
 - 초보 미션 4(던전 15승)는 기기 숫자 `dungeonWins`만으로 주지 않는다. 서버가 세어 온 평생 합계(`player_limits.state.activity.life`: 합계를 시작할 때의 저장 값 + 서버가 본 날마다 무료 9회 + 단계 상승·입장권 사용분)와 기기 값 중 작은 쪽으로 판정한다. 보상 조건에 새 기기 카운터를 쓰려면 같은 방식으로 서버 근거를 먼저 만든다.
 - 대장간 타이밍 등급(완벽·좋음·빗나감)은 어떤 확률도 바꾸지 않는다(테스트로 고정). "완벽 타격" 임무는 위 "남은 과제"의 조건으로만 센다(장부 `forgeAt`, `forgeAim`). 영수증의 `counted`가 그 결과다.
 - 저장본 모양 검사(R2-05): `canonicalUpload`는 보호 값 외에 기록의 "모양"도 본다(`canonShape`). 있어야 할 부분이 없거나 종류가 다르면(예: `weekly` 삭제, `season:'x'`) migrate한 기록으로 검사·저장한다. 이미 저장된 깨진 기록은 규칙이 던지는 순간 migrate로 한 번 고쳐 다시 실행하고 고친 기록을 저장한다(`onReadableRecord`, 로그 `[rules] record repaired through the migration`). 한글 메시지나 상태 코드가 있는 거절은 고치지 않는다. `tests/record-fuzz.mjs`가 증거 저장본의 필드를 하나씩 바꿔 모든 명령 경로가 5xx를 내지 않는지 본다(`FUZZ_EVERY=1`이면 전체 약 17,000건).

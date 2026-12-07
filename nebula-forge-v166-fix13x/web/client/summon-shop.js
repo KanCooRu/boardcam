@@ -38,16 +38,15 @@ function weaponSkinGrid(){
  });
  return '<ul class="weapon-catalog-grid">'+appearances.join('')+'</ul>';
 }
-const previousSummonShop=shopScreen;
-shopScreen=function(){
- if(screenTab!=='summon')return previousSummonShop();
+shopScreen=actionLayer('shopScreen','summon-shop',shopScreen,prev=>function(){
+ if(screenTab!=='summon')return prev();
  if(shopSummonKind==='pet'&&!featureOpen('pets'))shopSummonKind='skill';
  if(shopSummonKind==='skill')primeGrimoireAssets();
  if(shopSummonKind==='pet')primeHatchAssets();
  const tabs=Object.entries(SHOP_SUMMONS).map(([key,title])=>'<button aria-pressed="'+(shopSummonKind===key)+'" onclick="selectShopSummon(\''+key+'\')">'+title+'</button>').join('');
  return '<nav class="shop-summon-tabs" aria-label="소환 종류">'+tabs+'</nav>'+
   (shopSummonKind==='pet'?petSummonCounter():summonScreen());
-};
+});
 
 function weaponCodex(){
  const w=currentWeapon(),ready=collectionPending(0).length,icon=collectionGearIcon(0);

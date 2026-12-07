@@ -201,7 +201,7 @@ async function checkEffects(){
   const entry=run("dungeonEntryState('trial')");assert.equal(entry.rank,3);
   const guide=run("trialEntryGuide(dungeonEntryState('trial'))");assert.ok(guide.includes(run('WEAPON_ELEMENTS['+value(element)+'].name')));assert.match(guide,/3단계/);assert.match(guide,/18%/);assert.match(guide,/5개 층/);
   await enter();choose(data('dungeonRun.options').find(k=>k!=='weakHp'));
-  const dealt=level=>run("(()=>{currentWeapon().runes["+value(element)+"]="+level+";const before=dungeonRun.hp;const k=0;const ok=tacticalImpact(100,false,combatEncounter(),combatSerial,SKILL_RULES[k].effect,true,k);if(!ok)return -1;return before-dungeonRun.hp})()");
+  const dealt=level=>run("(()=>{currentWeapon().runes["+value(element)+"]="+level+";const before=dungeonRun.hp;const k=0;const ok=combatImpact(100,false,combatEncounter(),combatSerial,SKILL_RULES[k].effect,true,k);if(!ok)return -1;return before-dungeonRun.hp})()");
   const baseline=dealt(0);assert.ok(baseline>0);
   for(const level of [1,3,5])near(dealt(level),baseline*(1+.06*level),1);
   run('currentWeapon().runes['+value(element)+']=0');

@@ -4,7 +4,8 @@ const assert=require('node:assert/strict');
 const {run}=require('./harness.cjs');
 function check(label,code){assert.equal(run('(()=>{'+code+'})()'),true,label);console.log('PASS',label)}
 check('save steps run once each, in load order',`
- const want=['player-level-v2','mailbox','classes','campaign','passes','benefits','masterworks','discoveries','titles','royal-roulette','growth-steps','feature-unlocks','constellation'];
+ const want=['player-level-v2','mailbox','classes','campaign','passes','benefits','masterworks','discoveries','titles','royal-roulette','growth-steps',
+  'skin-levels','journey','tactics','guide','gear-slots','weapons','admission','feature-unlocks','constellation'];
  return JSON.stringify(SAVE_STEPS.map(step=>step.name))===JSON.stringify(want);`);
 check('a new save and a reloaded save agree on every field the steps add',`
  const fresh=starter(),again=migrate(JSON.parse(JSON.stringify(fresh)));
@@ -13,7 +14,7 @@ check('a new save and a reloaded save agree on every field the steps add',`
 check('a second step with a taken name or without load is refused',`
  try{addSaveStep('mailbox',{start:a=>a,load:a=>a});return false}catch(e){}
  try{addSaveStep('new-one',{start:a=>a});return false}catch(e){}
- return SAVE_STEPS.length===13;`);
+ return SAVE_STEPS.length===20;`);
 check('tab rows are listed once and cannot be changed by content files',`
  const rows=Object.fromEntries(Object.entries(SCREEN_TABS).map(([k,v])=>[k,v.map(([key])=>key)]));
  const want={character:['growth','equipment','class','relics','pets','costume','collection','constellation'],skills:[],

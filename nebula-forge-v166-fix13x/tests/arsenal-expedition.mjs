@@ -62,9 +62,9 @@ try{
   const start=await ok(send('hunter',{op:'start',d:0,t:0}));
   assert.equal(start.body.result.stamina,300-8-8,'the run left open by X1 was already paid');
   const before=stored('hunter');
-  now+=5000;
+  now+=1000;
   const early=await ok(send('hunter',{op:'finish',run:start.body.result.run,win:true}));
-  assert.equal(early.body.result.win,false,'a run settled before 25 seconds is not a win');
+  assert.equal(early.body.result.win,false,'a run settled before 3 seconds is not a win');
   assert.equal(stored('hunter').gold,before.gold);
   assert.equal((await send('hunter',{op:'finish',run:start.body.result.run,win:true})).status,422,'a run settles once');
   const id=crypto.randomUUID(),next=await ok(send('hunter',{op:'start',d:0,t:0}));now+=30000;

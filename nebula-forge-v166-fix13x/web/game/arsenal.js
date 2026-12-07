@@ -84,7 +84,9 @@ const EXPEDITION_TIERS=[
  ['전설',14,[76,19,4.3,.7,0],.12,1200],['심연',16,[72,22,5,1,0],.2,2100]
 ];
 const EXPEDITION_STAMINA=300,EXPEDITION_WEAPON_CHANCE=.12,EXPEDITION_PITY=800,ARSENAL_CAPACITY=100;
-const EXPEDITION_MIN_MS=25000,EXPEDITION_STALE_MS=30*60000,EXPEDITION_TIME=150;
+// Whether a run can be won is the stored character's power (expeditionWinnable) and stamina bounds a day;
+// EXPEDITION_MIN_MS only stops a finish from being claimed in the same moment as the start (see MATERIAL_MIN_MS).
+const EXPEDITION_MIN_MS=3000,EXPEDITION_STALE_MS=30*60000,EXPEDITION_TIME=150;
 // Dismantle: ingots and refining stones by grade, plus one ingot per enhancement step.
 const ARSENAL_DISMANTLE=[[1,1],[2,3],[4,8],[8,20],[16,50]];
 const NAMED_ESSENCE_PER_DUPLICATE=10;
@@ -302,10 +304,9 @@ function arsenalCommand(state,book,input,random,now,meta={}){
   default:throw Error('지원하지 않는 요청입니다');
  }
 }
-const economyRuleBeforeArsenal=runEconomyRule;
-runEconomyRule=function(state,action,input,random,now,meta={}){
- return action==='arsenal'?economyArsenalRule(state,input,random,now,meta):economyRuleBeforeArsenal(state,action,input,random,now,meta);
-};
+runEconomyRule=actionLayer('runEconomyRule','arsenal',runEconomyRule,prev=>function(state,action,input,random,now,meta={}){
+ return action==='arsenal'?economyArsenalRule(state,input,random,now,meta):prev(state,action,input,random,now,meta);
+});
 
 // Effects of the equipped items ----------------------------------------------------------------------------
 const arsenalEffectCache=new WeakMap();
@@ -370,24 +371,21 @@ function arsenalNoteBoss(now){
  const key=!arsenalBossTarget()?'':dungeonRun?'d'+(dungeonRun.runId||dungeonRun.mode)+':'+(dungeonRun.phase??0):'s'+s.stage;
  if(key!==arsenalFight.bossKey){arsenalFight.bossKey=key;arsenalFight.bossSince=now}
 }
-const gearValueBeforeArsenal=gearValue;
-gearValue=function(g){const v=gearValueBeforeArsenal(g);return g?.signature?v*arsenalEffects().mult:v};
-const powerBeforeArsenal=power,healthBeforeArsenal=health,speedBeforeArsenal=attackSpeed,critBeforeArsenal=criticalChance,
- critDamageBeforeArsenal=criticalDamageBonus,penetrationBeforeArsenal=armorPenetration,skillBeforeArsenal=skillDamage,goldBeforeArsenal=goldGain;
-power=function(...args){const v=powerBeforeArsenal.apply(this,args),fx=arsenalEffects();return fx.atk?Math.floor(v*(1+fx.atk/100)):v};
-health=function(...args){const v=healthBeforeArsenal.apply(this,args),fx=arsenalEffects();return fx.hp?Math.floor(v*(1+fx.hp/100)):v};
-attackSpeed=function(...args){
- const v=speedBeforeArsenal.apply(this,args),fx=arsenalEffects(),now=Date.now();
+gearValue=actionLayer('gearValue','arsenal',gearValue,prev=>function(g){const v=prev(g);return g?.signature?v*arsenalEffects().mult:v});
+power=actionLayer('power','arsenal',power,prev=>function(...args){const v=prev.apply(this,args),fx=arsenalEffects();return fx.atk?Math.floor(v*(1+fx.atk/100)):v});
+health=actionLayer('health','arsenal',health,prev=>function(...args){const v=prev.apply(this,args),fx=arsenalEffects();return fx.hp?Math.floor(v*(1+fx.hp/100)):v});
+attackSpeed=actionLayer('attackSpeed','arsenal',attackSpeed,prev=>function(...args){
+ const v=prev.apply(this,args),fx=arsenalEffects(),now=Date.now();
  const extra=fx.speed+(fx.flags.killHaste&&now<arsenalFight.haste?10:0)+(fx.flags.bossHaste&&arsenalBossTarget()?8:0);
  return extra?v*(1+extra/100):v;
-};
-criticalChance=function(...args){
- const v=critBeforeArsenal.apply(this,args),fx=arsenalEffects();
+});
+criticalChance=actionLayer('criticalChance','arsenal',criticalChance,prev=>function(...args){
+ const v=prev.apply(this,args),fx=arsenalEffects();
  const extra=(fx.crit+(fx.flags.frozenCrit&&Date.now()<arsenalFight.frozen?10:0))/100;
  return extra?Math.min(Math.max(v,.6+(s?.classId==='shadow'?.08:0)),v+extra):v;
-};
-criticalDamageBonus=function(...args){const v=critDamageBeforeArsenal.apply(this,args),fx=arsenalEffects();return v+fx.critDmg/100};
-armorPenetration=function(...args){const v=penetrationBeforeArsenal.apply(this,args),fx=arsenalEffects();return Math.min(1,v+fx.pen/100)};
+});
+criticalDamageBonus=actionLayer('criticalDamageBonus','arsenal',criticalDamageBonus,prev=>function(...args){const v=prev.apply(this,args),fx=arsenalEffects();return v+fx.critDmg/100});
+armorPenetration=actionLayer('armorPenetration','arsenal',armorPenetration,prev=>function(...args){const v=prev.apply(this,args),fx=arsenalEffects();return Math.min(1,v+fx.pen/100)});
 function arsenalSkillBonus(k){
  const fx=arsenalEffects(),meta=typeof skillMeta==='function'&&Number.isInteger(k)?skillMeta(k):{target:'single',status:''};
  let bonus=fx.skill+fx.holy;
@@ -397,8 +395,8 @@ function arsenalSkillBonus(k){
  if(meta.status==='stun'&&fx.flags.frostOrb)bonus+=20;
  return bonus;
 }
-skillDamage=function(...args){const v=skillBeforeArsenal.apply(this,args),bonus=arsenalSkillBonus(args[0]);return bonus?Math.ceil(v*(1+bonus/100)):v};
-goldGain=function(...args){const v=goldBeforeArsenal.apply(this,args),fx=arsenalEffects();return fx.gold?Math.ceil(v*(1+fx.gold/100)):v};
+skillDamage=actionLayer('skillDamage','arsenal',skillDamage,prev=>function(...args){const v=prev.apply(this,args),bonus=arsenalSkillBonus(args[0]);return bonus?Math.ceil(v*(1+bonus/100)):v});
+goldGain=actionLayer('goldGain','arsenal',goldGain,prev=>function(...args){const v=prev.apply(this,args),fx=arsenalEffects();return fx.gold?Math.ceil(v*(1+fx.gold/100)):v});
 // Extra damage on top of a hit (bursts, echoes, bleeding). It never carries into the next enemy.
 function arsenalExtra(amount,crit=false){
  if(!(amount>=1))return;
@@ -416,7 +414,7 @@ function arsenalOnKill(fx,now){
  arsenalFight.burn=arsenalFight.frozen=arsenalFight.stunned=0;arsenalFight.hits=0;
 }
 const applyDamageBeforeArsenal=applyDamage;
-applyDamage=function(d,crit=false){
+applyDamage=actionLayer('applyDamage','arsenal',applyDamage,()=>function(d,crit=false){
  if(arsenalFight.busy||!s?.classId)return applyDamageBeforeArsenal(d,crit);
  const fx=arsenalEffects(),now=Date.now(),boss=arsenalBossTarget(),ratio=arsenalTargetRatio();
  const burning=now<arsenalFight.burn,frozen=now<arsenalFight.frozen;
@@ -453,26 +451,24 @@ applyDamage=function(d,crit=false){
  if(fx.multi&&random()<fx.multi/100)arsenalExtra(attack*(fx.flags.blizzard?.85:.5));
  if(fx.flags.twice&&boss)arsenalExtra(dealt*.4);
  return result;
-};
-const heroDamageBeforeArsenal=applyHeroDamage;
-applyHeroDamage=function(amount,source){
- if(!s?.classId)return heroDamageBeforeArsenal(amount,source);
+});
+applyHeroDamage=actionLayer('applyHeroDamage','arsenal',applyHeroDamage,prev=>function(amount,source){
+ if(!s?.classId)return prev(amount,source);
  const fx=arsenalEffects(),now=Date.now();arsenalNoteBoss(now);
  // A frozen or stunned enemy loses its attack.
  if(now<arsenalFight.frozen||now<arsenalFight.stunned)return 0;
  const low=heroCurrentHp/Math.max(1,health())<=.5;
  const cut=Math.min(60,fx.dr+(fx.flags.lowHpDr&&low?10:0)+(fx.flags.bossOpen&&arsenalBossTarget()&&now-arsenalFight.bossSince<5000?15:0)+(now<arsenalFight.guard?20:0));
  const taken=cut?amount*(1-cut/100):amount;
- const actual=heroDamageBeforeArsenal(taken,source);
+ const actual=prev(taken,source);
  if(actual>0){
   if(fx.flags.reflect&&cut)arsenalExtra((amount-taken)*.2);
   if(fx.flags.burnBack&&Math.random()<.1)arsenalFight.burn=now+3000;
  }
  return actual;
-};
-const castBeforeArsenal=cast;
-cast=function(i,...rest){
- const before=cooldowns[i],ok=castBeforeArsenal(i,...rest);
+});
+cast=actionLayer('cast','arsenal',cast,prev=>function(i,...rest){
+ const before=cooldowns[i],ok=prev(i,...rest);
  if(!s?.classId||!(cooldowns[i]>before))return ok;
  const fx=arsenalEffects(),now=Date.now(),k=s.slots[i],meta=typeof skillMeta==='function'?skillMeta(k):{status:''};
  arsenalFight.skillAt=now;
@@ -481,16 +477,18 @@ cast=function(i,...rest){
  if(fx.flags.dawnHeal&&meta.status==='heal')arsenalHeal(.045);
  if(fx.flags.frostSet&&Math.random()<.1)arsenalFight.frozen=now+(arsenalBossTarget()?300:1000)+(fx.flags.frostOrb?500:0);
  return ok;
-};
+});
 
 // Expedition runs on the battle field ------------------------------------------------------------------------
-let expeditionAuto=false,expeditionBusy=false,expeditionPick={d:0,t:0},expeditionLast=null,expeditionNextAt=0;
+// expeditionSettling: a finished run the server has not answered yet; a new start would replace it (see materialSettling).
+let expeditionSettling=false,expeditionAuto=false,expeditionBusy=false,expeditionPick={d:0,t:0},expeditionLast=null,expeditionNextAt=0;
 function arsenalSend(input){
  if(saveGuard.usesServer?.())return saveGuard.command('arsenal',input);
  try{const result=economyArsenalRule(s,input,Math.random,Date.now());save();paint();return Promise.resolve(result)}
  catch(error){notice(error.message);return Promise.resolve(null)}
 }
 function expeditionBlock(d,t){
+ if(expeditionSettling)return '전리품 정리 중입니다';
  if(dungeonRun)return '다른 전투가 끝난 뒤 입장할 수 있습니다';
  if(!expeditionOpen(s,d,t))return (s.maxStage||1)<=ARSENAL_DUNGEONS[d].stage?'STAGE '+ARSENAL_DUNGEONS[d].stage+' 클리어 시 열립니다':'앞 난이도를 먼저 깨 주세요';
  if(arsenalStamina(arsenalOf())<EXPEDITION_TIERS[t][1])return '원정 행동력이 부족합니다 · 매일 09:00 충전';
@@ -515,16 +513,14 @@ function beginExpedition(d,t,runId){
  return true;
 }
 const EXPEDITION_PHASE_NAMES=['웨이브 1/3','웨이브 2/3','웨이브 3/3','정예','보스'];
-const encounterBeforeArsenal=encounterFor;
-encounterFor=function(stage,run=null){
- if(run?.mode!=='expedition')return encounterBeforeArsenal(stage,run);
+encounterFor=actionLayer('encounterFor','arsenal',encounterFor,prev=>function(stage,run=null){
+ if(run?.mode!=='expedition')return prev(stage,run);
  const x=ARSENAL_DUNGEONS[run.d],biome=BIOMES[x.region],phase=run.phase||0,boss=phase===4,variant=boss?3:phase===3?0:phase%3;
  return {region:x.region,variant,boss:phase>=3,name:boss?x.boss:phase===3?x.elite:x.mobs[phase],art:'creature_'+x.region+'_'+variant,background:'region_'+x.region,cycle:1+run.t};
-};
-const finishBeforeArsenal=finishDungeon;
-finishDungeon=function(win){
+});
+finishDungeon=actionLayer('finishDungeon','arsenal',finishDungeon,prev=>function(win){
  const run=dungeonRun;
- if(run?.mode!=='expedition')return finishBeforeArsenal(win);
+ if(run?.mode!=='expedition')return prev(win);
  if(win&&!run.abandoned&&run.phase<4){
   run.phase++;run.maxHp=run.phases[run.phase];run.hp=run.maxHp;
   banner(EXPEDITION_PHASE_NAMES[run.phase]);paintBattle();return true;
@@ -535,12 +531,13 @@ finishDungeon=function(win){
  // The server settles a run only after its shortest time. A quick clear waits for it here.
  const wait=Math.max(0,EXPEDITION_MIN_MS+400-(Date.now()-run.startedAt));
  if(won&&wait>0)banner('전리품 정리 중 · '+Math.ceil(wait/1000)+'초',Math.min(4000,wait));
+ expeditionSettling=true;
  setTimeout(()=>settleExpedition(run,won),won?wait:0);
  return true;
-};
+});
 function settleExpedition(run,won){
  const owner=s;
- arsenalSend({op:'finish',run:run.runId,win:won}).then(result=>{
+ arsenalSend({op:'finish',run:run.runId,win:won}).finally(()=>{expeditionSettling=false}).then(result=>{
   if(owner!==s)return;
   expeditionLast=result||{op:'finish',win:false,d:run.d,t:run.t,loot:null};
   if(result?.loot)for(const item of result.loot.items)if(item.g>=3||item.ns)playSound('victory');

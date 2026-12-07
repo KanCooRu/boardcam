@@ -3,7 +3,7 @@
 .town-building[data-feature=market]{width:30%;height:12%;min-height:44px}
 .town-building[data-feature=market] .town-nameplate{min-width:100%}
 
-.mk-scene{position:relative;height:150px;margin:-4px -4px 8px;border-radius:12px;overflow:hidden;isolation:isolate;border:1px solid #c9a46e66}
+.mk-scene{position:relative;height:150px;margin:-4px 0 8px;border-radius:12px;overflow:hidden;isolation:isolate;border:1px solid #c9a46e66}
 .mk-street{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%;filter:brightness(.78)}
 .mk-scene:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#120d1ef0 0,#120d1eb0 52%,#120d1e10 80%);z-index:0}
 .mk-ella{position:absolute;right:2%;top:6px;height:220%;z-index:1;filter:drop-shadow(0 4px 6px #000a);transition:transform .2s}

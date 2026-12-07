@@ -126,16 +126,17 @@ try{
   assert.equal(low.status,422);assert.match(low.body.error,/\+15/);
  });
 
- await check('S6 material dungeons: open by stage, three entries a day, a loss gives the entry back',async()=>{
+ await check('S6 material dungeons: open by stage, five entries a day, a loss gives the entry back',async()=>{
   assert.equal((await send('fresh',{op:'mstart',m:1,lvl:0})).status,422,'STAGE 70');
   const before=ledger('smith').mats.ingot;
   const a=await mrun('smith',0,0);assert.equal(a.body.result.win,true);
-  assert(ledger('smith').mats.ingot>=before+8);assert.equal(a.body.result.left,2);
-  const lost=await mrun('smith',0,0,30000,false);assert.equal(lost.body.result.win,false);assert.equal(lost.body.result.left,2);
-  const second=await mrun('smith',0,0);assert.equal(second.body.result.win,true,'second clear');assert.equal(second.body.result.left,1);
-  const third=await mrun('smith',0,0);assert.equal(third.body.result.win,true,'third clear');assert.equal(third.body.result.left,0);
+  assert(ledger('smith').mats.ingot>=before+8);assert.equal(a.body.result.left,4);
+  const lost=await mrun('smith',0,0,30000,false);assert.equal(lost.body.result.win,false);assert.equal(lost.body.result.left,4);
+  for(const [n,left] of [['second',3],['third',2],['fourth',1]]){const r=await mrun('smith',0,0);assert.equal(r.body.result.win,true,n+' clear');assert.equal(r.body.result.left,left)}
+  // A strong character's clear is settled after a few seconds, not twenty.
+  const fifth=await mrun('smith',0,0,3000);assert.equal(fifth.body.result.win,true,'fifth clear after three seconds');assert.equal(fifth.body.result.left,0);
   assert.equal((await send('smith',{op:'mstart',m:0,lvl:0})).status,422,'entries used');
-  const quick=await ok(send('smith',{op:'mstart',m:2,lvl:0,type:2}));now+=3000;
+  const quick=await ok(send('smith',{op:'mstart',m:2,lvl:0,type:2}));now+=1000;
   const q=await ok(send('smith',{op:'mfinish',run:quick.body.result.run,win:true}));assert.equal(q.body.result.win,false,'too fast');
   now+=86400000;
   assert.equal((await send('smith',{op:'mstart',m:0,lvl:1})).status,200,'next day, the next level is open');
@@ -152,9 +153,18 @@ try{
 
  await check('S8 only three-star levels can be swept, and a sweep spends an entry',async()=>{
   assert.equal((await send('weak',{op:'msweep',m:0,lvl:0})).status,422);
-  const left=3-(ledger('smith').md.used[1]||0);
+  const left=5-(ledger('smith').md.used[1]||0);
   const r=await ok(send('smith',{op:'msweep',m:1,lvl:0,color:0}));
   assert.equal(r.body.result.stars,3);assert.equal(r.body.result.left,left-1);
+ });
+
+ await check('S8b a run left open (page closed mid-fight) gives its entry back at the next start',async()=>{
+  const first=await ok(send('smith',{op:'mstart',m:0,lvl:0}));
+  const second=await ok(send('smith',{op:'mstart',m:0,lvl:0}));
+  assert.equal(second.body.result.left,first.body.result.left,'the open run was handed back');
+  assert.equal((await send('smith',{op:'mfinish',run:first.body.result.run,win:true})).status,422,'the replaced run cannot be settled');
+  now+=30000;const done=await ok(send('smith',{op:'mfinish',run:second.body.result.run,win:true}));
+  assert.equal(done.body.result.win,true);assert.equal(done.body.result.left,second.body.result.left);
  });
 
  await check('S9 malformed blacksmith requests are refused before any rule runs',async()=>{

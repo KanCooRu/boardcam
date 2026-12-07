@@ -672,7 +672,30 @@ const actorMotion=(()=>{
   return [.5+dx*Math.cos(angle)-dy*Math.sin(angle),.963+dx*Math.sin(angle)+dy*Math.cos(angle)];
  }
  function targetMoving(node){const slot=slots.get(node?.id);return !!(slot?.contact||slot?.prep||slot?.distanceX)}
- return {init,sync,advanceWave,targetMark,canvas:node=>{const slot=slots.get(node.id);return slot?.last>=0&&!slot.canvas?.hidden?slot.canvas:null},refreshAppearance,measure,attack,contact,hurt,hitStop,planMelee,emitter,monsterMuzzle,towerMuzzle,isArmed:node=>Object.hasOwn(bladeTips,node?.dataset?.tacticArt),body:node=>slots.get(node?.id)?.body,suspend,targetMoving,heroFrame:skinMotion.heroFrame,swordAngle:skinMotion.swordAngle,stats:()=>({...stats,cache:cache.size,active:[...slots.values()].filter(v=>v.key&&v.last>=0).length})};
+ // Pictures a run will need (its background and each wave's monster), fetched and decoded before they are shown.
+ // A picture first met on screen paints empty until it arrives, which on phones reads as the field flashing at the
+ // entrance and again at every new wave. The pictures are held in a short list of their own, apart from the cache
+ // above, so warming never pushes out a sheet that is on screen.
+ const warmed=new Map();
+ function warmURL(url){
+  if(!url||warmed.has(url)||typeof Image==='undefined')return;
+  const image=new Image();image.decoding='async';image.onload=()=>{if(image.decode)image.decode().catch(()=>{})};image.src=url;warmed.set(url,image);
+  while(warmed.size>16)warmed.delete(warmed.keys().next().value);
+ }
+ function cssURL(name){const m=/url\(\s*['"]?([^'")]+)/.exec(getComputedStyle(document.documentElement).getPropertyValue(name));return m?m[1]:''}
+ // One encounter (the object encounterFor returns): its field and its monster.
+ function warmFoe(e){
+  if(!e)return;
+  if(e.background)warmURL(cssURL('--'+e.background));
+  if(e.art&&(fullBody(e.art)||e.art==='creature_0_0'))warmURL('./assets/enemy-motion/rest/'+e.art+'.webp');
+  if(e.art&&enemyRegistration[e.art]&&motionAllowed())warmURL('./assets/enemy-motion/'+e.art+'.webp');
+  if(e.boss&&Number.isInteger(e.region))bossTechniques.preload(e.region);
+ }
+ // Every wave of a run (run.phases), or its first encounter when it has no waves.
+ function warmEncounter(run){
+  const waves=Array.isArray(run?.phases)?run.phases.length:1;
+  for(let phase=0;phase<waves;phase++){let e=null;try{e=encounterFor(s.stage,{...run,phase})}catch{}warmFoe(e)}
+ }
+ return {warmFoe,warmEncounter,init,sync,advanceWave,targetMark,canvas:node=>{const slot=slots.get(node.id);return slot?.last>=0&&!slot.canvas?.hidden?slot.canvas:null},refreshAppearance,measure,attack,contact,hurt,hitStop,planMelee,emitter,monsterMuzzle,towerMuzzle,isArmed:node=>Object.hasOwn(bladeTips,node?.dataset?.tacticArt),body:node=>slots.get(node?.id)?.body,suspend,targetMoving,heroFrame:skinMotion.heroFrame,swordAngle:skinMotion.swordAngle,stats:()=>({...stats,cache:cache.size,active:[...slots.values()].filter(v=>v.key&&v.last>=0).length})};
 })();
-const initBeforeActorMotion=initClassesCombat;
-initClassesCombat=function(){initBeforeActorMotion();actorMotion.init()};
+initClassesCombat=actionLayer('initClassesCombat','actor-motion',initClassesCombat,prev=>function(){prev();actorMotion.init()});

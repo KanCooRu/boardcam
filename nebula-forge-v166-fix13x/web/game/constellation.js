@@ -168,8 +168,6 @@ addSaveStep('constellation',{start:function(prior){return normalizeConstellation
  if(!validAttendanceDate(data?.constellationChargeDay)){delete a.constellationChargeDay;delete a.constellationCharge}
  return normalizeConstellation(a);
 }});
-const powerBeforeConstellation=power,healthBeforeConstellation=health;
-power=function(){return Math.floor(powerBeforeConstellation()*(1+constellationBonus()))};
-health=function(){return Math.floor(healthBeforeConstellation()*(1+constellationBonus()))};
-const characterScreenBeforeConstellation=characterScreen;
-characterScreen=function(){return screenTab==='constellation'?constellationScreen():characterScreenBeforeConstellation()};
+power=actionLayer('power','constellation',power,prev=>function(){return Math.floor(prev()*(1+constellationBonus()))});
+health=actionLayer('health','constellation',health,prev=>function(){return Math.floor(prev()*(1+constellationBonus()))});
+characterScreen=actionLayer('characterScreen','constellation',characterScreen,prev=>function(){return screenTab==='constellation'?constellationScreen():prev()});

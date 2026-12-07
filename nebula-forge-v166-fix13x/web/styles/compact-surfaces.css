@@ -47,6 +47,13 @@
 .gear-compare b{color:#fff0cd}
 .gear-compare em{font-style:normal;text-align:right;font-size:var(--min-label,13px)}
 .gear-set-details{margin:9px 0;border-block:1px solid #685273}
+/* The compare panel is also a disclosure row: keep its title and arrow in line with the set row below. */
+.gear-compare.gear-set-details{padding:0}
+/* Opened content starts where the title text starts (10px in, like the summary). Set rows keep their 8px padding and
+   reach 8px past the list so an active row's background frames the text. */
+.gear-set-details>div:not(.set-bonus-list),.gear-set-details>p:not(summary){margin-inline:10px}
+.gear-set-details>.set-bonus-list{margin-inline:10px}
+.gear-set-details>.set-bonus-list>div{margin-inline:-8px}
 .gear-set-details summary{font-size:var(--ui-type-caption);line-height:1.4}
 .gear-set-details p{margin:7px 0}
 .gear-cost-line{font-size:var(--min-label,13px);color:#e0d2e7;line-height:1.6}
@@ -65,7 +72,7 @@
 .newbie-progress b{color:#ffe4b0}
 .newbie-progress>span{margin-left:auto;color:#d6c5df;font-size:var(--min-label,13px)}
 .newbie-mission{border:1px solid #796485;border-radius:var(--ui-radius-card);padding:12px;margin-bottom:10px;background:linear-gradient(110deg,#33263f,#211b2d)}
-.newbie-mission>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.newbie-mission>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .newbie-mission h3{font-size:var(--ui-type-control);margin:0;color:#f5ddb3}
 .newbie-mission>div>span{font-size:var(--min-label,13px);white-space:nowrap}
 .newbie-mission .bar{height:5px;margin:10px 0}
@@ -100,3 +107,5 @@
 .set-bonus-list>div{min-width:0;grid-template-columns:40px minmax(0,1fr) 36px}
 .set-bonus-list b{min-width:0;word-break:keep-all;overflow-wrap:break-word}
 .set-bonus-list span,.set-bonus-list small{white-space:nowrap}
+/* Set rows are text only: line the three columns up on the text baseline (the part label used a different line height). */
+.set-bonus-list>div{align-items:baseline}.set-bonus-list>div>span{line-height:1.5}

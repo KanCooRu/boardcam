@@ -38,13 +38,6 @@ function havenCoinRewards(rewards={}){return `<div class="haven-coin-rewards">${
 function returnToHaven(){navigate('content','town')}
 function havenBack(){return '<button class="haven-return" onclick="returnToHaven()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 성운의 거점</button>'}
 function selectHavenShop(kind){if(!Object.hasOwn(HAVEN_COINS,kind))return;tab=kind;render();$('content').scrollTop=0}
-function havenShopPopup(){
- const o=OnlineService.snapshot(),kind=Object.hasOwn(HAVEN_COINS,tab)?tab:'guild',c=HAVEN_COINS[kind];
- return havenBack()+`<div class="nebula-wallet" aria-label="보유 전용 코인">${Object.entries(HAVEN_COINS).map(([id,c])=>`<div>${havenCoin(id)}<small>${c.name}</small><b>${num(o[c.key])}</b></div>`).join('')}</div><nav class="nebula-shop-tabs" aria-label="교환 코인">${[['guild','길드'],['arena','아레나'],['worldBoss','월드보스'],['raid','레이드']].map(([id,n])=>`<button class="${kind===id?'active':''}" onclick="selectHavenShop('${id}')" aria-pressed="${kind===id}">${n}</button>`).join('')}</nav><p class="nebula-shop-note">${c.source}<br>전용 코인으로 교환 · 일일 한도는 오전 9시 초기화</p><div class="nebula-shop-items">${TOWN_SHOP_ITEMS.filter(i=>i.kind===kind).map(item=>{
- const count=o.daily.shopPurchases[item.id],sold=count>=item.limit,short=o[c.key]<item.cost;
- return `<article class="nebula-shop-item">${art(item.art)}<div><h3>${item.name} ×${item.quantity}</h3><small>하루 ${item.limit}회 · 오늘 ${Math.max(0,item.limit-count)}회 남음</small></div><button class="gold-button purple" onclick="exchangeHavenItem('${item.id}')" ${sold||short?'disabled':''}>${sold?'오늘 교환 완료':havenCoin(kind)+c.name+' '+item.cost+' · '+(short?'코인 부족':'교환')}</button></article>`;
- }).join('')}</div>`;
-}
 // The haven coin shops are settled by the shop rule ('town-' items): on the server with a server save.
 function exchangeHavenItem(id){
  const item=TOWN_SHOP_ITEMS.find(row=>row.id===id);
@@ -54,5 +47,5 @@ function exchangeHavenItem(id){
  return result&&typeof result.then==='function'?result.then(done):done(result);
 }
 function raidComingPopup(){return partyRaid.lobby()}
-EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
+
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];

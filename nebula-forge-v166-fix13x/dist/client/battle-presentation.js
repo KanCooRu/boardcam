@@ -437,12 +437,10 @@ const battlePresentation=(()=>{
   document.body?.classList?.toggle('ui-kit-art',UI_KIT_ART);
   document.body?.classList?.toggle('ui-extra-art',UI_EXTRA_ART);
   if(typeof paintBattle==='function'){
-   const before=paintBattle;
-   paintBattle=function(...args){const out=before.apply(this,args);try{paintRoute();paintHud();bossIntro();shortcutFade()}catch(e){}return out};
+   paintBattle=actionLayer('paintBattle','battle-presentation',paintBattle,prev=>function(...args){const out=prev.apply(this,args);try{paintRoute();paintHud();bossIntro();shortcutFade()}catch(e){}return out});
   }
   if(typeof paintAdventureImpact==='function'){
-   const before=paintAdventureImpact;
-   paintAdventureImpact=function(target,effect,k,surface,crit,big,echo,...rest){const out=before.call(this,target,effect,k,surface,crit,big,echo,...rest);if(k<0&&!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out};
+   paintAdventureImpact=actionLayer('paintAdventureImpact','battle-presentation',paintAdventureImpact,prev=>function(target,effect,k,surface,crit,big,echo,...rest){const out=prev.call(this,target,effect,k,surface,crit,big,echo,...rest);if(k<0&&!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out});
   }
   if(typeof adventureFx!=='undefined'&&adventureFx.impact){
    const before=adventureFx.impact;
@@ -450,30 +448,26 @@ const battlePresentation=(()=>{
    adventureFx.impact=function(o={}){return before.call(this,o.flashOnly&&!o.echo&&(o.skillId??-1)<0?{...o,flashOnly:false}:o)};
   }
   if(typeof damageText==='function'){
-   const before=damageText;
-   damageText=function(d,crit,...rest){const out=before.call(this,d,crit,...rest);if(crit){critBurst();buzz(12)}return out};
+   damageText=actionLayer('damageText','battle-presentation',damageText,prev=>function(d,crit,...rest){const out=prev.call(this,d,crit,...rest);if(crit){critBurst();buzz(12)}return out});
   }
   if(typeof performClassAttack==='function'){
-   const before=performClassAttack;
-   performClassAttack=function(k,...rest){const ok=before.call(this,k,...rest);if(ok&&Number.isInteger(k)&&k>=0&&!dungeonRun?.choosing)castBanner(k);return ok};
+   performClassAttack=actionLayer('performClassAttack','battle-presentation',performClassAttack,prev=>function(k,...rest){const ok=prev.call(this,k,...rest);if(ok&&Number.isInteger(k)&&k>=0&&!dungeonRun?.choosing)castBanner(k);return ok});
   }
   if(typeof mineScene!=='undefined'&&mineScene.strike){
    const refresh=mineScene.refresh;
    mineScene.refresh=function(...args){const out=refresh.apply(this,args);try{mineLayer();paintMineTime()}catch(e){}return out};
   }
   if(typeof claimMine==='function'){
-   const before=claimMine;
-   claimMine=function(...args){
+   claimMine=actionLayer('claimMine','battle-presentation',claimMine,prev=>function(...args){
     const r=s?.mineRun,was={ore:s?.ore||0,stones:s?.stones||0,starIron:s?.starIron||0},hits=r?.hits||0;
-    const out=before.apply(this,args);
+    const out=prev.apply(this,args);
     if(r&&!s.mineRun){mineResult({hits,ore:s.ore-was.ore,stones:s.stones-was.stones,starIron:s.starIron-was.starIron});document.getElementById('notice')?.classList.remove('show');if(typeof noticeRewardTimer!=='undefined'){clearTimeout(noticeRewardTimer);noticeRewards={}}}
     nodeHits=0;combo=0;return out;
-   };
+   });
   }
   // The mine result card already lists the haul; a second reward toast on top of it is noise.
   if(typeof rewardNotice==='function'){
-   const before=rewardNotice;
-   rewardNotice=function(...args){if(document.querySelector('.bp-mine-result'))return;return before.apply(this,args)};
+   rewardNotice=actionLayer('rewardNotice','battle-presentation',rewardNotice,prev=>function(...args){if(document.querySelector('.bp-mine-result'))return;return prev.apply(this,args)});
   }
   // World boss bar: a lagging trail under the live fill, watched only inside that battle's own window.
   if(typeof worldBoss!=='undefined'&&worldBoss.start&&typeof MutationObserver==='function'){

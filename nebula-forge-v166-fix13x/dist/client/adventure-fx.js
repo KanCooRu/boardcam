@@ -344,6 +344,8 @@ const adventureFx = (() => {
   if(!visible()){clear();return}
   if(!Number.isFinite(now))return;
   if(!width||!height)resize();
+  // A frame with nothing to paint over an already empty layer leaves the full-field canvas alone.
+  if(!lastPainted&&!particles.length&&!shots.size&&!flashes.length&&!dissolves.length)return;
   ctx.clearRect(0,0,width,height);
   for(let i=particles.length-1;i>=0;i--){
    const p=particles[i];

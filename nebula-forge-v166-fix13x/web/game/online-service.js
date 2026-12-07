@@ -285,19 +285,13 @@ function onlineAct(type,payload={}){
  announce();
  return true;
 }
-function onlineGuildCreate(){return onlineAct('join',{name:$('guildName').value})}
-function onlineGuildUI(o){
- const d=o.daily;
- if(!o.guild)return `<section class="online-card"><h3>함께할 기사단 선택</h3><p>기부·일일 임무로 얻은 길드 코인은 성운의 상점에서 교환하세요.</p><button class="gold-button profile-wide" onclick="onlineAct('join',{name:'starlight'})">별빛 기사단 가입</button><div class="online-create"><label for="guildName">새 길드 이름</label><input id="guildName" value="${safeText(onlineGuildDraft)}" oninput="onlineGuildDraft=this.value" maxlength="12" placeholder="1~12자" autocomplete="off"><button class="gold-button purple" onclick="onlineGuildCreate()">길드 만들기</button></div></section>`;
- return `<section class="online-card"><h3>${safeText(o.guild)}</h3><p>내 기여도 <b>${num(o.contribution)}</b> · 길드 코인 <b>${num(o.guildCoins)}</b></p><button class="gold-button profile-wide" onclick="onlineAct('donate')" ${d.donated||s.gold<500?'disabled':''}>${d.donated?'오늘 기부 완료':'기부 · 500 골드 → 길드 코인 20'}</button></section><section class="online-card"><h3>오늘의 기사단 임무</h3>${[[d.donated,'길드 기부'],[d.arena>0,'아레나 1회'],[d.raid>0,'월드 보스 1회']].map(([done,label])=>`<div class="online-task"><span>${label}</span><b>${done?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 완료':'진행 중'}</b></div>`).join('')}<p>성운석 20 · 강화석 20 · 길드 코인 20</p><button class="gold-button profile-wide" onclick="onlineAct('mission')" ${d.mission||!d.donated||!d.arena||!d.raid?'disabled':''}>${d.mission?'보상 수령 완료':'임무 보상 받기'}</button></section><section class="online-card"><h3>길드 상점</h3><p>성운석 20개 · 하루 한 번</p><button class="gold-button purple profile-wide" onclick="onlineAct('shop')" ${d.shop||o.guildCoins<40?'disabled':''}>${d.shop?'오늘 교환 완료':'증표 40개로 교환'}</button></section><button class="muted-button" onclick="onlineAct('leave')">길드 나가기</button>`;
-}
 // The arena screen is drawn by dist/client/arena-board.js (board first; opponents, record and rules as sheets).
 function onlineArenaUI(){return arenaBoard.screen()}
 function onlineRaidUI(o){return worldBoss.lobby(o)}
-onlinePopup=function(){
+function onlinePopup(){
  const id=['guild','arena','raid'].includes(tab)?tab:'guild',p=TOWN_PLACES.find(x=>x.id===id),o=OnlineService.snapshot(),live=typeof communityRecords!=='undefined'&&communityRecords.available();
  return havenBack()+`<section class="online-play ${id==='guild'?'guild-view':''}"><header class="online-header">${art(p.art)}<div><h3>${p.name}</h3>${live?'':'<span class="online-test-badge">테스트 플레이</span>'}</div></header>${live?'':'<p class="online-note">테스트 대전 · 매일 한국 시간 오전 9시 횟수 초기화</p>'}${id==='guild'?onlineGuildUI(o):id==='arena'?onlineArenaUI(o):onlineRaidUI(o)}${o.lastResult?'<button class="muted-button profile-wide" onclick="openMenu(\'onlineResult\')">최근 전투 결과</button>':''}</section>`;
-};
+}
 function onlineSelect(id){if(!TOWN_PLACES.some(p=>p.id===id)||!guardFeature(featureForHavenPlace(id)))return false;tab=id;render();$('content').scrollTop=0}
 function onlineResultPopup(){
  const r=OnlineService.snapshot().lastResult;if(!r)return '<p>아직 전투 기록이 없습니다.</p>';
@@ -480,6 +474,6 @@ const arenaDuel=(()=>{
  }
  return {play,skip:()=>end(),busy:()=>!!dialog};
 })();
-EXTRA_POPUPS.online=['거점 콘텐츠',onlinePopup];
+// Later files add layers to onlinePopup, so the popup calls whatever onlinePopup is at open time.
+EXTRA_POPUPS.online=[()=>({arena:'아레나',raid:'월드보스'}[tab]||'길드'),()=>onlinePopup()];
 EXTRA_POPUPS.onlineResult=['전투 결과',onlineResultPopup];
-townPlaceStatus=function(){return '테스트 플레이'};

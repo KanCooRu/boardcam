@@ -479,12 +479,10 @@ const worldBoss = (() => {
  return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,lootForReceipt:(attempt,damage)=>bundle(attempt,damage),captureForTrial,replayTrial,autoTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
 })();
 
-const priorWorldBossPopup=onlinePopup;
-onlinePopup=function(){
- if(tab!=='raid')return priorWorldBossPopup();
+onlinePopup=actionLayer('onlinePopup','world-boss',onlinePopup,prev=>function(){
+ if(tab!=='raid')return prev();
  const shop=popupStack.some(p=>p.view==='havenShop');
  return (shop?'<button class="haven-return" onclick="returnToHavenShop()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 교환하던 성운의 상점으로</button>':'')+onlineRaidUI(OnlineService.snapshot());
-};
-EXTRA_POPUPS.online=[()=>({arena:'아레나',raid:'월드보스'}[tab]||'길드'),onlinePopup];
+});
 EXTRA_POPUPS.wbRanks=['피해 순위',worldBoss.ranking];
 EXTRA_POPUPS.wbRewards=['보상 내역',worldBoss.rewards];

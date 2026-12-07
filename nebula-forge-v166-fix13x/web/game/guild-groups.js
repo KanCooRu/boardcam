@@ -46,8 +46,8 @@ EXTRA_POPUPS.guildLeave=['길드 탈퇴',guildLeavePopup];
 // from its own records before measuring power, so an edited level never reaches the boards.
 function guildPerk(){const lv=Math.floor(Number(s?.guildLevel)||0);return lv>=1&&lv<=GUILD_PERKS.length?GUILD_PERKS[lv-1]:{}}
 {
- const basePower=power,baseHealth=health,baseGold=goldGain,keep=(value,result)=>Number.isInteger(value)?Math.round(result):result;
- power=function(...args){const v=basePower.apply(this,args);return keep(v,v*(1+(guildPerk().attack||0)))};
- health=function(...args){const v=baseHealth.apply(this,args);return keep(v,v*(1+(guildPerk().hp||0)))};
- goldGain=function(...args){const v=baseGold.apply(this,args);return v*(1+(guildPerk().gold||0))};
+ const keep=(value,result)=>Number.isInteger(value)?Math.round(result):result;
+ power=actionLayer('power','guild-groups',power,prev=>function(...args){const v=prev.apply(this,args);return keep(v,v*(1+(guildPerk().attack||0)))});
+ health=actionLayer('health','guild-groups',health,prev=>function(...args){const v=prev.apply(this,args);return keep(v,v*(1+(guildPerk().hp||0)))});
+ goldGain=actionLayer('goldGain','guild-groups',goldGain,prev=>function(...args){const v=prev.apply(this,args);return v*(1+(guildPerk().gold||0))});
 }

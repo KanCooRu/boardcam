@@ -48,7 +48,7 @@ function wheelMissionRows(){
 function eventTokenArt(){return '<img class="event-token-art" src="./assets/event-wheel-token.webp" width="27" height="27" alt="">'}
 // fix13u: 한정 코인 is a resource like any other in mail, reward codes and the resource bag (name and coin picture).
 RESOURCE_NAMES.eventCoins='한정 코인';RESOURCE_ART.eventCoins='eventToken';
-{const artBeforeEventToken=art;art=function(name,cls=''){return name==='eventToken'?'<img class="art event-token-art '+cls+'" src="./assets/event-wheel-token.webp" width="40" height="40" alt="">':artBeforeEventToken(name,cls)}}
+{art=actionLayer('art','event-missions',art,prev=>function(name,cls=''){return name==='eventToken'?'<img class="art event-token-art '+cls+'" src="./assets/event-wheel-token.webp" width="40" height="40" alt="">':prev(name,cls)})}
 function claimWheelMission(id){
  if(!guardFeature('roulette')||!s.classId||!royalEventActive())return false;
  const row=wheelMissionRows().find(row=>row.id===id);if(!row?.ready)return false;

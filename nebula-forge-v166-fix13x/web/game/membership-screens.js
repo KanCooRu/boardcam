@@ -20,21 +20,19 @@ function membershipCard(){
   <ul class="shelf-pack-items">${items}</ul></div>
   <div class="shelf-pack-buy"><img src="./assets/package-loot/daily.webp" width="64" height="64" alt="" loading="lazy" decoding="async">${action}</div></article>`;
 }
-const shopScreenBeforeMembership=shopScreen;
-shopScreen=function(){
- const html=shopScreenBeforeMembership();
+shopScreen=actionLayer('shopScreen','membership-screens',shopScreen,prev=>function(){
+ const html=prev();
  if(screenTab!=='packages')return html;
  return `<section class="shelf"><header class="shelf-head"><h3>월정액</h3><span>${memberNow()?'이용 중':'결제 연결 전'}</span></header>${membershipCard()}</section>`+html;
-};
+});
 
 // Gift ads: a member's ad pays at once.
-const startGiftAdBeforeMembership=startGiftAd;
-startGiftAd=function(kind){
- if(!memberNow())return startGiftAdBeforeMembership(kind);
+startGiftAd=actionLayer('startGiftAd','membership-screens',startGiftAd,prev=>function(kind){
+ if(!memberNow())return prev(kind);
  resetDay();const g=dailyGifts[kind];if(!g||!s.daily[g.flag]||giftAds(kind)>=2||pendingGiftAd)return false;
  const ad={kind,owner:s,day:s.day,amount:g.amount(),ends:0};pendingGiftAd=ad;
  return finishGiftAd(ad);
-};
+});
 
 // The offline chest: claim it as it is, or watch an ad (members: no ad) and take it twice.
 function offlineAdLeft(){const book=s.economyClaims?.offlineAd,used=book?.period===today()?Number(book.claims?.count)||0:0;return Math.max(0,OFFLINE_AD_DAILY-used)}

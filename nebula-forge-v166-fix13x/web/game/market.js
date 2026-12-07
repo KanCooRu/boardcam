@@ -97,7 +97,6 @@ function marketCommand(state,book,input,random,now,meta){
   default:throw Error('지원하지 않는 요청입니다');
  }
 }
-const arsenalCommandBeforeMarket=arsenalCommand;
-arsenalCommand=function(state,book,input,random,now,meta={}){
- return ['mlist','mcancel','mbuy','mcollect'].includes(input?.op)?marketCommand(state,book,input,random,now,meta):arsenalCommandBeforeMarket(state,book,input,random,now,meta);
-};
+arsenalCommand=actionLayer('arsenalCommand','market',arsenalCommand,prev=>function(state,book,input,random,now,meta={}){
+ return ['mlist','mcancel','mbuy','mcollect'].includes(input?.op)?marketCommand(state,book,input,random,now,meta):prev(state,book,input,random,now,meta);
+});

@@ -235,9 +235,6 @@ const certifiedCombat=(()=>{
 })();
 // The stage board follows the stored adventure (the server replays the top stage of each save), so ordinary
 // attacks no longer start a separate server-side stage proof.
-const rankedAdvance=advanceCampaign;
-advanceCampaign=function(target){const prior=s.stageKills,out=rankedAdvance(target);if(prior+1>=campaignKillsNeeded(target))certifiedCombat.finish('stage',target);return out};
-const rankedUpgrade=upgrade;
-upgrade=function(i,...args){const old=s.stats[i],out=rankedUpgrade(i,...args);if(s.stats[i]>old)certifiedCombat.grow(i,s.stats[i]-old);return out};
-const nameSyncBeforeRankings=syncAccountNickname;
-syncAccountNickname=async function(){await nameSyncBeforeRankings();rankBoard.schedule();if(view==='ranking')render()};
+advanceCampaign=actionLayer('advanceCampaign','rankings',advanceCampaign,prev=>function(target){const prior=s.stageKills,out=prev(target);if(prior+1>=campaignKillsNeeded(target))certifiedCombat.finish('stage',target);return out});
+upgrade=actionLayer('upgrade','rankings',upgrade,prev=>function(i,...args){const old=s.stats[i],out=prev(i,...args);if(s.stats[i]>old)certifiedCombat.grow(i,s.stats[i]-old);return out});
+syncAccountNickname=actionLayer('syncAccountNickname','rankings',syncAccountNickname,prev=>async function(){await prev();rankBoard.schedule();if(view==='ranking')render()});

@@ -27,14 +27,13 @@ const SET_GEAR_STYLES={
  13:['천공의 빛','성소의 날개관'],14:['공허결','공허 추적 면갑']
 };
 function setEmblem(id){return SET_GEAR_STYLES[id]?'<img src="'+catalogPath('set-'+id)+'" alt="" width="24" height="24">':''}
-const baseGearTitle=equipmentTitle,baseGearArt=gearArt;
-equipmentTitle=function(g){
+equipmentTitle=actionLayer('equipmentTitle','menu-materials',equipmentTitle,prev=>function(g){
  if(isPlainStarter(g))return '기본 '+PARTS[g.p];
- const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return baseGearTitle(g);
+ const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return prev(g);
  return g.p===1?theme[1]:theme[0]+' '+PARTS[g.p];
-};
-gearArt=function(g,cls=''){
- const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return baseGearArt(g,cls);
+});
+gearArt=actionLayer('gearArt','menu-materials',gearArt,prev=>function(g,cls=''){
+ const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return prev(g,cls);
  if(g.p===1)return '<img class="art catalog-icon equipment-art gear-illustration set-helmet '+cls+'" src="'+catalogPath('helmet-'+g.set)+'" alt="" decoding="async">';
- return baseGearArt(g,cls+' set-insignia').replace('data-art=', 'data-set="'+g.set+'" data-art=');
-};
+ return prev(g,cls+' set-insignia').replace('data-art=', 'data-set="'+g.set+'" data-art=');
+});

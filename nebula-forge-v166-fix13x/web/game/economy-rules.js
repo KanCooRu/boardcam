@@ -490,7 +490,7 @@ function nightmareTourBeatable(state){
 }
 // A rewarded ad: the server starts it (a nonce and its own clock) and pays only after the shortest ad has run.
 // meta.adProof is the hook for an ad network's server-side verification: false withholds the reward.
-const SHOP_AD_MIN_MS=2500,SHOP_AD_SECONDS=3,PARTY_RAID_MIN_MS=45000;
+const SHOP_AD_MIN_MS=2500,SHOP_AD_SECONDS=3,PARTY_RAID_MIN_MS=18000;
 const PARTY_RAID_PRIZE={raidCoins:30,gold:800,stones:15};
 // The party raid pays its prize PARTY_RAID_DAILY times a Korean day, counted in the server-kept ledger.
 // (The raid coin shop sells four raids' worth of coins a day; the season mission asks for three raids.)
@@ -791,7 +791,8 @@ function economyClaimRule(state,input,random,now,meta={}){
    if(now<out.end)throw Error('탐험이 아직 끝나지 않았습니다.');
    delete trips[number];state.expeditions[number]=null;add(expeditionRewards(out.hours));count=1;break;
   }
-  // A party raid lasts a minute; the server pays one at most every PARTY_RAID_MIN_MS of its own clock,
+  // A party raid lasts a minute, or less when the player falls (three unavoided boss hits, about 19 seconds at the
+  // soonest); the server pays one at most every PARTY_RAID_MIN_MS of its own clock,
   // and PARTY_RAID_DAILY a Korean day.
   case 'partyRaid':{
    requireRow(id==='clear');

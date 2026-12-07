@@ -51,11 +51,11 @@ test('class selection adds the warrior passive to the common base, including aft
  s=starter();
  if(power()!==100||!chooseClass(c.id))return false;
  const start=c.id==='warrior'?108:100,upgraded=c.id==='warrior'?110:102;
- if(beforeClassPower()!==100||detailedStats().attack!==start)return false;
+ if(layerBefore('power','professions')()!==100||detailedStats().attack!==start)return false;
  s=migrate(JSON.parse(JSON.stringify(s)));
  if(power()!==start)return false;
  upgrade(0,1);
- if(beforeClassPower()!==102||detailedStats().attack!==upgraded)return false;
+ if(layerBefore('power','professions')()!==102||detailedStats().attack!==upgraded)return false;
  s=migrate(JSON.parse(JSON.stringify(s)));return power()===upgraded&&s.stats[0]===2;
 })`);
 test('all five new heroes have plain starting gear and +10% critical damage across save and reload',`CLASSES.every(c=>{

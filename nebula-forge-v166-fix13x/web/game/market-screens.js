@@ -8,12 +8,11 @@ const MARKET_ART='./assets/arsenal/market/';
 TOWN_PLACES.push({id:'market',name:'별빛 시장',group:'exchange',art:'shop',x:50,y:97,desc:'기사들끼리 무기와 네임드 장비를 골드로 사고파는 시장'});
 FEATURE_GATES.market={stage:60,name:'별빛 시장',go:()=>openTownPlace('market')};
 havenFeatures.market='market';HAVEN_UNLOCKS.market=[60,'별빛 시장'];
-const openTownPlaceBeforeMarket=openTownPlace;
-openTownPlace=function(id){
- if(id!=='market')return openTownPlaceBeforeMarket(id);
+openTownPlace=actionLayer('openTownPlace','market-screens',openTownPlace,prev=>function(id){
+ if(id!=='market')return prev(id);
  if(!canOpenHaven('market'))return false;
  openMenu('market');return true;
-};
+});
 
 const ELLA_LINES={
  hello:['어서 와요! 오늘은 뭘 찾으세요?','좋은 물건은 금방 팔려요. 서두르세요!','저울은 거짓말을 안 해요. 공정 거래!'],
@@ -259,13 +258,11 @@ function marketCollect(){
  });
 }
 // From the bag: list an item straight from its detail popup.
-const arsenalItemPopupBeforeMarket=arsenalItemPopup;
-arsenalItemPopup=function(){
- const html=arsenalItemPopupBeforeMarket(),book=arsenalOf(),item=book.items[tab];
+arsenalItemPopup=actionLayer('arsenalItemPopup','market-screens',arsenalItemPopup,prev=>function(){
+ const html=prev(),book=arsenalOf(),item=book.items[tab];
  if(!item||!marketOnline()||marketListBlock(book,item)||!featureOpen('market'))return html;
  return html+`<div class="action-row mk-from-bag"><button class="muted-button" onclick="openMarketSell('${item.id}')"><img src="${MARKET_ART}tag.webp" alt="">별빛 시장에 등록</button></div>`;
-};
-EXTRA_POPUPS.arsenalItem=['무기 상세',arsenalItemPopup];
+});
 EXTRA_POPUPS.market=['별빛 시장',marketPopup];
 // The buy and sell sheets sit on the stall (or on the bag): closing one returns there.
 NOTE_POPUPS.add('marketBuy');NOTE_POPUPS.add('marketSell');

@@ -275,8 +275,8 @@ try{
   const first=await ok(claim('raider','partyRaid','clear'));
   assert.deepEqual([first.body.result.rewards,first.body.result.raidCoins],[{gold:800,stones:15},30]);
   await refused(claim('raider','partyRaid','clear'),'at once');
-  now+=30000;await refused(claim('raider','partyRaid','clear'),'half a raid later');
-  now+=30000;await ok(claim('raider','partyRaid','clear'));
+  now+=10000;await refused(claim('raider','partyRaid','clear'),'before the soonest fall');
+  now+=10000;await ok(claim('raider','partyRaid','clear'));
   assert.equal(stored('raider').onlineTest.raidCoins,60);
   await edit('raider',s=>{s.onlineTest.guild='별빛 기사단';s.onlineTest.daily={...s.onlineTest.daily,waves:99,volley:99,dungeon:99,arena:9,raid:3}});
   await refused(claim('raider','guildMission','daily'),'not a guild member');

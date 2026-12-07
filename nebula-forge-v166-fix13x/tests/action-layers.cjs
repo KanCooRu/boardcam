@@ -4,21 +4,15 @@
 const assert=require('node:assert/strict');
 const {run}=require('./harness.cjs');
 function check(label,code){assert.equal(run('(()=>{'+code+'})()'),true,label);console.log('PASS',label)}
-const want={
- render:['navigation-and-bag','dungeon-and-forge','profile-and-settings','growth-pass','reward-reveal','equipment-collection','reward-wheel','combat-balance','soundtrack','collection','weapon-forge'],
- renderScreen:['haven-and-wardrobe','growth-pass','equipment-collection','reward-wheel','player-experience','screen-dock'],
- navigate:['professions','campaign-difficulties','growth-pass','combat-feedback','summons-and-seasons','soundtrack','combat-motion','guided-ui','player-hit','minigames'],
- openMenu:['campaign-difficulties','combat-feedback','reward-reveal','equipment-collection','soundtrack','combat-motion','guided-ui','player-hit','arsenal-screens'],
- dismissPopup:['reward-reveal','soundtrack','collection','membership-screens'],
- closeMenu:['reward-reveal','soundtrack','collection','membership-screens'],
- switchScreenTab:['reward-reveal','soundtrack']
-};
+// Every layered function and its owners in load order. Regenerate this file on purpose when a layer is added, moved or removed.
+const want=JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname,'action-layers.json'),'utf8'));
 check('every action lists its layers in load order',`
  const got=Object.fromEntries(Object.entries(ACTION_LAYERS).map(([k,v])=>[k,v.map(e=>e.owner)]));
  return JSON.stringify(got)===${JSON.stringify(JSON.stringify(want))};`);
-// The harness swaps render/renderScreen for stubs after loading, so only the other five are compared live.
+// The harness swaps a few drawing functions for stubs after loading, so those are left out of the live comparison.
 check('the live functions are the last layer of each chain',`
- const broken=actionLayersBroken().filter(n=>n!=='render'&&n!=='renderScreen');
+ const stubbed=['render','renderScreen','paint','paintBattle'];
+ const broken=actionLayersBroken().filter(n=>!stubbed.includes(n));
  return broken.length===0;`);
 check('a layer added twice or with nothing to extend is refused',`
  try{actionLayer('navigate','soundtrack',navigate,p=>p);return false}catch(e){}

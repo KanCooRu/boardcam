@@ -85,11 +85,10 @@ const foeStatusMarks=(()=>{
  return {paint,clear,active,LABELS,ORDER};
 })();
 // paintTactics runs on every 250 ms combat tick and on every battle repaint.
-const paintTacticsBeforeStatusMarks=paintTactics;
-paintTactics=function(...args){
- const out=paintTacticsBeforeStatusMarks.apply(this,args);
+paintTactics=actionLayer('paintTactics','foe-status-marks',paintTactics,prev=>function(...args){
+ const out=prev.apply(this,args);
  try{foeStatusMarks.paint()}catch(error){}
  return out;
-};
+});
 // A world boss or raid can take the field without a tactics repaint: drop marks there too.
 setInterval(()=>{if(typeof document!=='undefined'&&!document.hidden)try{foeStatusMarks.paint()}catch(error){}},500);

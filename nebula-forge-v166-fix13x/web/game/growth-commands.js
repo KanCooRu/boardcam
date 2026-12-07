@@ -60,10 +60,9 @@ function economyCraftRule(state,input,random,now){
  try{return Object.hasOwn(input,'masterwork')?craftMasterworkRule(state,input,now):craftBatchRule(state,input,random,now)}
  finally{s=active}
 }
-const economyRuleBeforeCraft=runEconomyRule;
-runEconomyRule=function(state,action,input,random,now,meta={}){
- return action==='craft'?economyCraftRule(state,input,random,now):economyRuleBeforeCraft(state,action,input,random,now,meta);
-};
+runEconomyRule=actionLayer('runEconomyRule','growth-commands',runEconomyRule,prev=>function(state,action,input,random,now,meta={}){
+ return action==='craft'?economyCraftRule(state,input,random,now):prev(state,action,input,random,now,meta);
+});
 
 // Device play: a signed-in device asks the account server; local test play runs the same rule here.
 let autoCraftAt=0,autoCraftBusy=false;
@@ -81,7 +80,7 @@ function requestAutoCraft(){
  }).catch(()=>{}).finally(()=>{autoCraftBusy=false});
  return count;
 }
-forgeCraft=function(n,quiet=false){
+function forgeCraft(n,quiet=false){
  if(!Number.isFinite(n)||n<1)return 0;
  // A signed-in device crafts by hand through the result action (see runResultAction).
  if(saveGuard.usesServer?.())return quiet?requestAutoCraft():0;
@@ -91,14 +90,14 @@ forgeCraft=function(n,quiet=false){
  lastLoot=s.lastLoot;paint();save();
  if(!quiet){playSound('forge');openMenu('loot')}
  return receipt.count;
-};
-craftMasterwork=function(i,p){
+}
+function craftMasterwork(i,p){
  const block=masterworkBlock(i,p);if(block){notice(block);return false}
  if(saveGuard.usesServer?.())return false;
  try{economyCraftRule(s,{masterwork:i,part:p},Math.random,Date.now())}
  catch(error){notice(error.message);return false}
  lastLoot=s.lastLoot;save();paint();openMenu('loot');playSound('forge');return true;
-};
+}
 
 // Upload audit ---------------------------------------------------------------------------------------------
 function growthSame(a,b){

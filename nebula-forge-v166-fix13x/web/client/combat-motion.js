@@ -193,46 +193,32 @@ const warriorMotion=(()=>{
  }};
 })();
 
-const animateBeforeSmoothWarrior=animateClassAttack;
-animateClassAttack=function(effect,token,factor=1,k=-1){
+animateClassAttack=actionLayer('animateClassAttack','combat-motion',animateClassAttack,prev=>function(effect,token,factor=1,k=-1){
  if(s.classId&&warriorMotion.capable()){
   warriorMotion.attack(effect,token,factor,k);
   return;
  }
- return animateBeforeSmoothWarrior(effect,token,factor);
-};
-const fxBeforeSmoothWarrior=spawnClassFx;
-spawnClassFx=function(effect,big=false,phase='impact',skillId=-1,echo=false,factor=1,finishing=false,ordinal=0,secondary=false){
+ return prev(effect,token,factor);
+});
+spawnClassFx=actionLayer('spawnClassFx','combat-motion',spawnClassFx,prev=>function(effect,big=false,phase='impact',skillId=-1,echo=false,factor=1,finishing=false,ordinal=0,secondary=false){
  if(s.classId&&(skillId>=0||warriorMotion.capable())){
   if(phase==='impact')warriorMotion.impact(effect,big,skillId,echo,factor,finishing,ordinal,secondary);
   return;
  }
  if(skillId<0&&s.classId==='archer')return;
- return fxBeforeSmoothWarrior(effect,big,phase,skillId,echo,factor);
-};
-const numberBeforeSmoothWarrior=damageText;
-damageText=function(d,crit=false,index=0){
+ return prev(effect,big,phase,skillId,echo,factor);
+});
+damageText=actionLayer('damageText','combat-motion',damageText,prev=>function(d,crit=false,index=0){
  if(s.classId&&(activeScreen!=='home'||view||document.hidden))return;
  if(warriorMotion.number(d,crit))return;
- return numberBeforeSmoothWarrior(d,crit,index);
-};
-const impactBeforeSmoothWarrior=combatImpact;
-combatImpact=function(d,crit,e,token,effect,big,skillId=-1,echo=false,factor=1){
- if(!s.classId||!warriorMotion.capable())return impactBeforeSmoothWarrior(d,crit,e,token,effect,big,skillId,echo,factor);
- if(token!==combatSerial||!sameEncounter(e))return false;
- if(stageBossActive()&&!stageBossTick())return false;
- warriorMotion.hitReaction(big,echo,factor);spawnClassFx(effect,big,'impact',skillId,echo,factor);
- playSound('impact',{effect,big,crit,echo,skillId});applyDamage(d,crit);paintBattle();return true;
-};
-const cancelBeforeSmoothWarrior=cancelCombatAnimation;
-cancelCombatAnimation=function(){warriorMotion.stop();return cancelBeforeSmoothWarrior()};
-const preferencesBeforeSmoothWarrior=applyPreferences;
+ return prev(d,crit,index);
+});
+cancelCombatAnimation=actionLayer('cancelCombatAnimation','combat-motion',cancelCombatAnimation,prev=>function(){warriorMotion.stop();return prev()});
 navigate=actionLayer('navigate','combat-motion',navigate,prev=>function(...args){warriorMotion.stop();return prev(...args)});
 openMenu=actionLayer('openMenu','combat-motion',openMenu,prev=>function(...args){warriorMotion.stop();return prev(...args)});
-applyPreferences=function(...args){warriorMotion.stop();return preferencesBeforeSmoothWarrior(...args)};
-const costumeBeforeSmoothWarrior=paintHeroCostume;
+applyPreferences=actionLayer('applyPreferences','combat-motion',applyPreferences,prev=>function(...args){warriorMotion.stop();return prev(...args)});
 let motionCostumeKey='';
-paintHeroCostume=function(){
+paintHeroCostume=actionLayer('paintHeroCostume','combat-motion',paintHeroCostume,prev=>function(){
  if(!s)return;
  const key=[s.classId,s.wear,wornEventId()].join(':');
  if(key===motionCostumeKey){
@@ -240,15 +226,15 @@ paintHeroCostume=function(){
   const hero=$('heroActor');if(hero.style.filter.includes('hue-rotate'))hero.style.filter='drop-shadow(0 7px 5px #1119)';
   return;
  }
- motionCostumeKey=key;warriorMotion.stop();costumeBeforeSmoothWarrior();warriorMotion.outfit();
-};
-warmClassArt=function(id){
+ motionCostumeKey=key;warriorMotion.stop();prev();warriorMotion.outfit();
+});
+// The browser warms the painted motion art instead; the server rules bundle keeps the plain version.
+warmClassArt=actionLayer('warmClassArt','combat-motion',warmClassArt,()=>function(id){
  if(classIndex(id)<0)return;
  // The old multi-outfit atlas is no longer used by the current warrior artwork.
  for(const key of ['icons-'+id,'vfx-'+id]){
   const value=getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim(),match=/^url\(["']?(.*?)["']?\)$/.exec(value);
   if(match)warriorMotion.preload(match[1]);
  }
-};
-const initBeforeSmoothWarrior=initClassesCombat;
-initClassesCombat=function(){initBeforeSmoothWarrior();warriorMotion.init()};
+});
+initClassesCombat=actionLayer('initClassesCombat','combat-motion',initClassesCombat,prev=>function(){prev();warriorMotion.init()});

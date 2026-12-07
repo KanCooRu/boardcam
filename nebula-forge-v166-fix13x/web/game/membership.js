@@ -83,8 +83,7 @@ function membershipClaimRule(state,input,random,now,meta={}){
  }
  return {source,id,rewards,count:1,...extra};
 }
-const economyClaimRuleBeforeMembership=economyClaimRule;
-economyClaimRule=function(state,input,random,now,meta={}){
+economyClaimRule=actionLayer('economyClaimRule','membership',economyClaimRule,prev=>function(state,input,random,now,meta={}){
  if(['membership','offlineAd','offlineAdStart'].includes(input?.source))return membershipClaimRule(state,input,random,now,meta);
- return economyClaimRuleBeforeMembership(state,input,random,now,meta);
-};
+ return prev(state,input,random,now,meta);
+});

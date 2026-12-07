@@ -21,9 +21,8 @@ function normalizePass(a){
  if(!season.rewardVersion){season.points*=2;season.rewardVersion=2}
  season.premiumClaimed=recordMap(season.premiumClaimed);return a;
 }
-const beforePassReset=resetDay;
 addSaveStep('passes',{start:function(prior){const a=prior;a.season.rewardVersion=2;return normalizePass(a)},load:function(prior,data){return normalizePass(prior)}});
-resetDay=function(){const cycle=s.season?.cycle;beforePassReset();if(cycle!==s.season?.cycle){s.season.premiumClaimed={};s.season.rewardVersion=2;passTrackScroll.free=passTrackScroll.premium=null}};
+resetDay=actionLayer('resetDay','growth-pass',resetDay,prev=>function(){const cycle=s.season?.cycle;prev();if(cycle!==s.season?.cycle){s.season.premiumClaimed={};s.season.rewardVersion=2;passTrackScroll.free=passTrackScroll.premium=null}});
 function hasPremiumSeasonPass(){return gmAllowed() && testSession.premiumCycle===s.season.cycle}
 function enableTestSeasonPass(){if(!gmAllowed())return false;testSession.premiumCycle=s.season.cycle;paint();notice('테스트 세션에만 유료 패스를 활성화했습니다');return true}
 function setSeasonPassTrack(track){if(!['free','premium'].includes(track))return;seasonPassTrack=track;paint()}
@@ -87,7 +86,7 @@ function passMissionList(kind){
    <button class="${claim?'gold-button':'muted-button'}" onclick="${action}" ${r.claimed?'disabled':''}>${r.claimed?'수령 완료':claim?'받기':'이동'}</button></article>`;
  }).join('')}</div>`;
 }
-passPopup=function(){
+function passPopup(){
  resetDay();
  const season=passMode==='season';
  const modes=`<div class="tabs pass-mode-tabs">${[['growth','성장 패스'],['season','시즌 패스']].map(([k,n])=>`<button class="${passMode===k?'active':''}" aria-pressed="${passMode===k}" onclick="setPassMode('${k}')">${n}${rewardDot(k==='growth'?'growth':'season:all')}</button>`).join('')}</div>`;
@@ -95,19 +94,19 @@ passPopup=function(){
  if(!season)return modes+tracks;
  const tabs=[['daily','일일 미션'],['weekly','주간 미션']].map(([k,n])=>`<button class="${passMissionTab===k?'active':''}" aria-pressed="${passMissionTab===k}" onclick="setPassMissionTab('${k}')">${n}${rewardDot(k)}</button>`).join('');
  return modes+tracks+'<div class="tabs pass-mission-tabs">'+tabs+'</div>'+passMissionList(passMissionTab);
-};
+}
 EXTRA_POPUPS.pass=['패스',passPopup];
 
 // All entry points validate the same reward definitions; old saves retain their IDs.
-claimPass=function(stage){
+function claimPass(stage){
  if(!guardFeature('pass'))return false;
  const reward=GROWTH_PASS_REWARDS.find(r=>r.id===stage);
  if(!reward||s.maxStage<reward.goal||s.passClaimed[stage])return false;
  if(saveGuard.usesServer?.())return claimServerReward('growthPass',stage);
- s.passClaimed[stage]=true;grant(reward.reward);save();paint();notice('성장 보상 수령 · '+passRewardText(reward.reward));return true};
-claimSeason=function(id,track='free'){resetDay();if(!['free','premium'].includes(track))return false;const premium=track==='premium',rows=premium?PREMIUM_PASS_REWARDS:SEASON_PASS_REWARDS,ledger=premium?s.season.premiumClaimed:s.season.claimed,row=rows.find(r=>r.id===id);if(!row||ledger[id]||s.season.points<row.goal||premium&&!hasPremiumSeasonPass())return false;
+ s.passClaimed[stage]=true;grant(reward.reward);save();paint();notice('성장 보상 수령 · '+passRewardText(reward.reward));return true}
+function claimSeason(id,track='free'){resetDay();if(!['free','premium'].includes(track))return false;const premium=track==='premium',rows=premium?PREMIUM_PASS_REWARDS:SEASON_PASS_REWARDS,ledger=premium?s.season.premiumClaimed:s.season.claimed,row=rows.find(r=>r.id===id);if(!row||ledger[id]||s.season.points<row.goal||premium&&!hasPremiumSeasonPass())return false;
  if(saveGuard.usesServer?.())return premium?false:claimServerReward('seasonPass',id);
- ledger[id]=true;grant(row.reward);save();paint();notice('시즌 보상 수령 · '+passRewardText(row.reward));return true};
+ ledger[id]=true;grant(row.reward);save();paint();notice('시즌 보상 수령 · '+passRewardText(row.reward));return true}
 function claimAllPass(mode){if(!['growth','season'].includes(mode)||mode==='growth'&&!guardFeature('pass'))return false;resetDay();const rows=passRewardRows(mode).filter(r=>r.priority===0);if(!rows.length)return false;
  if(saveGuard.usesServer?.())return mode==='season'&&seasonPassTrack==='premium'?false:claimServerReward(mode==='growth'?'growthPass':'seasonPass','all');
  const ledger=mode==='season'?(seasonPassTrack==='premium'?s.season.premiumClaimed:s.season.claimed):s.passClaimed;for(const r of rows){ledger[r.id]=true;grant(r.reward)}save();paint();notice(rows.length+'개 패스 보상을 수령했습니다');return true}

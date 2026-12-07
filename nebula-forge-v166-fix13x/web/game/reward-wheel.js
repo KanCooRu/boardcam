@@ -11,7 +11,7 @@ function eventWheelSlots(){
   image:royalSlotArt(slot)}));
 }
 function wheelActions(event=false){return drawControls(event?'eventCostume':'costume')}
-costumeRoulette=function(){return atelierShop(false)};
+function costumeRoulette(){return atelierShop(false)}
 function royalCountdown(now=Date.now()){
  if(PHOENIX_EVENT.start===null)return '기간 한정';
  if(now<PHOENIX_EVENT.start)return '오픈 예정';
@@ -67,7 +67,6 @@ function refreshRoyalClock(){
  if(!active)document.querySelectorAll('[data-event-roll]').forEach(el=>el.disabled=true);
  const button=$('royalEventButton');if(button)button.classList.toggle('event-ended',!active);
 }
-const wheelClocks=refreshRewardClocks,wheelPaint=paint;
 let lastSkillClockDay=skillDrawDay();
 function refreshSkillResultFooter(){
  const footer=$('content').querySelector('.result-actions');
@@ -79,5 +78,5 @@ function refreshSkillDrawClock(){
  if(activeScreen==='shop'&&screenTab==='summon'&&shopSummonKind==='skill')renderScreen();
  refreshSkillResultFooter();
 }
-refreshRewardClocks=function(){wheelClocks();refreshRoyalClock();refreshSkillDrawClock()};
-paint=function(){wheelPaint();refreshRoyalClock()};
+refreshRewardClocks=actionLayer('refreshRewardClocks','reward-wheel',refreshRewardClocks,prev=>function(){prev();refreshRoyalClock();refreshSkillDrawClock()});
+paint=actionLayer('paint','reward-wheel',paint,prev=>function(){prev();refreshRoyalClock()});

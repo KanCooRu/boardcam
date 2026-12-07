@@ -27,9 +27,6 @@ OUTFITS.splice(0,OUTFITS.length,...CLASSES.flatMap(c=>c.outfits.map((n,r)=>[n,c.
 let classPreview='warrior',classPreviewTier=0,combatSerial=0,combatBusyUntil=0,classAttackTimers=[];
 const classIndex=id=>CLASSES.findIndex(c=>c.id===id);
 function currentClass(){return CLASSES[Math.max(0,classIndex(s?.classId))]}
-function classSkillIds(id=s?.classId){const c=Math.max(0,classIndex(id));return [0,1,2,3].map(i=>c*4+i)}
-function skillBelongs(k,id=s?.classId){return Number.isInteger(k)&&classIndex(id)>=0&&Math.floor(k/4)===classIndex(id)&&k>=0&&k<20}
-function skillUnlocked(k){return skillBelongs(k)&&s.maxStage>=CLASS_GATES[k%4]}
 function classOutfitIds(id=s?.classId){const c=Math.max(0,classIndex(id));return Array.from({length:OUTFIT_STRIDE},(_,i)=>c*OUTFIT_STRIDE+i)}
 function extendClasses(a,raw=a){
  // Capture raw fields before normalizing: starter() intentionally passes the same object.
@@ -48,7 +45,6 @@ function extendClasses(a,raw=a){
 }
 addSaveStep('classes',{start:function(prior){const a=prior;a.skills={};a.costumes=[];a.costumeLevels={};a.classId=null;a.classVersion=2;return extendClasses(a)},load:function(prior,data){return extendClasses(prior,data||{})}});
 function rememberClass(){if(!s?.classId)return;s.classLoadouts[s.classId]={slots:[...s.slots],wear:s.wear}}
-function unlockClassSkills(){if(!s?.classId)return;classSkillIds().forEach((k,i)=>{if(s.maxStage>=CLASS_GATES[i]){s.skills[k]=s.skills[k]||1;if(s.slots[i]===-1&&!s.slots.includes(k))s.slots[i]=k}})}
 function cancelCombatAnimation(){combatSerial++;classAttackTimers.forEach(clearTimeout);classAttackTimers=[];combatBusyUntil=0;const h=$('heroActor');if(h){h.dataset.motion='idle';h.style.setProperty('--frame-x','0%')}const layer=$('classFx');if(layer)layer.innerHTML=''}
 function chooseClass(id){
  const i=classIndex(id);if(i<0||s.classId||dungeonRun||forgeBusy||wheelBusy)return false;
@@ -58,12 +54,13 @@ function chooseClass(id){
  s.auto=s.autoBeforeClass!==false;delete s.autoBeforeClass;cooldowns=[0,0,0,0];
  heroCurrentHp=Math.min(health(),Math.max(1,health()*Math.max(0,Math.min(1,hpRatio))));selectedCostume=s.wear;classPreview=id;classPreviewTier=0;dismissPopup();navigate('home');paint();save();showClassOnboarding();notice('전용 무기 지급 · 별철 '+WEAPON_START_IRON+'개');return true;
 }
-const beforeClassPower=power,beforeClassHealth=health,beforeClassCrit=criticalChance,beforeClassSpeed=attackSpeed,beforeClassDamage=skillDamage;
-power=function(){return Math.floor(beforeClassPower()*(s.classId==='warrior'?1.08:1))};
-health=function(){return Math.floor(beforeClassHealth()*(s.classId==='paladin'?1.2:1))};
-criticalChance=function(){return Math.min(.68,beforeClassCrit()+(s.classId==='shadow'?.08:0))};
-attackSpeed=function(){return beforeClassSpeed()*(s.classId==='archer'?1.12:1)};
-skillDamage=function(k,...args){if(!SKILL_RULES[k])return 0;return Math.ceil(beforeClassDamage(k,...args)*(s.classId==='mage'?1.1:1))};
+power=actionLayer('power','professions',power,prev=>function(){return Math.floor(prev()*(s.classId==='warrior'?1.08:1))});
+health=actionLayer('health','professions',health,prev=>function(){return Math.floor(prev()*(s.classId==='paladin'?1.2:1))});
+criticalChance=actionLayer('criticalChance','professions',criticalChance,prev=>function(){return Math.min(.68,prev()+(s.classId==='shadow'?.08:0))});
+// combat-balance.js reads the speed before the archer bonus.
+const beforeClassSpeed=attackSpeed;
+attackSpeed=actionLayer('attackSpeed','professions',attackSpeed,prev=>function(){return prev()*(s.classId==='archer'?1.12:1)});
+skillDamage=actionLayer('skillDamage','professions',skillDamage,prev=>function(k,...args){if(!SKILL_RULES[k])return 0;return Math.ceil(prev(k,...args)*(s.classId==='mage'?1.1:1))});
 // Idle artwork head position in battlefield cqw, measured from the feet baseline.
 // Includes the sprite's transparent padding and class scale, so health does not float
 // above shorter silhouettes or cover taller prestige costumes.
@@ -72,8 +69,8 @@ const DISPLAY_FOOT_ANCHORS={"warrior":[[-45.37,-97.12],[-45.53,-96.82],[-46.17,-
 function displayFootStyle(id,rank){const a=DISPLAY_FOOT_ANCHORS[id][rank];return `--foot-x:${a[0]}%;--foot-y:${a[1]}%`}
 function classAtlas(id,rank){const prestige=rank>=4;return {image:'var(--atlas-'+id+(prestige?'-prestige':'')+')',size:prestige?'400% 200%':'400% 400%',scale:id==='mage'?1.28:id==='shadow'?1.31:1,y:prestige?(rank-4)*100:rank*100/3}}
 function classSprite(id,rank=0,extra=''){const c=CLASSES[Math.max(0,classIndex(id))];rank=Math.max(0,Math.min(5,rank));const a=classAtlas(c.id,rank);return `<div class="class-sprite ${extra}" style="--class-atlas:${a.image};--atlas-size:${a.size};--rank-y:${a.y}%;--sprite-scale:${a.scale};${displayFootStyle(c.id,rank)}" role="img" aria-label="${c.name} ${CLASS_RANKS[rank]} 스킨"></div>`}
-costumeSprite=function(i,extra=''){i=Number.isInteger(i)&&i>=0&&i<30?i:0;return classSprite(CLASSES[Math.floor(i/OUTFIT_STRIDE)].id,i%OUTFIT_STRIDE,'paperdoll costume-sprite costume-'+i+' '+extra)};
-paintHeroCostume=function(){if(!s)return;const hero=$('heroActor'),c=currentClass(),rank=s.wear%OUTFIT_STRIDE,a=classAtlas(c.id,rank);hero.classList.remove('dressed-hero','attacking');hero.classList.add('class-hero');hero.dataset.profession=c.id;hero.dataset.costume=String(s.wear);hero.style.setProperty('--class-atlas',a.image);hero.style.setProperty('--atlas-size',a.size);hero.style.setProperty('--rank-y',a.y+'%');hero.style.setProperty('--sprite-scale',a.scale);$('battle').style.setProperty('--hero-health-height',CLASS_HEALTH_ANCHORS[c.id][rank]+'cqw');hero.style.filter='drop-shadow(0 7px 5px #1119)';hero.setAttribute('aria-label',c.name+' · '+COSTUME_NAMES[s.wear])};
+function costumeSprite(i,extra=''){i=Number.isInteger(i)&&i>=0&&i<30?i:0;return classSprite(CLASSES[Math.floor(i/OUTFIT_STRIDE)].id,i%OUTFIT_STRIDE,'paperdoll costume-sprite costume-'+i+' '+extra)}
+function paintHeroCostume(){if(!s)return;const hero=$('heroActor'),c=currentClass(),rank=s.wear%OUTFIT_STRIDE,a=classAtlas(c.id,rank);hero.classList.remove('dressed-hero','attacking');hero.classList.add('class-hero');hero.dataset.profession=c.id;hero.dataset.costume=String(s.wear);hero.style.setProperty('--class-atlas',a.image);hero.style.setProperty('--atlas-size',a.size);hero.style.setProperty('--rank-y',a.y+'%');hero.style.setProperty('--sprite-scale',a.scale);$('battle').style.setProperty('--hero-health-height',CLASS_HEALTH_ANCHORS[c.id][rank]+'cqw');hero.style.filter='drop-shadow(0 7px 5px #1119)';hero.setAttribute('aria-label',c.name+' · '+COSTUME_NAMES[s.wear])}
 const classArtCache=new Map();
 function warmClassArt(id){if(classIndex(id)<0||typeof Image==='undefined'||typeof getComputedStyle==='undefined')return;for(const key of ['icons-'+id,'vfx-'+id,'atlas-'+id+'-prestige']){if(classArtCache.has(key))continue;const value=getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim(),match=/^url\(["']?(.*?)["']?\)$/.exec(value);if(match){const img=new Image();img.src=match[1];classArtCache.set(key,img)}}}
 function previewClass(id){if(nameBusy||s.classId||classIndex(id)<0)return;pendingClassChoice='';classPreview=id;classPreviewTier=0;warmClassArt(id);if(!s.classId)showClassOnboarding(true);else renderScreen(false)}
@@ -99,38 +96,19 @@ function classPicker(initial=false){
  return header+choices+hero+action;
 }
 function showClassOnboarding(force=false){const layer=$('classOnboarding');if(!layer)return;if(s.classId){if(!layer.hidden){layer.hidden=true;document.querySelectorAll('[data-class-blocked]').forEach(el=>{el.inert=false;el.removeAttribute('data-class-blocked')})}return}if(!force&&!layer.hidden&&layer.innerHTML)return;layer.innerHTML='<div class="class-onboarding-inner">'+classPicker(true)+'</div>';layer.hidden=false;if(layer.parentElement)for(const el of layer.parentElement.children)if(el!==layer&&!el.inert&&el.tagName!=='SCRIPT'){el.inert=true;el.setAttribute('data-class-blocked','true')}hydrateArt(layer);layer.querySelector('.class-selector .selected')?.focus()}
-const beforeClassCharacter=characterScreen;
-characterScreen=function(){if(screenTab==='class')return classPicker();return beforeClassCharacter()};
+characterScreen=actionLayer('characterScreen','professions',characterScreen,prev=>function(){if(screenTab==='class')return classPicker();return prev()});
 navigate=actionLayer('navigate','professions',navigate,prev=>function(page,sub){if(page==='character'&&(!sub||sub==='class'))classPreview=s.classId||'warrior';if(page==='character'&&sub==='costume')selectedCostume=s.wear;return prev(page,sub)});
-costumeSets=function(){return CLASSES.map((c,i)=>({name:c.name+' 스킨',ids:[i*OUTFIT_STRIDE+1,i*OUTFIT_STRIDE+2,i*OUTFIT_STRIDE+3],complete:[1,2,3].every(r=>s.costumes.includes(i*OUTFIT_STRIDE+r))}))};
-selectCostume=function(i){if(!classOutfitIds().includes(i))return false;selectedCostume=i;renderScreen(false);return true};
-changeCostume=function(d){const ids=classOutfitIds(),i=ids.indexOf(selectedCostume);selectCostume(ids[(i+d+ids.length)%ids.length])};
-wear=function(i){if(!s.classId||!s.costumes.includes(i)||!classOutfitIds().includes(i))return false;s.wear=i;rememberClass();paint();save();return true};
-costumeScreen=function(){const c=currentClass(),ids=classOutfitIds();if(!ids.includes(selectedCostume))selectedCostume=s.wear;const i=selectedCostume,owned=s.costumes.includes(i),eventWorn=eventSkinEquipped();return `<div class="wardrobe-heading"><span>${c.name}의 스킨 목록</span><button onclick="navigate('character','class')">직업 정보 <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button></div><div class="wardrobe-stage tier-${i%OUTFIT_STRIDE}"><div class="wardrobe-stars"></div><div class="wardrobe-pedestal"></div>${costumeSprite(i)}<button class="wardrobe-prev" onclick="changeCostume(-1)" aria-label="이전 스킨"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark></button><button class="wardrobe-next" onclick="changeCostume(1)" aria-label="다음 스킨"><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button><span class="wardrobe-rarity">${CLASS_RANKS[i%OUTFIT_STRIDE]} · ${owned?'Lv.'+s.costumeLevels[i]:'미보유 미리보기'}</span></div><div class="wardrobe-title"><h2>${COSTUME_NAMES[i]}</h2><p>${c.role} · ${CLASS_RANKS[i%OUTFIT_STRIDE]} 스킨</p><small>스킨을 바꿔도 직업과 전용 스킬은 유지됩니다.</small></div><div class="action-row">${button(!eventWorn&&s.wear===i?'<ui-mark data-shape=check aria-hidden=true></ui-mark> 착용 중':owned?'이 스킨 착용':'미보유',`wear(${i})`,!owned||!eventWorn&&s.wear===i)}${button('스킨 룰렛',"navigate('shop','costumes')",false,true)}</div><div class="wardrobe-grid class-wardrobe">${ids.map(j=>`<button class="wardrobe-card ${j===i?'selected':''} ${!eventWorn&&s.wear===j?'worn':''} ${s.costumes.includes(j)?'owned':'unowned'}" onclick="selectCostume(${j})" aria-pressed="${j===i}">${costumeSprite(j)}<strong>${COSTUME_NAMES[j]}</strong><small>${CLASS_RANKS[j%OUTFIT_STRIDE]} · ${!eventWorn&&s.wear===j?'착용 중':s.costumes.includes(j)?'보유':'미보유'}</small></button>`).join('')}</div><div class="wardrobe-collection"><span>모든 직업 스킨 <b>${s.costumes.length} / 30</b></span></div><p class="small">현재 직업 스킨만 등장하며, 중복은 별 강화에 사용합니다.</p>`};
-costumeRoulette=function(){return `<div class="summary-strip"><b>${currentClass().name} 전용 스킨</b><span>6등급 · 직업별 6종</span></div><div class="resource-note">${art('rouletteCoin')}룰렛 코인 <b>${s.rouletteCoins}</b>${art('gem')}<b>${num(s.gems)}</b></div><div class="roulette-wheel"><div class="wheel-runes"><ui-mark data-shape=spark aria-hidden=true></ui-mark></div>${costumeSprite(s.wear)}</div><div class="costume-pity"><span>전설 이상 확정 <b>${100-s.rolls%100}회</b></span><span>천상 확정 <b>${500-s.rolls%500}회</b></span></div><div class="action-row">${button('1회 · 다이아 300','spinCostume(1)',s.gems<300,true)}${button('10회 · 다이아 2,700','spinCostume(10)',s.gems<2700)}</div><div class="action-row">${button('코인 1개','spinCostume(1,true)',s.rouletteCoins<1,true)}${button('코인 10개','spinCostume(10,true)',s.rouletteCoins<10,true)}</div><div class="probability-summary six-ranks">${CLASS_RANKS.map((r,i)=>`<span>${r} <b>${COSTUME_RATES[i]}%</b></span>`).join('')}</div><p class="small">현재 직업 전용. 100회마다 전설 이상, 500회마다 천상 확정. 누적 횟수는 직업 공통이며 중복은 별 강화에 사용합니다.</p><div class="action-row">${button('보유 스킨',"navigate('character','costume')",false,true)}</div>`};
 function skillArt(k){if(!CLASS_SKILLS[k])return art('skills');const c=CLASSES[Math.floor(k/4)],slot=k%4;return `<span class="skill-sigil skill-painted" style="--sigil-color:${c.color};--skill-atlas:var(--icons-${c.id});--icon-x:${slot%2*100}%;--icon-y:${Math.floor(slot/2)*100}%" aria-hidden="true"></span>`}
 function skillLock(){return '<span class="skill-lock" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14V9a6 6 0 0 1 12 0v5"/><rect x="6" y="14" width="20" height="15" rx="3"/><path d="M16 20v4"/></svg></span>'}
-const beforeClassArt=art;
-art=function(name,cls=''){const match=/^s(\d+)$/.exec(name);return match&&CLASS_SKILLS[+match[1]]?skillArt(+match[1]):beforeClassArt(name,cls)};
-const beforeClassSkillLevel=skillLevel;
-skillLevel=function(k,max=false){if(!skillUnlocked(k)){notice('현재 직업과 해금 스테이지를 확인하세요');return false}beforeClassSkillLevel(k,max);return true};
-levelAllSkills=function(maximum=false){let count=0;for(let r=0;r<(maximum?100:1);r++){let done=0;for(const k of classSkillIds()){if(skillUnlocked(k)&&s.skills[k]&&s.skills[k]<100&&s.shards>=skillCost(k)){s.shards-=skillCost(k);s.skills[k]++;done++;count++}}if(!done)break}s.daily.upgrades=(s.daily.upgrades||0)+count;paint();save();if(!count)notice('강화 가능한 스킬이 없습니다')};
-const beforeClassSetSlot=setSlot;
-setSlot=function(slot,k){if(!Number.isInteger(slot)||slot<0||slot>3||!skillUnlocked(k))return false;beforeClassSetSlot(slot,k);rememberClass();save();return true};
-slotSkill=function(k){if(!skillUnlocked(k)||!s.skills[k]){notice('아직 사용할 수 없는 스킬입니다');return}openMenu('slot',k)};
-autoEquipSkills=function(){unlockClassSkills();s.slots=classSkillIds().map((k,i)=>slotOpen(i)&&skillUnlocked(k)?k:-1);rememberClass();paint();save()};
-summonRates=function(){return `<p class="small">${currentClass().name} 전용 스킬만 소환됩니다. 미해금 스킬은 보관되며 STAGE 10·30에 사용할 수 있습니다.</p><div class="effect-table">${classSkillIds().map((k,i)=>`<div><span>${SK[k][0]}</span><b>${[35,35,25,5][i]}%</b></div>`).join('')}</div>`};
-EXTRA_POPUPS.summonRates=['직업 스킬 소환 확률',summonRates];
-skillsScreen=function(){if(screenTab==='summon')return `<div class="summary-strip">${currentClass().name} 전용 스킬 소환</div>`+summonScreen('skills');unlockClassSkills();return `<div class="class-skill-heading"><div><h2>${currentClass().name}</h2></div><button class="muted-button" onclick="navigate('character','class')">직업 정보</button></div><p class="small">${currentClass().passive} · 스킬 3·4는 STAGE 10·30에 해금</p><div class="skill-equipped">${s.slots.map((k,i)=>`<button onclick="${k>=0?`openMenu('skillDetail',${k})`:"notice('STAGE 10·30에서 해금됩니다')"}">${k>=0?skillArt(k):skillLock()}<span class="slot-number">${i+1}</span><small>${k>=0?SK[k][0]:'STAGE '+CLASS_GATES[i]}</small></button>`).join('')}</div><div class="resource-note">${art('shard')}스킬 조각 <b>${num(s.shards)}</b></div><div class="class-skill-list">${classSkillIds().map((k,i)=>`<button class="class-skill-card ${skillUnlocked(k)?'':'locked'}" onclick="openMenu('skillDetail',${k})">${skillArt(k)}<span><strong>${SK[k][0]} <em>${s.skills[k]?'Lv.'+s.skills[k]:''}</em></strong><small>${CLASS_SKILLS[k][5]}</small><b>${skillUnlocked(k)?'재사용 '+SKILL_RULES[k].cd+'초 · '+SKILL_RULES[k].hits+'회 타격':'STAGE '+CLASS_GATES[i]+' 해금'}</b></span><i><ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></i></button>`).join('')}</div><div class="action-row">${button('추천 장착','autoEquipSkills()',false,true)}${button('일괄 강화','levelAllSkills(false)')}${button('최대 강화','levelAllSkills(true)',false,true)}</div>`};
-skillPopup=function(){const k=Number(tab),r=SKILL_RULES[k];if(!r)return '<p>스킬을 찾을 수 없습니다.</p>';const lv=s.skills[k]||0,ready=skillUnlocked(k);return `<div class="popup-hero class-skill-detail">${skillArt(k)}<div class="badge">${CLASSES[Math.floor(k/4)].name} 전용</div><h3>${SK[k][0]} · Lv.${lv}</h3><p>${CLASS_SKILLS[k][5]}</p></div><div class="effect-table"><div><span>총 피해 · ${r.hits}회 타격</span><b>${compact(skillDamage(k))}</b></div><div><span>재사용 대기</span><b>${r.cd}초</b></div><div><span>해금</span><b>STAGE ${CLASS_GATES[k%4]}</b></div><div><span>강화 재료</span><b>조각 ${s.shards} / ${skillCost(k)}</b></div></div><div class="action-row">${button('강화',`skillLevel(${k})`,!ready||lv>=100||s.shards<skillCost(k))}${button('슬롯에 장착',`slotSkill(${k})`,!ready||!lv,true)}</div>`};
-paintSkillButtons=function(){$('skillbuttons').innerHTML=s.slots.map((k,i)=>`<button class="${!slotOpen(i)||k<0?'locked':''}" onclick="cast(${i})" aria-label="${k<0?'STAGE '+CLASS_GATES[i]+' 해금':SK[k][0]}">${k<0?skillLock():skillArt(k)}<small id="cool${i}" style="display:${cooldowns[i]>0?'grid':'none'}">${Math.ceil(cooldowns[i])}</small><em>${i+1}</em><span class="battle-skill-name">${k<0?'잠김':SK[k][0]}</span></button>`).join('')};
-const beforeClassPaint=paint,beforeClassBattle=paintBattle,beforeClassSave=save;
-paint=function(){if(s?.classId)unlockClassSkills();beforeClassPaint();if(s){paintHeroCostume();showClassOnboarding()}};
-paintBattle=function(){beforeClassBattle();if(s)paintHeroCostume()};
-save=function(){rememberClass();recordPower();beforeClassSave()};
-const beforeClassIdentity=identityPane,beforeClassStats=statsPane;
-identityPane=function(){return `<button class="class-profile-link" onclick="navigate('character','class')"><span>${currentClass().name} · ${currentClass().role}</span><b>직업 정보 <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></b></button>`+beforeClassIdentity()};
-statsPane=function(){return `<div class="class-profile-stat"><b>${currentClass().name}</b><span>${currentClass().passive}</span></div>`+beforeClassStats()};
+art=actionLayer('art','professions',art,prev=>function(name,cls=''){const match=/^s(\d+)$/.exec(name);return match&&CLASS_SKILLS[+match[1]]?skillArt(+match[1]):prev(name,cls)});
+skillLevel=actionLayer('skillLevel','professions',skillLevel,prev=>function(k,max=false){if(!skillUnlocked(k)){notice('현재 직업과 해금 스테이지를 확인하세요');return false}prev(k,max);return true});
+function levelAllSkills(maximum=false){let count=0;for(let r=0;r<(maximum?100:1);r++){let done=0;for(const k of classSkillIds()){if(skillUnlocked(k)&&s.skills[k]&&s.skills[k]<100&&s.shards>=skillCost(k)){s.shards-=skillCost(k);s.skills[k]++;done++;count++}}if(!done)break}s.daily.upgrades=(s.daily.upgrades||0)+count;paint();save();if(!count)notice('강화 가능한 스킬이 없습니다')}
+
+paint=actionLayer('paint','professions',paint,prev=>function(){if(s?.classId)unlockClassSkills();prev();if(s){paintHeroCostume();showClassOnboarding()}});
+paintBattle=actionLayer('paintBattle','professions',paintBattle,prev=>function(){prev();if(s)paintHeroCostume()});
+save=actionLayer('save','professions',save,prev=>function(){rememberClass();recordPower();prev()});
+identityPane=actionLayer('identityPane','professions',identityPane,prev=>function(){return `<button class="class-profile-link" onclick="navigate('character','class')"><span>${currentClass().name} · ${currentClass().role}</span><b>직업 정보 <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></b></button>`+prev()});
+statsPane=actionLayer('statsPane','professions',statsPane,prev=>function(){return `<div class="class-profile-stat"><b>${currentClass().name}</b><span>${currentClass().passive}</span></div>`+prev()});
 
 function motionAllowed(){return s.effects&&!s.powerSaving&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
 function combatEncounter(){return {save:s,run:dungeonRun,stage:s.stage,count:s.battleCount||0,bosses:dungeonRun?.bosses||0}}
@@ -162,28 +140,13 @@ function spawnClassFx(effect,big=false,phase='impact',skillId=-1,echo=false,fact
  node.style.setProperty('--flight-x',target.x-source.x+'px');node.style.setProperty('--flight-y',target.y-source.y+'px');
  node.innerHTML=phase==='charge'||echo?'<i class="painted-vfx-frame"></i>':'<i class="painted-vfx-frame frame-peak"></i><i class="painted-vfx-frame frame-spread"></i><i class="painted-vfx-frame frame-decay"></i>';layer.appendChild(node);setTimeout(()=>node.remove(),(phase==='charge'?285:echo?260:700)*factor);while(layer.children.length>6)layer.firstElementChild.remove();
 }
-function combatImpact(d,crit,e,token,effect,big,skillId=-1,echo=false,factor=1){if(token!==combatSerial||!sameEncounter(e))return false;const mob=$('mobActor');if(motionAllowed()){mob.classList.remove('damaged');void mob.offsetWidth;mob.classList.add('damaged');setTimeout(()=>mob.classList.remove('damaged'),240*factor)}spawnClassFx(effect,big,'impact',skillId,echo,factor);playSound('impact',{effect,big,crit,echo,skillId});applyDamage(d,crit);paintBattle();return true}
-function performClassAttack(k=-1,automatic=false){
- if(!s.classId||Date.now()<combatBusyUntil)return false;
- const skill=k>=0,r=skill?SKILL_RULES[k]:null,effect=skill?r.effect:({warrior:'cleave',shadow:'cross',paladin:'holy',mage:'fire',archer:'arrow'}[s.classId]);
- const token=++combatSerial,encounter=combatEncounter(),crit=skill?false:Math.random()<criticalChance(),hits=r?.hits||1,total=skill?skillDamage(k):Math.max(1,Math.floor(power()*(.9+Math.random()*.2)*(crit?criticalDamageMultiplier():1))),factor=(skill?1:Math.max(.4,1/attackSpeed()))/s.speed;
- combatBusyUntil=Date.now()+Math.max(680,270+hits*70)*factor;classAttackTimers.forEach(clearTimeout);classAttackTimers=[];animateClassAttack(effect,token,factor);spawnClassFx(effect,skill,'charge',k,false,factor);playSound('swing',{effect,big:skill,skillId:k});
- if(skill&&!automatic)banner(SK[k][0]);
- for(let j=0;j<hits;j++){let applied=false;classAttackTimers.push(setTimeout(()=>{if(applied)return;applied=true;if(!combatImpact(Math.floor(total/hits)+(j<total%hits?1:0),crit,encounter,token,effect,skill,k,j>0,factor))return;if(j===0&&((s.classId==='paladin'&&k%4===1)||effect==='ice'))battleSlowUntil=Date.now()+4000;if(j===0&&effect==='heal'){heroCurrentHp=Math.min(health(),heroCurrentHp+health()*.15);paintBattle()}},(270+j*70)*factor))}
- return true;
-}
-hit=function(){return performClassAttack()};
-cast=function(i,automatic=false){if(!Number.isInteger(i)||i<0||i>3||!s.classId)return false;const k=s.slots[i];if(!slotOpen(i)||!skillUnlocked(k)||!s.skills[k]){if(!automatic)notice('스킬 해금과 장착 상태를 확인하세요');return false}if(cooldowns[i]>0){if(!automatic)notice('재사용 대기 '+Math.ceil(cooldowns[i])+'초');return false}if(!performClassAttack(k,automatic))return false;cooldowns[i]=SKILL_RULES[k].cd;paintCooldowns();return true};
-visualStrike=function(){animateClassAttack('cleave',combatSerial)};
-skillVisual=function(k){if(SKILL_RULES[k])spawnClassFx(SKILL_RULES[k].effect,true,'impact',k)};
-const beforeClassesReset=resetSave;
-resetSave=function(){cancelCombatAnimation();beforeClassesReset();classPreview='warrior';classPreviewTier=0;showClassOnboarding(true)};
-const beforeClassLoad=load;
-load=function(){cancelCombatAnimation();beforeClassLoad();unlockClassSkills();classPreview=s.classId||'warrior';classPreviewTier=0};
+function hit(){return performClassAttack()}
+function cast(i,automatic=false){if(!Number.isInteger(i)||i<0||i>3||!s.classId)return false;const k=s.slots[i];if(!slotOpen(i)||!skillUnlocked(k)||!s.skills[k]){if(!automatic)notice('스킬 해금과 장착 상태를 확인하세요');return false}if(cooldowns[i]>0){if(!automatic)notice('재사용 대기 '+Math.ceil(cooldowns[i])+'초');return false}if(!performClassAttack(k,automatic))return false;cooldowns[i]=SKILL_RULES[k].cd;paintCooldowns();return true}
+resetSave=actionLayer('resetSave','professions',resetSave,prev=>function(){cancelCombatAnimation();prev();classPreview='warrior';classPreviewTier=0;showClassOnboarding(true)});
+load=actionLayer('load','professions',load,prev=>function(){cancelCombatAnimation();prev();unlockClassSkills();classPreview=s.classId||'warrior';classPreviewTier=0});
 function initClassesCombat(){warmClassArt(s.classId||'warrior');unlockClassSkills();classPreview=s.classId||'warrior';showClassOnboarding();paint();save()}
 // A delayed impact belongs to one encounter and must never follow a reset or travel.
-const classBeforeTravel=travel,classBeforeRetry=retryBoss,classBeforeRetreat=retreatBoss,classBeforeTestReset=resetTestCombat;
-travel=function(d){cancelCombatAnimation();return classBeforeTravel(d)};
-retryBoss=function(){cancelCombatAnimation();return classBeforeRetry()};
-retreatBoss=function(){cancelCombatAnimation();return classBeforeRetreat()};
-resetTestCombat=function(){cancelCombatAnimation();return classBeforeTestReset()};
+travel=actionLayer('travel','professions',travel,prev=>function(d){cancelCombatAnimation();return prev(d)});
+retryBoss=actionLayer('retryBoss','professions',retryBoss,prev=>function(){cancelCombatAnimation();return prev()});
+retreatBoss=actionLayer('retreatBoss','professions',retreatBoss,prev=>function(){cancelCombatAnimation();return prev()});
+resetTestCombat=actionLayer('resetTestCombat','professions',resetTestCombat,prev=>function(){cancelCombatAnimation();return prev()});

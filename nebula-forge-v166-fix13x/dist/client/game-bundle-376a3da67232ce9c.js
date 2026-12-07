@@ -94,9 +94,9 @@ function rowWearStats(row,level=skinRowLevel(row)){
  if(row.event)return statAtStar(EVENT_EFFECTS[row.season].wear,level);
  return statAtStar(REGULAR_WEAR_STATS[row.tier],level);
 }
-const migrateBeforeSkinLevels=migrate;
-migrate=function(raw){
- const a=migrateBeforeSkinLevels(raw),levels=recordMap(raw?.skinUpgrades),copies=recordMap(raw?.skinCopies);
+// A new save has no skin levels yet; loading keeps only levels and copies for skins the save owns.
+addSaveStep('skin-levels',{start:function(prior){return prior},load:function(prior,raw){
+ const a=prior,levels=recordMap(raw?.skinUpgrades),copies=recordMap(raw?.skinCopies);
  const eligible=a.costumes.filter(key=>key%OUTFIT_STRIDE!==0).map(key=>({key,tier:key%OUTFIT_STRIDE}));
  for(const job of CLASSES)for(const season of Object.keys(EVENT_EFFECTS)){
   if(eventSkinOwned(a,job.id,season))eligible.push({event:true,job:job.id,season});
@@ -111,7 +111,7 @@ migrate=function(raw){
   }
  }
  return a;
-};
+}});
 function wornEventId(job=s?.classId){
  const event=s?.eventWear?.[job];
  return event && Object.hasOwn(EVENT_EFFECTS,event) && eventSkinOwned(s,job,event)?event:null;
@@ -154,7 +154,7 @@ function holdingOutfitStats(){
  for(const k of Object.keys(stats))stats[k]=Math.round(stats[k]*100)/100;
  holdingKey=key;holdingOwner=s;holdingLevels=s.skinUpgrades;holdingStats=stats;return stats;
 }
-costumeBonus=function(stat='attack'){return holdingOutfitStats()[stat]||0};
+function costumeBonus(stat='attack'){return holdingOutfitStats()[stat]||0}
 function costumeWearBonus(stat='attack'){return wornOutfitStats()[stat]||0}
 function armorPenetration(){
  return Math.min(1,(s.relics[5]||0)*.002+growthBonus(5)+setBonuses().penetration+costumeBonus('penetration')+costumeWearBonus('penetration')+petSpecial('penetration')+weaponEnhancementBonus('penetration')+skinBonus('penetration'));
@@ -230,26 +230,23 @@ function playerCombatStats(){const attack=power(),hp=health(),speed=attackSpeed(
 // fix13s: when gold is short the preview still shows the next level and its price, not "current -> current".
 function growthCombatPreview(i,count,offers){let p=growthPreview(i,count,offers);if(!p.count&&!p.capped){const at=s.stats[i]??1;p={...p,level:at+1,after:growthBonus(i,at+1),need:growthCostAt(i,at)}}const before=playerCombatStats(),level=s.stats[i];let after;try{s.stats[i]=p.level;after=playerCombatStats()}finally{s.stats[i]=level}return {p,before,after}}
 function playerMetric(value,digits=0){return digits?value.toLocaleString('ko-KR',{minimumFractionDigits:digits,maximumFractionDigits:digits}):num(Math.round(value))}
-growthScreen=function(){
+function growthScreen(){
  const v=playerCombatStats(),offers=STAT_NAMES.map((_,i)=>growthOffers(i));
  const available=GROWTH_BATCHES.filter(n=>offers.some(row=>row.has(n)));
  const selected=available.filter(n=>n<=s.growthBatch).pop();
- return `<section class="player-stat-overview growth-glance" aria-label="현재 전투 능력">${statReading('공격력',compact(v.attack))}${statReading('모험 평타 초당 피해',compact(v.dps))}${statReading('최대 체력',compact(v.hp))}${statReading('치명타 확률',(v.crit*100).toFixed(2)+'%')}${statReading('공격속도',v.speed.toFixed(2)+'×')}${statReading('골드 배율',v.gold.toFixed(2)+'×')}</section><div class="growth-batch-line"><span>기본 능력 강화</span><div class="batch-controls">${GROWTH_BATCHES.map(n=>`<button class="${selected===n?'active':''}" aria-pressed="${selected===n}" ${available.includes(n)?'':'disabled'} onclick="growthBatch(${n})">×${n}</button>`).join('')}</div></div>${STAT_NAMES.map((name,i)=>{const {p,before,after}=growthCombatPreview(i,undefined,offers[i]),key=i===0?'attack':i===5?'penetration':i===3?'hp':i===2?'gold':'dps',label=i===0?'최종 공격력':i===5?'최종 방어 관통력':i===3?'최대 체력':i===2?'골드 배율':'기대 피해 / 초',digits=i===5||i===2?2:i===3||i===0?0:1;return `<article class="growth-row growth-comparison"><span class="growth-stat-icon">${growthStatIcon(i)}</span><div><b>${termButton(({'체력':'최대 체력','골드 획득':'골드 배율'})[name]||name,name+' Lv.'+(s.stats[i]??1))}</b><span class="growth-values">${i===6?criticalDamageText(before.critDamage):growthPercent(i,p.before)} → <strong>${i===6?criticalDamageText(after.critDamage):growthPercent(i,p.after)}</strong></span><small>${growthStepHint(i)+(p.count>1?' · Lv.'+p.level:'')}${i===4?' · 확률 가산':''}</small></div>${button(p.capped?'최대 효과':p.count?p.count+'회 강화<small class="growth-cost">'+art('coin','growth-coin')+compact(p.cost)+'</small>':'골드 부족'+(p.need?'<small class="growth-cost">'+art('coin','growth-coin')+compact(p.need)+'</small>':''),`upgrade(${i},${p.count},${p.cost})`,!p.count,false,i===0?'growth':'')}<div class="growth-final"><span>${label}</span><b>${playerMetric(before[key],digits)} → ${playerMetric(after[key],digits)}${i===2?'×':i===5?'%':''}</b></div></article>`}).join('')}<details class="balance-help"><summary>성장 보너스 안내</summary><p>선택한 배수 안에서 가능한 50·10·1회 중 가장 큰 횟수만큼 강화합니다.</p><p>전투력은 모험 평타·장착 스킬의 예상 초당 피해에 생존 보너스(최대 5%)를 더합니다.</p><p>전투 능력은 Lv.25부터 강화 폭이 커집니다. 골드는 회당 +1%.</p><p>치명타 확률은 최대 60%(섀도우 68%)이며, 넘는 만큼은 치명타 피해로 더해집니다. 치명타 확률 강화는 Lv.100까지 가능합니다.</p><p>모험 평타 기본 피해는 Lv.50에 공격력의 4배, Lv.100에 6배입니다.</p></details>`};
+ return `<section class="player-stat-overview growth-glance" aria-label="현재 전투 능력">${statReading('공격력',compact(v.attack))}${statReading('모험 평타 초당 피해',compact(v.dps))}${statReading('최대 체력',compact(v.hp))}${statReading('치명타 확률',(v.crit*100).toFixed(2)+'%')}${statReading('공격속도',v.speed.toFixed(2)+'×')}${statReading('골드 배율',v.gold.toFixed(2)+'×')}</section><div class="growth-batch-line"><span>기본 능력 강화</span><div class="batch-controls">${GROWTH_BATCHES.map(n=>`<button class="${selected===n?'active':''}" aria-pressed="${selected===n}" ${available.includes(n)?'':'disabled'} onclick="growthBatch(${n})">×${n}</button>`).join('')}</div></div>${STAT_NAMES.map((name,i)=>{const {p,before,after}=growthCombatPreview(i,undefined,offers[i]),key=i===0?'attack':i===5?'penetration':i===3?'hp':i===2?'gold':'dps',label=i===0?'최종 공격력':i===5?'최종 방어 관통력':i===3?'최대 체력':i===2?'골드 배율':'기대 피해 / 초',digits=i===5||i===2?2:i===3||i===0?0:1;return `<article class="growth-row growth-comparison"><span class="growth-stat-icon">${growthStatIcon(i)}</span><div><b>${termButton(({'체력':'최대 체력','골드 획득':'골드 배율'})[name]||name,name+' Lv.'+(s.stats[i]??1))}</b><span class="growth-values">${i===6?criticalDamageText(before.critDamage):growthPercent(i,p.before)} → <strong>${i===6?criticalDamageText(after.critDamage):growthPercent(i,p.after)}</strong></span><small>${growthStepHint(i)+(p.count>1?' · Lv.'+p.level:'')}${i===4?' · 확률 가산':''}</small></div>${button(p.capped?'최대 효과':p.count?p.count+'회 강화<small class="growth-cost">'+art('coin','growth-coin')+compact(p.cost)+'</small>':'골드 부족'+(p.need?'<small class="growth-cost">'+art('coin','growth-coin')+compact(p.need)+'</small>':''),`upgrade(${i},${p.count},${p.cost})`,!p.count,false,i===0?'growth':'')}<div class="growth-final"><span>${label}</span><b>${playerMetric(before[key],digits)} → ${playerMetric(after[key],digits)}${i===2?'×':i===5?'%':''}</b></div></article>`}).join('')}<details class="balance-help"><summary>성장 보너스 안내</summary><p>선택한 배수 안에서 가능한 50·10·1회 중 가장 큰 횟수만큼 강화합니다.</p><p>전투력은 모험 평타·장착 스킬의 예상 초당 피해에 생존 보너스(최대 5%)를 더합니다.</p><p>전투 능력은 Lv.25부터 강화 폭이 커집니다. 골드는 회당 +1%.</p><p>치명타 확률은 최대 60%(섀도우 68%)이며, 넘는 만큼은 치명타 피해로 더해집니다. 치명타 확률 강화는 Lv.100까지 가능합니다.</p><p>모험 평타 기본 피해는 Lv.50에 공격력의 4배, Lv.100에 6배입니다.</p></details>`}
 
 
 // 07. Saving and safe preview before replacing a local adventure.
 let lastConfirmedSaveAt=0,pendingPlayerImport=null;
-const saveBeforeBackupExperience=save;
-save=function(){saveBeforeBackupExperience();if(storageOK)lastConfirmedSaveAt=s.last};
+save=actionLayer('save','player-experience',save,prev=>function(){prev();if(storageOK)lastConfirmedSaveAt=s.last});
 function playerDate(value){return Number.isFinite(value)&&value>0?new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'기록 없음'}
-const saveManagerBeforeExperience=saveManager;
-saveManager=function(){return `<div class="backup-times"><p><span>기기에 마지막 저장</span><b>${playerDate(lastConfirmedSaveAt||s.last)}</b></p><p><span>마지막 파일 내보내기</span><b>${playerDate(s.backupInfo?.exportedAt)}</b></p><small>한국 시간 · 백업 파일은 다운로드 목록에서 확인하세요.</small></div>`+saveManagerBeforeExperience()};
-EXTRA_POPUPS.saveManager=['저장 · 백업 관리',saveManager];
-exportSave=function(){
+saveManager=actionLayer('saveManager','player-experience',saveManager,prev=>function(){return `<div class="backup-times"><p><span>기기에 마지막 저장</span><b>${playerDate(lastConfirmedSaveAt||s.last)}</b></p><p><span>마지막 파일 내보내기</span><b>${playerDate(s.backupInfo?.exportedAt)}</b></p><small>한국 시간 · 백업 파일은 다운로드 목록에서 확인하세요.</small></div>`+prev()});
+function exportSave(){
  if(testSession){notice('테스트 저장본은 내보낼 수 없습니다');return false}
  const previous=s.backupInfo;s.backupInfo={...recordMap(previous),exportedAt:Date.now(),reminderSeen:true};
  let url;try{save();url=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='성운의모루_저장_'+new Date().toISOString().slice(0,10)+'.json';a.click();notice('저장 파일 내보내기를 요청했습니다');if(view==='saveManager')render();return true}catch(e){s.backupInfo=previous;save();notice('파일을 내보내지 못했습니다. 다시 시도하세요');return false}finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),1000)}
-};
+}
 function playerSaveSummary(a){return `<dl class="import-summary"><div><dt>기사</dt><dd>${safeText(a.nickname||'성운기사')}</dd></div><div><dt>진행</dt><dd>Lv.${a.level} · ${stageText(a.stage)}</dd></div><div><dt>재화</dt><dd>골드 ${num(a.gold)}<br>다이아 ${num(a.gems)} · 성운석 ${num(a.ore)}</dd></div><div><dt>파일 저장 시각</dt><dd>${playerDate(a.last)}</dd></div></dl>`}
 function stagePlayerImport(raw){
  if(testSession||dungeonRun||forgeBusy||resultAction)throw Error('진행 중인 도전·제작·소환 또는 테스트가 끝난 뒤 가져오세요');
@@ -289,34 +286,16 @@ EXTRA_POPUPS.playerImport=['저장 기록 비교',playerImportPopup];
 
 // 02. Optional guided first adventure, with completion tied to real game state.
 function freshJourney(status='offer'){return {version:1,status,step:0,attacks:0,skills:0}}
-const starterBeforeJourney=starter,migrateBeforeJourney=migrate;
-starter=function(){const a=starterBeforeJourney();a.journey=freshJourney();return a};
-migrate=function(raw){const a=migrateBeforeJourney(raw),j=recordMap(raw?.journey);a.journey={version:1,status:['offer','active','paused','done','idle'].includes(j.status)?j.status:'idle',step:Math.max(0,Math.min(6,Math.floor(Number(j.step)||0))),attacks:Math.max(0,Math.min(100,Number(j.attacks)||0)),skills:Math.max(0,Math.min(100,Number(j.skills)||0))};if(a.journey.step===6)a.journey.status='done';a.backupInfo=recordMap(raw?.backupInfo);return a};
+addSaveStep('journey',{start:function(prior){const a=prior;a.journey=freshJourney();return a},load:function(prior,raw){const a=prior,j=recordMap(raw?.journey);a.journey={version:1,status:['offer','active','paused','done','idle'].includes(j.status)?j.status:'idle',step:Math.max(0,Math.min(6,Math.floor(Number(j.step)||0))),attacks:Math.max(0,Math.min(100,Number(j.attacks)||0)),skills:Math.max(0,Math.min(100,Number(j.skills)||0))};if(a.journey.step===6)a.journey.status='done';a.backupInfo=recordMap(raw?.backupInfo);return a}});
 function journeyState(){return s.journey||(s.journey=freshJourney('idle'))}
-const JOURNEY_STEPS=[
- {title:'나의 직업 고르기',text:'전투 방식을 살펴보고 첫 직업을 확정하세요. 직업은 확정 후 고정됩니다.',done:()=>!!s.classId,go:()=>navigate('character','class'),target:'캐릭터 · 직업'},
- {title:'첫 전투 경험하기',text:'일반 공격이나 자동 전투로 몬스터를 처치하세요.',done:()=>journeyState().attacks>0,go:()=>navigate('home'),target:'모험 · 일반 공격'},
- {title:'모루에서 장비 만들기',text:'성운석으로 장비를 제작하세요. 자동 장착을 켜면 더 좋은 장비로 교체합니다.',done:()=>s.crafted>0,go:()=>navigate('forge','craft'),target:'모루 · 장비 제작'},
- {title:'내 장비 확인하기',text:'장비를 비교하고 장착하세요. 자동 장착도 인정됩니다.',done:()=>Object.keys(s.equipped).length>0,go:()=>navigate('character','equipment'),target:'캐릭터 · 장비'},
- {title:'능력을 한 번 강화하기',text:'강화 비용과 효과를 비교하고 원하는 능력을 올리세요.',done:()=>s.stats.some(n=>n>1),go:()=>navigate('character','growth'),target:'캐릭터 · 성장'},
- {title:'스킬로 강하게 공격하기',text:'모험 하단의 스킬을 사용하세요. 자동 발동도 인정됩니다.',done:()=>journeyState().skills>0,go:()=>navigate('home'),target:'모험 · 스킬 버튼'}
-];
-function startPlayerJourney(){const j=journeyState();if(j.status==='done'){s.journey=freshJourney('active')}else j.status='active';save();openMenu('playerJourney')}
-function pausePlayerJourney(){journeyState().status='paused';save();closeMenu();paint();notice('언제든 설정에서 모험 안내를 이어 볼 수 있습니다')}
-function skipPlayerJourney(){journeyState().status='idle';save();closeMenu();paint()}
-function nextPlayerJourney(){const j=journeyState(),step=JOURNEY_STEPS[j.step];if(j.status!=='active'||!step?.done())return false;j.step++;if(j.step>=JOURNEY_STEPS.length)j.status='done';save();paint();if(j.status==='done'&&view!=='playerJourney')openMenu('playerJourney');return true}
-function goPlayerJourney(){const j=journeyState();if(j.status!=='active')return;if(j.step>=JOURNEY_STEPS.length)return;JOURNEY_STEPS[j.step].go();paintJourneyPanel()}
-function playerJourneyPopup(){const j=journeyState();if(j.status==='done')return `<section class="journey-card"><h3>첫 모험 준비 완료</h3><p>STAGE 10·30에서 스킬 슬롯이 열립니다. 메인 퀘스트를 따라 진행하세요.</p><button class="gold-button" onclick="navigate('home')">모험 계속하기</button><button class="muted-button" onclick="startPlayerJourney()">처음부터 다시 보기</button></section>`;const step=JOURNEY_STEPS[j.step]||JOURNEY_STEPS[0];return `<section class="journey-card"><small>첫 모험 안내 · ${j.step+1} / ${JOURNEY_STEPS.length}</small><h3>${step.title}</h3><p>${step.text}</p><small>${step.target}</small><div class="action-row">${button(step.done()?(j.step===5?'안내 마치기':'다음 단계'):'완료 후 다음 단계','nextPlayerJourney()',!step.done())}<button class="gold-button purple" onclick="goPlayerJourney()">해보러 가기</button></div><button class="muted-button" onclick="pausePlayerJourney()">나중에 이어하기</button><button class="muted-button" onclick="skipPlayerJourney()">건너뛰기</button></section><p class="small">완료는 자동 반영됩니다. 멈춘 안내는 설정에서 이어갈 수 있습니다.</p>`}
-EXTRA_POPUPS.playerJourney=['첫 모험 안내',playerJourneyPopup];
-const dashboardBeforeJourney=paintDashboard;
+
 renderScreen=actionLayer('renderScreen','player-experience',renderScreen,prev=>function(keep=true){prev(keep);paintJourneyPanel()});
-paintDashboard=function(){dashboardBeforeJourney();paintJourneyPanel()};
-const damageBeforeJourney=applyDamage;
-applyDamage=function(...args){const r=damageBeforeJourney(...args);if(s&&journeyState().status==='active'&&!s.journey.attacks){s.journey.attacks=1;paintJourneyPanel()}return r};
-const castBeforeJourney=cast;
-cast=function(i,...args){const before=cooldowns[i];const r=castBeforeJourney(i,...args);if(s&&journeyState().status==='active'&&!s.journey.skills&&cooldowns[i]>before){s.journey.skills=1;paintJourneyPanel()}return r};
-const newbieBeforeJourney=eventPopup;
-eventPopup=function(){return `<div class="tidy-line"><span>7대 미션 · 기간 제한 없음</span><button class="gold-button purple" onclick="startPlayerJourney()">첫 모험 안내</button></div>`+newbieBeforeJourney()};
+// guided-ui.js paints the plain dashboard (without the journey panel) through this.
+const dashboardBeforeJourney=paintDashboard;
+paintDashboard=actionLayer('paintDashboard','player-experience',paintDashboard,prev=>function(){prev();paintJourneyPanel()});
+applyDamage=actionLayer('applyDamage','player-experience',applyDamage,prev=>function(...args){const r=prev(...args);if(s&&journeyState().status==='active'&&!s.journey.attacks){s.journey.attacks=1;paintJourneyPanel()}return r});
+cast=actionLayer('cast','player-experience',cast,prev=>function(i,...args){const before=cooldowns[i];const r=prev(i,...args);if(s&&journeyState().status==='active'&&!s.journey.skills&&cooldowns[i]>before){s.journey.skills=1;paintJourneyPanel()}return r});
+eventPopup=actionLayer('eventPopup','player-experience',eventPopup,prev=>function(){return `<div class="tidy-line"><span>7대 미션 · 기간 제한 없음</span><button class="gold-button purple" onclick="startPlayerJourney()">첫 모험 안내</button></div>`+prev()});
 // Use the original period counters and claim ledgers for saves from either mission list.
 const SEASON_MISSIONS={
  daily:[
@@ -368,12 +347,9 @@ function seasonMissionRows(kind){
   return {key,name,goal,points,target,coins:kind==='daily'&&base?5:0,value,claimed,ledger,priority:missionPriority(value,goal,claimed)};
  }).sort((a,b)=>a.priority-b.priority);
 }
-const resetBeforePlayerPass=resetDay;
-resetDay=function(){resetBeforePlayerPass();if(s){playerPassState();adventureBook()}};
-const castBeforePlayerPass=cast;
-cast=function(...args){const ok=castBeforePlayerPass(...args);if(ok)recordPlayerActivity('skill');return ok};
-const finishBeforePlayerPass=finishDungeon;
-finishDungeon=function(win){const run=dungeonRun,result=finishBeforePlayerPass(win);if(run&&win&&run.mode==='daily'){recordPlayerActivity('dungeon');save()}return result};
+resetDay=actionLayer('resetDay','player-experience',resetDay,prev=>function(){prev();if(s){playerPassState();adventureBook()}});
+cast=actionLayer('cast','player-experience-2',cast,prev=>function(...args){const ok=prev(...args);if(ok)recordPlayerActivity('skill');return ok});
+finishDungeon=actionLayer('finishDungeon','player-experience',finishDungeon,prev=>function(win){const run=dungeonRun,result=prev(win);if(run&&win&&run.mode==='daily'){recordPlayerActivity('dungeon');save()}return result});
 const commandBeforePlayerPass=LocalOnlineService.command;
 LocalOnlineService.command=function(type,payload={}){const r=commandBeforePlayerPass.call(this,type,payload);if(r.ok){if(type==='donate')recordWheelGoal('guild');const key={arena:'arena',raid:'worldBoss',donate:'guild'}[type];if(key){recordPlayerActivity(key);save()}}return r};
 function featureForMission(target){
@@ -403,16 +379,12 @@ function playerResetTime(kind,now=Date.now()){
  if(kind==='season')return passSeasonEnd();
  return nextGameReset(kind,now);
 }
-resetCountdown=function(kind='daily',now=Date.now()){const total=Math.max(0,Math.ceil((playerResetTime(kind,now)-now)/1000));return (total>=86400?Math.floor(total/86400)+'일 ':'')+[Math.floor(total%86400/3600),Math.floor(total%3600/60),total%60].map(n=>String(n).padStart(2,'0')).join(':')};
+function resetCountdown(kind='daily',now=Date.now()){const total=Math.max(0,Math.ceil((playerResetTime(kind,now)-now)/1000));return (total>=86400?Math.floor(total/86400)+'일 ':'')+[Math.floor(total%86400/3600),Math.floor(total%3600/60),total%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function playerResetBanner(kind){const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'기기 시간',rule={daily:'매일 00:00 · 기기 시간',weekly:'매주 월요일 00:00 · 기기 시간',online:'매일 09:00 · 한국 시간',season:'28일 시즌 · 한국 시간'}[kind];return `<aside class="player-reset"><div><b>${rule}</b><small>${kind==='daily'||kind==='weekly'?safeText(zone)+' · ':''}다음 초기화 ${playerDate(playerResetTime(kind))} (한국)</small></div><strong data-reset-clock="${kind}">${resetCountdown(kind)}</strong></aside>`}
-const questsBeforeClocks=questsPopup;
-questsPopup=function(){return (tab==='daily'?playerResetBanner('daily'):'')+questsBeforeClocks()};
 
 // 04. Currency acquisition retains the originating shop, tab and scroll position.
 function acquireHavenCoin(kind){if(kind==='raid'){openMenu('raidComing');return true}const destination={guild:'guild',arena:'arena',worldBoss:'raid'}[kind];if(!destination)return false;if(kind==='guild')guildSection='missions';openMenu('online',destination);return true}
-const onlineBeforeCurrencyGuide=onlinePopup;
-onlinePopup=function(){const returning=popupStack.some(p=>p.view==='havenShop');return (returning?'<button class="haven-return" onclick="returnToHavenShop()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 교환하던 성운의 상점으로</button>':'')+playerResetBanner('online')+onlineBeforeCurrencyGuide()};
-EXTRA_POPUPS.online=['거점 콘텐츠',onlinePopup];
+onlinePopup=actionLayer('onlinePopup','player-experience',onlinePopup,prev=>function(){const returning=popupStack.some(p=>p.view==='havenShop');return (returning?'<button class="haven-return" onclick="returnToHavenShop()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 교환하던 성운의 상점으로</button>':'')+playerResetBanner('online')+prev()});
 function returnToHavenShop(){const i=popupStack.map(p=>p.view).lastIndexOf('havenShop');if(i<0)return false;popupStack.splice(i+1);closeMenu();return true}
 // The Nebula Shop itself is drawn in shop-shelf.js.
 
@@ -421,28 +393,25 @@ function returnToHavenShop(){const i=popupStack.map(p=>p.view).lastIndexOf('have
 const CLEAN_DISPLAY_PORTRAITS={"warrior-event":{"x":0.50071,"y":0.9382,"height":0.77344,"span":0.5625},"shadow-event":{"x":0.5,"y":0.9375,"height":0.81445,"span":0.82422},"paladin-event":{"x":0.50041,"y":0.9366,"height":0.79102,"span":0.50586},"mage-event":{"x":0.5,"y":0.9375,"height":0.87695,"span":0.50195},"archer-event":{"x":0.5,"y":0.93706,"height":0.80469,"span":0.51953},"archer-4":{"x":0.4815,"y":0.9414,"height":0.9091,"span":0.6527},"archer-5":{"x":0.4946,"y":0.9426,"height":0.9067,"span":0.8138}};
 const DISPLAY_SILHOUETTES={"warrior": [[0.8881, 0.6261], [0.8822, 0.6229], [0.8849, 0.6101], [0.8917, 0.818], [0.9165, 0.6812], [0.9144, 0.8098]], "shadow": [[0.6901, 0.6932], [0.6847, 0.69], [0.6959, 0.706], [0.6816, 0.6902], [0.6411, 0.6285], [0.6397, 0.6344]], "paladin": [[0.8914, 0.6614], [0.8758, 0.6582], [0.885, 0.6773], [0.8758, 0.6795], [0.9233, 0.7449], [0.9144, 0.7426]], "mage": [[0.6741, 0.4793], [0.6865, 0.4989], [0.6516, 0.5342], [0.6719, 0.5959], [0.7313, 0.6738], [0.7027, 0.7088]], "archer": [[0.9042, 0.6475], [0.9045, 0.6358], [0.9202, 0.6965], [0.9045, 0.7924], [0.9278, 0.6143], [0.9189, 0.8623]]};
 function playerPortraitStyle(id,rank){const key=id+'-'+(rank===6?'event':rank),clean=CLEAN_DISPLAY_PORTRAITS[key],size=clean?[clean.height,clean.span]:DISPLAY_SILHOUETTES[id][rank];return `--display-height:${size[0]};--display-span:${Math.max(.7,size[1])};--display-body:${id==='shadow'?'170px':'200px'};`+(clean?`--class-atlas:url('./assets/portraits/${key}.webp?v=${id==='archer'?142:134}');--atlas-size:100% 100%;--rank-y:0%;--sprite-scale:1;--foot-x:${-clean.x*100}%;--foot-y:${-clean.y*100}%;`:'')}
-const classSpriteBeforePortraits=classSprite;
-classSprite=function(id,rank=0,extra=''){const c=CLASSES[Math.max(0,classIndex(id))],r=Math.max(0,Math.min(5,rank));return classSpriteBeforePortraits(c.id,r,extra).replace(' role="img"',` data-display-class="${c.id}" data-display-rank="${r}" role="img"`).replace(/style="([^"]*)"/,(_,style)=>`style="${style};${playerPortraitStyle(c.id,r)}"`)};
-const eventSpriteBeforePortraits=eventCostumeSprite;
-eventCostumeSprite=function(id=s.classId,extra=''){const c=CLASSES[Math.max(0,classIndex(id))];return eventSpriteBeforePortraits(c.id,extra).replace(/style="([^"]*)"/,(_,style)=>`style="${style};${playerPortraitStyle(c.id,6)}"`)};
+classSprite=actionLayer('classSprite','player-experience',classSprite,prev=>function(id,rank=0,extra=''){const c=CLASSES[Math.max(0,classIndex(id))],r=Math.max(0,Math.min(5,rank));return prev(c.id,r,extra).replace(' role="img"',` data-display-class="${c.id}" data-display-rank="${r}" role="img"`).replace(/style="([^"]*)"/,(_,style)=>`style="${style};${playerPortraitStyle(c.id,r)}"`)});
+eventCostumeSprite=actionLayer('eventCostumeSprite','player-experience',eventCostumeSprite,prev=>function(id=s.classId,extra=''){const c=CLASSES[Math.max(0,classIndex(id))];return prev(c.id,extra).replace(/style="([^"]*)"/,(_,style)=>`style="${style};${playerPortraitStyle(c.id,6)}"`)});
 // The portrait element replaces the atlas, so static menus never retain the costume's painted weapon.
 function withPlayerWeaponPortrait(markup,job,rank){
  const still=weaponPortraitMarkup(job,rank);
  return still?markup.replace(' role="img"',' data-weapon-outfit role="img"').replace('</div>',still+'</div>'):markup;
 }
-const classPortraitBeforeWeapons=classSprite,eventPortraitBeforeWeapons=eventCostumeSprite;
-classSprite=function(id,rank=0,extra='',showPlayerWeapon=true){
- const markup=classPortraitBeforeWeapons(id,rank,extra);
+classSprite=actionLayer('classSprite','player-experience-2',classSprite,prev=>function(id,rank=0,extra='',showPlayerWeapon=true){
+ const markup=prev(id,rank,extra);
  return showPlayerWeapon?withPlayerWeaponPortrait(markup,id,rank):markup;
-};
-eventCostumeSprite=function(id=s.classId,extra='',season=activeOutfitEventId()){
+});
+eventCostumeSprite=actionLayer('eventCostumeSprite','player-experience-2',eventCostumeSprite,prev=>function(id=s.classId,extra='',season=activeOutfitEventId()){
  if(season===SEASON_TWO_ID){
   const job=CLASSES[Math.max(0,classIndex(id))].id;
   const markup='<div class="class-sprite paperdoll costume-sprite event-costume-sprite '+extra+'" data-event-profession="'+job+'" style="--display-height:.91;--display-span:.9;--display-body:200px;--class-atlas:'+hairVolume.background(seasonTwoArt(job,'display'),job+'-season2','still')+';--atlas-size:100% 100%;--rank-y:0%;--sprite-scale:1;--foot-x:-50%;--foot-y:-94%" role="img" aria-label="'+eventCostumeName(job,season)+'"></div>';
   return withPlayerWeaponPortrait(markup,job,'season2');
  }
- return withPlayerWeaponPortrait(eventPortraitBeforeWeapons(id,extra),id,'event');
-};
+ return withPlayerWeaponPortrait(prev(id,extra),id,'event');
+});
 
 ;
 /* ./art-metadata.js */
@@ -496,77 +465,67 @@ function paintStageBossHUD(now=Date.now()){
  clock.classList.toggle('urgent',seconds<=10);
  clock.setAttribute('aria-label','보스 제한시간 '+seconds+'초 남음');
 }
-const paintBattleBeforeBossClock=paintBattle;
-paintBattle=function(){paintBattleBeforeBossClock();stageBossTick()};
-const retreatBeforeBossClock=retreatBoss;
-retreatBoss=function(reason='defeated'){
+paintBattle=actionLayer('paintBattle','boss-and-art',paintBattle,prev=>function(){prev();stageBossTick()});
+retreatBoss=actionLayer('retreatBoss','boss-and-art',retreatBoss,prev=>function(reason='defeated'){
  if(stageBossResolving||!stageBossActive())return false;
  stageBossResolving=true;
  const defeated=s.stage;
  s.campaignCleared=Math.max(s.campaignCleared||0,defeated-1);
  tacticsState().encounter=null;
  s.stageBossAttempt=null;
- try{retreatBeforeBossClock()}finally{stageBossResolving=false}
+ try{prev()}finally{stageBossResolving=false}
  s.lastStageBossFailure={stage:defeated,reason,at:Date.now()};save();
  const message=reason==='timeout'?'제한시간 30초 초과':'캐릭터 체력 소진';
  banner('보스 도전 실패 · '+message);
  offerDefeatHelp(defeated,true);
  paintStageBossHUD();return true;
-};
-const retryBeforeBossClock=retryBoss;
-retryBoss=function(){
+});
+retryBoss=actionLayer('retryBoss','boss-and-art',retryBoss,prev=>function(){
  if(dungeonRun||!s.classId)return false;
  if(stageBossActive()){notice('이미 보스에 도전 중입니다');return false}
  if(!canChallengeStageBoss())return false;
  s.stageKills=0;tacticsState().encounter=null;
  s.maxStage=Math.max(s.maxStage,s.stage+1);s.stageBossAttempt=null;
- retryBeforeBossClock();stageBossTick();return true;
-};
-const damageBeforeBossClock=applyDamage;
-applyDamage=function(...args){
+ prev();stageBossTick();return true;
+});
+applyDamage=actionLayer('applyDamage','boss-and-art',applyDamage,prev=>function(...args){
  if(stageBossActive()&&!stageBossTick())return false;
- const result=damageBeforeBossClock(...args);
+ const result=prev(...args);
  stageBossTick();return result;
-};
-const attackBeforeBossClock=performClassAttack;
-performClassAttack=function(...args){if(stageBossActive()&&!stageBossTick())return false;return attackBeforeBossClock(...args)};
-const expansionBeforeBossClock=initExpansion;
-initExpansion=function(){
- expansionBeforeBossClock();
+});
+initExpansion=actionLayer('initExpansion','boss-and-art',initExpansion,prev=>function(){
+ prev();
  const retry=$('retryBoss');
  retry.innerHTML='<img src="./assets/boss-challenge.webp" alt=""><span>지역 보스</span><strong>도전 터치</strong>';
  const clock=document.createElement('div');clock.id='stageBossClock';clock.className='stage-boss-clock';clock.setAttribute('role','timer');
  clock.innerHTML='<i id="stageBossTimeFill" aria-hidden="true"></i><em id="stageBossSeconds" aria-hidden="true">30</em>';
  $('battle').appendChild(clock);stageBossTick();
  document.addEventListener('visibilitychange',()=>stageBossTick());
-};
+});
 
 // Individually bounded pet images avoid atlas cell bleed and rounded-corner clipping.
-petArt=function(i,cls='',scene='menu'){
+function petArt(i,cls='',scene='menu'){
  const id=Number.isInteger(+i)&&COMPANIONS[+i]?+i:0;
  const folder=scene==='battle'?'pets':'court-art/pets';
  return `<img class="art companion-art pet-image ${cls}" src="./assets/${folder}/companion-${id}.webp" width="320" height="320" alt="${COMPANIONS[id][0]}" decoding="async">`;
-};
+}
 
 // Shared new artwork for selection, wardrobe, rewards and the four combat poses.
 function matureArtURL(key,combat=false){
  const revision=key.startsWith('archer-')?142:combat&&(key==='mage-1'||key==='mage-2')?135:134;
  return './assets/proportions/'+key+(combat?'-combat':'')+'.webp?v='+revision;
 }
-const atlasBeforeMatureArt=classAtlas;
-classAtlas=function(id,rank){
+classAtlas=actionLayer('classAtlas','boss-and-art',classAtlas,prev=>function(id,rank){
  const key=id+'-'+rank;
- return MATURE_ART[key]?{image:hairVolume.background(matureArtURL(key,true),key,'strip'),size:'400% 100%',scale:1,y:0}:atlasBeforeMatureArt(id,rank);
-};
-const portraitBeforeMatureArt=playerPortraitStyle;
-playerPortraitStyle=function(id,rank){
+ return MATURE_ART[key]?{image:hairVolume.background(matureArtURL(key,true),key,'strip'),size:'400% 100%',scale:1,y:0}:prev(id,rank);
+});
+playerPortraitStyle=actionLayer('playerPortraitStyle','boss-and-art',playerPortraitStyle,prev=>function(id,rank){
  const key=id+'-'+(rank===6?'event':rank),a=MATURE_ART[key];
- if(!a)return portraitBeforeMatureArt(id,rank);
+ if(!a)return prev(id,rank);
  return `--display-height:${a.height};--display-span:${Math.max(.7,a.span)};--display-body:${id==='shadow'?'165px':'200px'};--class-atlas:${hairVolume.background(matureArtURL(key),key,'still')};--atlas-size:100% 100%;--rank-y:0%;--sprite-scale:1;--foot-x:${-a.x*100}%;--foot-y:${-a.y*100}%;`;
-};
-const heroBeforeMatureArt=paintHeroCostume;
-paintHeroCostume=function(){
- heroBeforeMatureArt();
+});
+paintHeroCostume=actionLayer('paintHeroCostume','boss-and-art',paintHeroCostume,prev=>function(){
+ prev();
  if(outfitRigRank()==='season2'){
   const hero=$('heroActor');hero.style.setProperty('--class-atlas',hairVolume.background(seasonTwoArt(s.classId,'combat'),s.classId+'-season2','strip'));
   hero.style.setProperty('--atlas-size','400% 100%');hero.style.setProperty('--rank-y','0%');hero.style.setProperty('--sprite-scale',1);return;
@@ -577,7 +536,7 @@ paintHeroCostume=function(){
  hero.style.setProperty('--class-atlas',hairVolume.background(matureArtURL(key,true),key,'strip'));
  hero.style.setProperty('--atlas-size','400% 100%');hero.style.setProperty('--rank-y','0%');hero.style.setProperty('--sprite-scale',1);
  $('battle').style.setProperty('--hero-health-height',(a.height*34.3+1.5)+'cqw');
-};
+});
 CLASSES[4].outfits[3]=COSTUME_NAMES[27]='월광 별자리의 사수';
 CLASSES[4].outfits[5]=COSTUME_NAMES[29]='왕실의 명궁';
 

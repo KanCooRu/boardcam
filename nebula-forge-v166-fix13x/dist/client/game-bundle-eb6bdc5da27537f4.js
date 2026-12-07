@@ -833,10 +833,33 @@ const actorMotion=(()=>{
   return [.5+dx*Math.cos(angle)-dy*Math.sin(angle),.963+dx*Math.sin(angle)+dy*Math.cos(angle)];
  }
  function targetMoving(node){const slot=slots.get(node?.id);return !!(slot?.contact||slot?.prep||slot?.distanceX)}
- return {init,sync,advanceWave,targetMark,canvas:node=>{const slot=slots.get(node.id);return slot?.last>=0&&!slot.canvas?.hidden?slot.canvas:null},refreshAppearance,measure,attack,contact,hurt,hitStop,planMelee,emitter,monsterMuzzle,towerMuzzle,isArmed:node=>Object.hasOwn(bladeTips,node?.dataset?.tacticArt),body:node=>slots.get(node?.id)?.body,suspend,targetMoving,heroFrame:skinMotion.heroFrame,swordAngle:skinMotion.swordAngle,stats:()=>({...stats,cache:cache.size,active:[...slots.values()].filter(v=>v.key&&v.last>=0).length})};
+ // Pictures a run will need (its background and each wave's monster), fetched and decoded before they are shown.
+ // A picture first met on screen paints empty until it arrives, which on phones reads as the field flashing at the
+ // entrance and again at every new wave. The pictures are held in a short list of their own, apart from the cache
+ // above, so warming never pushes out a sheet that is on screen.
+ const warmed=new Map();
+ function warmURL(url){
+  if(!url||warmed.has(url)||typeof Image==='undefined')return;
+  const image=new Image();image.decoding='async';image.onload=()=>{if(image.decode)image.decode().catch(()=>{})};image.src=url;warmed.set(url,image);
+  while(warmed.size>16)warmed.delete(warmed.keys().next().value);
+ }
+ function cssURL(name){const m=/url\(\s*['"]?([^'")]+)/.exec(getComputedStyle(document.documentElement).getPropertyValue(name));return m?m[1]:''}
+ // One encounter (the object encounterFor returns): its field and its monster.
+ function warmFoe(e){
+  if(!e)return;
+  if(e.background)warmURL(cssURL('--'+e.background));
+  if(e.art&&(fullBody(e.art)||e.art==='creature_0_0'))warmURL('./assets/enemy-motion/rest/'+e.art+'.webp');
+  if(e.art&&enemyRegistration[e.art]&&motionAllowed())warmURL('./assets/enemy-motion/'+e.art+'.webp');
+  if(e.boss&&Number.isInteger(e.region))bossTechniques.preload(e.region);
+ }
+ // Every wave of a run (run.phases), or its first encounter when it has no waves.
+ function warmEncounter(run){
+  const waves=Array.isArray(run?.phases)?run.phases.length:1;
+  for(let phase=0;phase<waves;phase++){let e=null;try{e=encounterFor(s.stage,{...run,phase})}catch{}warmFoe(e)}
+ }
+ return {warmFoe,warmEncounter,init,sync,advanceWave,targetMark,canvas:node=>{const slot=slots.get(node.id);return slot?.last>=0&&!slot.canvas?.hidden?slot.canvas:null},refreshAppearance,measure,attack,contact,hurt,hitStop,planMelee,emitter,monsterMuzzle,towerMuzzle,isArmed:node=>Object.hasOwn(bladeTips,node?.dataset?.tacticArt),body:node=>slots.get(node?.id)?.body,suspend,targetMoving,heroFrame:skinMotion.heroFrame,swordAngle:skinMotion.swordAngle,stats:()=>({...stats,cache:cache.size,active:[...slots.values()].filter(v=>v.key&&v.last>=0).length})};
 })();
-const initBeforeActorMotion=initClassesCombat;
-initClassesCombat=function(){initBeforeActorMotion();actorMotion.init()};
+initClassesCombat=actionLayer('initClassesCombat','actor-motion',initClassesCombat,prev=>function(){prev();actorMotion.init()});
 
 ;
 /* ./adventure-orders.js */
@@ -986,7 +1009,7 @@ function renderOrder(row,claim,goTo,daily=false){
  return `<article class="order-row ${row.ready?'completed':''}">${row.reward?lootIcon(row.reward):art(row.icon,'guild-task-icon')}<div><strong>${row.title}</strong>${progressGauge(row.title,row.value,row.goal)}${row.reward&&Object.keys(row.reward).length>1?'<small class="order-payout">'+orderRewardText(row.reward)+'</small>':''}</div><button${daily&&row.ready&&!row.claimed?' data-guide="claim"':''} class="${row.ready&&claim&&!row.claimed?'gold-button':'muted-button'}" ${row.claimed||!action?'disabled':`onclick="${action}"`}>${label}</button></article>`;
 }
 function adventureMissionList(kind){
- return orderChestStrip(kind)+`<div class="order-reset"><span>임무 보상 수령 시 +${activityPerOrder[kind]}</span><span>초기화 <time data-reset-clock="${kind}">${resetCountdown(kind)}</time></span></div>`+orderRows(kind).map(row=>renderOrder(row,`claimAdventure('${kind}','${row.id}')`,key=>`playerMissionGo('${orderMetrics[key][1]}')`,kind==='daily')).join('');
+ return orderChestStrip(kind)+`<div class="order-reset"><span>임무 보상 수령 시 +${activityPerOrder[kind]}</span><span>${kind==='weekly'?'매주 월':'매일'} 0시(한국) 초기화 <time data-reset-clock="${kind}">${resetCountdown(kind)}</time></span></div>`+orderRows(kind).map(row=>renderOrder(row,`claimAdventure('${kind}','${row.id}')`,key=>`playerMissionGo('${orderMetrics[key][1]}')`,kind==='daily')).join('');
 }
 function forgeDailyOrders(){
  const daily=orderRows('daily');
@@ -1026,22 +1049,27 @@ function objectiveRow({title, icon, value, goal, reward='', action, done=false, 
   <button class="${ready&&!disabled?'gold-button':'muted-button'}" ${disabled?'disabled':`onclick="${handler}"`}>${label}</button></article>`;
 }
 
-missionList=adventureMissionList;
-dailyClaim=key=>claimAdventure('daily',key);
-weeklyClaim=key=>claimAdventure('weekly',key);
+function missionList(kind){return adventureMissionList(kind)}
+// Rows sort ready-first, so after a claim in the 임무 popup the next reward to take is at the top. Server claims
+// answer later, so wait for the result and scroll only when the reward was paid.
+function scrollQuestsTopAfter(result){Promise.resolve(result).then(paid=>{if(paid&&view==='quests'){const el=$('content');if(el)el.scrollTop=0}},()=>{});return result}
+claimAdventure=actionLayer('claimAdventure','mission-ui',claimAdventure,prev=>function(kind,id){return scrollQuestsTopAfter(prev(kind,id))});
+claimAchievement=actionLayer('claimAchievement','mission-ui',claimAchievement,prev=>function(i){return scrollQuestsTopAfter(prev(i))});
+function dailyClaim(key){return claimAdventure('daily',key)}
+function weeklyClaim(key){return claimAdventure('weekly',key)}
 
-mainQuestPopup=function(){
+function mainQuestPopup(){
  const q=Q[s.quest];
  if(!q)return '<p class="empty-state">모든 성장 임무를 완료했습니다.</p>';
  const [value,goal]=questProgress(s.quest),reward=growthQuestReward(s.quest);
  return `<div class="objective-heading"><h3>성장 임무</h3><span>${s.quest+1} / ${Q.length}</span></div>`+
  objectiveRow({title:q[0],icon:RESOURCE_ART[Object.keys(reward)[0]],value,goal,reward:orderRewardText(reward),claim:'claimQuest('+s.quest+')',action:'questDestination()'});
-};
+}
 
 const achievementGoals={kills:['몬스터 처치','equipment',"navigate('home')"],cleared:['누적 스테이지 클리어','quests',"navigate('home')"],stage:['최고 스테이지','quests',"navigate('home')"],
  craft:['장비 제작','forgeIcon',"navigate('forge','craft')"],collection:['장비 도감 수집','collection',"navigate('character','collection')"],
  plus:['장비 강화 단계','equipment',"navigate('character','equipment')"]};
-achievementsPopup=function(){
+function achievementsPopup(){
  const rows=ACTIVE_ACHIEVEMENT_IDS.map(i=>{
   const [type,title,goal,gems]=ACHIEVEMENTS[i];
   const [task,icon,action]=achievementGoals[type];
@@ -1054,19 +1082,19 @@ achievementsPopup=function(){
   reward:(target?stageText(target)+' 지역 보스 · ':'')+'다이아 '+NIGHTMARE_TOUR_GEMS+(nightmareTourPaidToday()?' · 오늘 수령 완료':' · 하루 1회'),claim:'claimNightmareTour()',action:'visitNightmareTour()'
  }):'';
  return circuit+rows.map(objectiveRow).join('');
-};
+}
 
 function showMissionTab(key){
  missionTab=key;render();$('content').scrollTop=0;
 }
 function openMissions(key='daily'){missionTab=key;openMenu('quests')}
-questsPopup=function(){
+function questsPopup(){
  const panes=[['daily','일일'],['weekly','주간'],['main','성장'],['achievements','업적']];
  const links=missionTab==='achievements'?button('칭호',"openMenu('titles')",false,true):'';
  return `<nav class="mission-tabs" aria-label="임무 종류">${panes.map(([id,name])=>`<button aria-pressed="${missionTab===id}" onclick="showMissionTab('${id}')">${name}${rewardDot('quests:'+id)}</button>`).join('')}</nav>`+
  (missionTab==='main'?mainQuestPopup():missionTab==='achievements'?achievementsPopup():missionList(missionTab))+
  (links?'<div class="mission-links">'+links+'</div>':'');
-};
+}
 EXTRA_POPUPS.quests=['임무',questsPopup];
 
 const guildOrders=[
@@ -1123,7 +1151,7 @@ function setGuildSection(key){
  if(!['overview','missions','members'].includes(key))return;
  guildSection=key;render();$('content').scrollTop=0;
 };
-onlineGuildUI=function(o){
+function onlineGuildUI(o){
  if(!o.guild)return `<div class="guild-join"><div class="guild-sign">${art('guildHall')}<div><h3>별빛 기사단</h3><span>공개 길드</span></div></div>
  ${button('가입하기',"changeChatGuild('join','별빛 기사단')")}
  <label for="guildName">길드 이름</label><div><input id="guildName" data-live-input="true" maxlength="12" autocomplete="off" placeholder="길드 이름 (1~12자)" value="${safeText(onlineGuildDraft)}" oninput="onlineGuildDraft=this.value">${button('가입',"changeChatGuild('join',$('guildName').value)")}${button('창설',"changeChatGuild('create',$('guildName').value)",false,true)}</div></div>`;
@@ -1137,14 +1165,12 @@ onlineGuildUI=function(o){
  <section class="notice-slip"><div><b>길드 공지</b>${g.role==='leader'?button('수정','openGuildNotice()',false,true):''}</div><p>${safeText(communityRecords.guildNotice(o.guild))}</p></section>
  <section class="guild-giving"><div><strong>길드 기부</strong><small>500골드 → 길드 코인 20</small></div>${button(o.daily.donated?'기부 완료':s.gold<500?'골드 부족':'기부',"onlineAct('donate')",o.daily.donated||s.gold<500)}</section>
  <div class="guild-foot"><span>보유 코인 <b>${num(o.guildCoins)}</b></span><button onclick="openMenu('guildLeave')">길드 탈퇴</button></div>`;
-};
-const nonGuildOnline=onlinePopup;
-onlinePopup=function(){
- if(tab==='arena'||tab==='raid')return nonGuildOnline();
+}
+onlinePopup=actionLayer('onlinePopup','mission-ui',onlinePopup,prev=>function(){
+ if(tab==='arena'||tab==='raid')return prev();
  const back=popupStack.some(p=>p.view==='havenShop')?'<button class="haven-return" onclick="returnToHavenShop()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 성운의 상점</button>':'';
  return back+onlineGuildUI(OnlineService.snapshot());
-};
-EXTRA_POPUPS.online=[()=>({arena:'아레나',raid:'월드보스'}[tab]||'길드'),onlinePopup];
+});
 
 GAME_NOTICES.unshift({id:'guild-missions-menu-v18',date:'2026.11.10',tag:'모험',title:'길드와 임무 개편',body:'길드 임무 다섯 가지 중 세 가지를 달성하면 보상을 받습니다. 모험 화면의 임무에서 일일 목표와 선택 임무의 진행도를 확인하세요. 랭킹은 전체 메뉴에서 열 수 있습니다.'});
 
@@ -1302,8 +1328,7 @@ const guildHall=(()=>{
  };
 })();
 {
- const practiceGuildUI=onlineGuildUI;
- onlineGuildUI=function(o){return guildHall.render(()=>practiceGuildUI(o))};
+  onlineGuildUI=actionLayer('onlineGuildUI','guild-hall',onlineGuildUI,prev=>function(o){return guildHall.render(()=>prev(o))});
 }
 
 // fix13s: read the guild once after sign-in so its level bonus and dots are right before the guild screen is opened.
@@ -1446,9 +1471,7 @@ function normalizeGearSlots(state,raw={}){
  addForgeExperience(state,0);
  return state;
 }
-const starterBeforeGearSlots=starter,migrateBeforeGearSlots=migrate;
-starter=function(){return normalizeGearSlots(starterBeforeGearSlots())};
-migrate=function(raw){return normalizeGearSlots(migrateBeforeGearSlots(raw),raw)};
+addSaveStep('gear-slots',{start:function(prior){return normalizeGearSlots(prior)},load:function(prior,raw){return normalizeGearSlots(prior,raw)}});
 
 function gearEnhancement(item){
  return item.p===0?item.plus:(s?.gearSlotLevels?.[item.p]??0);
@@ -2353,13 +2376,11 @@ const worldBoss = (() => {
  return {payWorldReceipt,rewardForReceipt:(attempt,damage)=>bundle(attempt,damage).rewards,lootForReceipt:(attempt,damage)=>bundle(attempt,damage),captureForTrial,replayTrial,autoTrial,lobby,ranking,rewards,rewardTab,settleOutstanding,start,settle,sweep,use,toggle,close,stay,confirmExit,last,inBattle:()=>!!run};
 })();
 
-const priorWorldBossPopup=onlinePopup;
-onlinePopup=function(){
- if(tab!=='raid')return priorWorldBossPopup();
+onlinePopup=actionLayer('onlinePopup','world-boss',onlinePopup,prev=>function(){
+ if(tab!=='raid')return prev();
  const shop=popupStack.some(p=>p.view==='havenShop');
  return (shop?'<button class="haven-return" onclick="returnToHavenShop()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 교환하던 성운의 상점으로</button>':'')+onlineRaidUI(OnlineService.snapshot());
-};
-EXTRA_POPUPS.online=[()=>({arena:'아레나',raid:'월드보스'}[tab]||'길드'),onlinePopup];
+});
 EXTRA_POPUPS.wbRanks=['피해 순위',worldBoss.ranking];
 EXTRA_POPUPS.wbRewards=['보상 내역',worldBoss.rewards];
 
@@ -2432,9 +2453,7 @@ function initializeWeapons(a,raw={}){
  delete a.weaponSkinVersion;a.weaponVersion=1;
  return a;
 }
-const starterBeforeWeapons=starter, migrateBeforeWeapons=migrate;
-starter=function(){return initializeWeapons(starterBeforeWeapons())};
-migrate=function(raw){return initializeWeapons(migrateBeforeWeapons(raw),raw||{})};
+addSaveStep('weapons',{start:function(prior){return initializeWeapons(prior)},load:function(prior,raw){return initializeWeapons(prior,raw||{})}});
 function currentWeapon(){return s?.weapons?.[s.classId||'warrior']}
 function weaponAttack(w,at=w.plus){
  const base=12*GRADE_MULT[w.grade]*(1+w.inheritedPlus*.2)*(w.master?MASTERWORK_MULTIPLIER:1);
@@ -2453,17 +2472,14 @@ function signatureItem(){
  const w=currentWeapon();if(!w)return null;
  return {id:'signature_'+(s.classId||'warrior'),signature:true,p:0,set:null,r:Math.max(w.grade,weaponGrade(w.plus)),plus:w.plus,locked:true};
 }
-const equippedBeforeWeapons=equippedItem,valueBeforeWeapons=gearValue;
-equippedItem=function(p){return Number(p)===0&&s?.weapons?signatureItem():equippedBeforeWeapons(p)};
-gearValue=function(g){return g?.signature?weaponAttack(currentWeapon()):valueBeforeWeapons(g)};
+equippedItem=actionLayer('equippedItem','weapon-forge',equippedItem,prev=>function(p){return Number(p)===0&&s?.weapons?signatureItem():prev(p)});
+gearValue=actionLayer('gearValue','weapon-forge',gearValue,prev=>function(g){return g?.signature?weaponAttack(currentWeapon()):prev(g)});
 function weaponModifier(key){return 1+(currentWeapon()?.runes?.[key]||0)*WEAPON_ELEMENTS[key].step/100}
-const powerBeforeWeaponSkin=power,healthBeforeWeaponSkin=health,critBeforeWeaponSkin=criticalChance,speedBeforeWeaponSkin=attackSpeed;
-power=function(){const base=Math.floor(powerBeforeWeaponSkin()*(1+skinBonus('attack')));return Math.floor(base*(1+trialMod('attack')))};
-health=function(){return Math.floor(healthBeforeWeaponSkin()*(1+skinBonus('health')))};
-criticalChance=function(){return Math.min(1,Math.min(.6+(s.classId==='shadow'?.08:0),critBeforeWeaponSkin()+skinBonus('critical'))+trialMod('crit'))};
-attackSpeed=function(){return speedBeforeWeaponSkin()*(1+skinBonus('speed'))*(1+trialMod('speed'))};
-const skillBeforeWeapons=skillDamage;
-skillDamage=function(...args){const base=Math.ceil(skillBeforeWeapons(...args)*weaponModifier('fire')*(1+skinBonus('skill')));return Math.ceil(base*(1+trialMod('skillDamage')))};
+power=actionLayer('power','weapon-forge',power,prev=>function(){const base=Math.floor(prev()*(1+skinBonus('attack')));return Math.floor(base*(1+trialMod('attack')))});
+health=actionLayer('health','weapon-forge',health,prev=>function(){return Math.floor(prev()*(1+skinBonus('health')))});
+criticalChance=actionLayer('criticalChance','weapon-forge',criticalChance,prev=>function(){return Math.min(1,Math.min(.6+(s.classId==='shadow'?.08:0),prev()+skinBonus('critical'))+trialMod('crit'))});
+attackSpeed=actionLayer('attackSpeed','weapon-forge',attackSpeed,prev=>function(){return prev()*(1+skinBonus('speed'))*(1+trialMod('speed'))});
+skillDamage=actionLayer('skillDamage','weapon-forge',skillDamage,prev=>function(...args){const base=Math.ceil(prev(...args)*weaponModifier('fire')*(1+skinBonus('skill')));return Math.ceil(base*(1+trialMod('skillDamage')))});
 function gainWeaponXp(amount){
  const w=currentWeapon();if(!s.classId||!w||!weaponGoal(w)||amount<=0)return;
  w.xp=Math.min(2000000,w.xp+Math.floor(amount));
@@ -2481,8 +2497,7 @@ function promptWeaponIfReady(){
  w.seen=weaponRank(w)+1;save();
  notice('숙련 완료 · 모루의 무기 성장에서 속성을 부여하세요');
 }
-const rewardsClockBeforeWeapons=refreshRewardClocks;
-refreshRewardClocks=function(){rewardsClockBeforeWeapons();promptWeaponIfReady()};
+refreshRewardClocks=actionLayer('refreshRewardClocks','weapon-forge',refreshRewardClocks,prev=>function(){prev();promptWeaponIfReady()});
 // Star iron comes from daily content. Dismantling pays it only for legendary gear and above.
 const SALVAGE_IRON=[0,0,0,0,0,0,1,2,3,5,8];
 function salvageIron(g){return SALVAGE_IRON[g.r]||0}
@@ -2490,11 +2505,10 @@ RESOURCE_NAMES.starIron='별철';RESOURCE_ART.starIron='starIron';
 const FORGE_GUARD_ICON='./assets/reward-icons/forge-guard.webp';
 RESOURCE_NAMES.forgeGuards='파괴 방지권';
 RESOURCE_ART.forgeGuards='forgeGuards';
-const artBeforeWeapons=art;
-art=function(name,cls=''){
+art=actionLayer('art','weapon-forge',art,prev=>function(name,cls=''){
  if(name==='forgeGuards')return '<img class="art catalog-icon '+cls+'" data-icon="forgeGuards" src="'+FORGE_GUARD_ICON+'" width="40" height="40" alt="">';
- return artBeforeWeapons(name,cls);
-};
+ return prev(name,cls);
+});
 // Every weapon picture (codex, skin list, growth card, forge) uses the current weapon art. The old
 // toy-like ui-regalia/weapon-* icons were replaced by these and are no longer shipped.
 function weaponArtSource(job,skin){
@@ -2622,8 +2636,7 @@ function weaponScreen(){
  '<button class="'+(ready?'gold-button':'muted-button')+'" onclick="openWeaponRitual(\'weaponImbue\')">'+(ready?'속성 부여 가능':'속성 확인')+'</button></section>'+
  '<section class="weapon-panel"><div class="weapon-heading"><h3>강화 재료</h3><button class="muted-button" onclick="openMenu(\'weaponSupplies\')">획득처</button></div>'+materialRows()+'</section></section>';
 }
-const forgeBeforeWeapons=forgeScreen;
-forgeScreen=function(){return screenTab==='weapon'?weaponScreen():forgeBeforeWeapons()};
+forgeScreen=actionLayer('forgeScreen','weapon-forge',forgeScreen,prev=>function(){return screenTab==='weapon'?weaponScreen():prev()});
 function materialRows(cost){
  return '<div class="weapon-materials">'+(cost?['gold','stones','starIron']:['stones','starIron']).map(k=>'<div>'+art(RESOURCE_ART[k])+'<small>'+RESOURCE_NAMES[k]+'</small><b'+(cost&&s[k]<cost[k]?' class="short"':'')+'>'+compact(s[k])+(cost?' / '+compact(cost[k]):'')+'</b></div>').join('')+'</div>';
 }
@@ -2904,7 +2917,7 @@ GAME_NOTICES.unshift({id:'signature-weapons-1',date:'2026.11.13',tag:'무기 성
 // This keeps every 치명타 확률 growth level up to Lv.100 worth buying.
 function rawCriticalChance(){return .05+growthBonus(4)+setBonuses().critical+(s.relics[3]||0)*.005+gearValue(equippedItem(6))*.00005+petSpecial('critical')+costumeBonus('critical')+costumeWearBonus('critical')+(s.classId==='shadow'?.08:0)+skinBonus('critical')}
 function criticalOverflow(){return Math.max(0,rawCriticalChance()-(.6+(s.classId==='shadow'?.08:0)))}
-{const critDamageBeforeOverflow=criticalDamageBonus;criticalDamageBonus=function(){return critDamageBeforeOverflow()+criticalOverflow()}}
+{criticalDamageBonus=actionLayer('criticalDamageBonus','weapon-forge',criticalDamageBonus,prev=>function(){return prev()+criticalOverflow()})}
 
 ;
 /* ./assets/season-weapons/geometry.js */
@@ -3220,16 +3233,15 @@ function weaponSkinGrid(){
  });
  return '<ul class="weapon-catalog-grid">'+appearances.join('')+'</ul>';
 }
-const previousSummonShop=shopScreen;
-shopScreen=function(){
- if(screenTab!=='summon')return previousSummonShop();
+shopScreen=actionLayer('shopScreen','summon-shop',shopScreen,prev=>function(){
+ if(screenTab!=='summon')return prev();
  if(shopSummonKind==='pet'&&!featureOpen('pets'))shopSummonKind='skill';
  if(shopSummonKind==='skill')primeGrimoireAssets();
  if(shopSummonKind==='pet')primeHatchAssets();
  const tabs=Object.entries(SHOP_SUMMONS).map(([key,title])=>'<button aria-pressed="'+(shopSummonKind===key)+'" onclick="selectShopSummon(\''+key+'\')">'+title+'</button>').join('');
  return '<nav class="shop-summon-tabs" aria-label="소환 종류">'+tabs+'</nav>'+
   (shopSummonKind==='pet'?petSummonCounter():summonScreen());
-};
+});
 
 function weaponCodex(){
  const w=currentWeapon(),ready=collectionPending(0).length,icon=collectionGearIcon(0);
@@ -3539,7 +3551,7 @@ function wheelMissionRows(){
 function eventTokenArt(){return '<img class="event-token-art" src="./assets/event-wheel-token.webp" width="27" height="27" alt="">'}
 // fix13u: 한정 코인 is a resource like any other in mail, reward codes and the resource bag (name and coin picture).
 RESOURCE_NAMES.eventCoins='한정 코인';RESOURCE_ART.eventCoins='eventToken';
-{const artBeforeEventToken=art;art=function(name,cls=''){return name==='eventToken'?'<img class="art event-token-art '+cls+'" src="./assets/event-wheel-token.webp" width="40" height="40" alt="">':artBeforeEventToken(name,cls)}}
+{art=actionLayer('art','event-missions',art,prev=>function(name,cls=''){return name==='eventToken'?'<img class="art event-token-art '+cls+'" src="./assets/event-wheel-token.webp" width="40" height="40" alt="">':prev(name,cls)})}
 function claimWheelMission(id){
  if(!guardFeature('roulette')||!s.classId||!royalEventActive())return false;
  const row=wheelMissionRows().find(row=>row.id===id);if(!row?.ready)return false;
@@ -3767,11 +3779,10 @@ for(const entry of Object.values(ENTRY_PASSES)){
 RESOURCE_NAMES.tickets='입장권 '+Object.keys(ENTRY_PASSES).length+'종 묶음';
 RESOURCE_ART.tickets='passBundle';
 
-const artBeforeAdmissions=art;
-art=function(key,cls=''){
- if(!entryArtKeys.has(key))return artBeforeAdmissions(key,cls);
+art=actionLayer('art','admission',art,prev=>function(key,cls=''){
+ if(!entryArtKeys.has(key))return prev(key,cls);
  return catalogIcon(key,cls);
-};
+});
 
 function entryCount(value){
  return Number.isFinite(value)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(value))):0;
@@ -3798,9 +3809,7 @@ function initializeAdmission(save,raw){
  }
  return save;
 }
-const beforeAdmissionStarter=starter,beforeAdmissionMigrate=migrate;
-starter=function(){return initializeAdmission(beforeAdmissionStarter(),null)};
-migrate=function(raw){return initializeAdmission(beforeAdmissionMigrate(raw),raw)};
+addSaveStep('admission',{start:function(prior){return initializeAdmission(prior,null)},load:function(prior,raw){return initializeAdmission(prior,raw)}});
 
 function entryAvailability(key,arenaDaily){
  if(!Object.hasOwn(ENTRY_PASSES,key))return {limit:0,free:0,stock:0,can:false};
@@ -3904,17 +3913,16 @@ const SET_GEAR_STYLES={
  13:['천공의 빛','성소의 날개관'],14:['공허결','공허 추적 면갑']
 };
 function setEmblem(id){return SET_GEAR_STYLES[id]?'<img src="'+catalogPath('set-'+id)+'" alt="" width="24" height="24">':''}
-const baseGearTitle=equipmentTitle,baseGearArt=gearArt;
-equipmentTitle=function(g){
+equipmentTitle=actionLayer('equipmentTitle','menu-materials',equipmentTitle,prev=>function(g){
  if(isPlainStarter(g))return '기본 '+PARTS[g.p];
- const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return baseGearTitle(g);
+ const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return prev(g);
  return g.p===1?theme[1]:theme[0]+' '+PARTS[g.p];
-};
-gearArt=function(g,cls=''){
- const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return baseGearArt(g,cls);
+});
+gearArt=actionLayer('gearArt','menu-materials',gearArt,prev=>function(g,cls=''){
+ const theme=SET_GEAR_STYLES[g?.set];if(!theme||!g.p||masterworkDef(g))return prev(g,cls);
  if(g.p===1)return '<img class="art catalog-icon equipment-art gear-illustration set-helmet '+cls+'" src="'+catalogPath('helmet-'+g.set)+'" alt="" decoding="async">';
- return baseGearArt(g,cls+' set-insignia').replace('data-art=', 'data-set="'+g.set+'" data-art=');
-};
+ return prev(g,cls+' set-insignia').replace('data-art=', 'data-set="'+g.set+'" data-art=');
+});
 
 ;
 /* ./star-mine.js */
@@ -4058,7 +4066,7 @@ EXTRA_POPUPS.dungeonExit=['전투 포기',()=>{
  return '<p>'+note+'</p><div class="action-row">'+button('계속 전투','closeMenu()',false,true)+button('포기','confirmDungeonExit()')+'</div>';
 }];
 EXTRA_POPUPS.profileFaces=['초상화 선택',facePicker];
-const facePaint=paint;paint=function(){const result=facePaint();paintProfileFace();return result};
+paint=actionLayer('paint','raid-profiles',paint,prev=>function(){const result=prev();paintProfileFace();return result});
 
 const raidRecords=(()=>{
  let written='',writing=false,timer=null,owner=null,retryAfter=0;
@@ -4090,8 +4098,8 @@ const raidRecords=(()=>{
  }
  return {snapshot,schedule,recruit};
 })();
-const beforeRaidRecordSave=save;save=function(){const value=beforeRaidRecordSave();raidRecords.schedule();return value};
-const beforeRaidNameSync=syncAccountNickname;syncAccountNickname=async function(){await beforeRaidNameSync();raidRecords.schedule()};
+save=actionLayer('save','raid-profiles',save,prev=>function(){const value=prev();raidRecords.schedule();return value});
+syncAccountNickname=actionLayer('syncAccountNickname','raid-profiles',syncAccountNickname,prev=>async function(){await prev();raidRecords.schedule()});
 
 
 ;
@@ -4300,7 +4308,9 @@ const partyRaid=(()=>{
  function step(r,dt){
   if(r.result)return;r.time=Math.min(duration,r.time+dt);resolveHits(r);
   if(r.time>=duration){r.result='done';return}
-  for(const m of r.members)if(!m.hp&&r.time>=m.downUntil){m.hp=64;m.next=r.time+800;effect(r,'heal',bossPoint,position(r,m),620)}
+  // The player who falls does not get back up: the raid ends there and is settled with the damage dealt so far.
+  if(!r.members[0].hp){r.result='done';r.fell=true;return}
+  for(const m of r.members)if(!m.self&&!m.hp&&r.time>=m.downUntil){m.hp=64;m.next=r.time+800;effect(r,'heal',bossPoint,position(r,m),620)}
   if(!r.warning&&r.time>=r.nextBoss-moves[r.index%3].wind)beginCast(r);
   if(r.warning&&r.time>=r.nextBoss)endCast(r,false);
   if(r.time>=r.healAt){
@@ -4509,7 +4519,7 @@ const partyRaid=(()=>{
  }
  function result(){
   const r=run,loot=settle(r);resumeAdventure(r);run=null;canvas=null;leaving=false;enemyUnity.cancelFrame(raf);
-  dialog.classList.remove('raid-in-combat');dialog.innerHTML='<section class="party-result"><div class="party-cover"><div class="party-cover-monster"></div><header><small>'+bossName+' · 60초</small><h2>레이드 완료</h2></header></div><div class="party-heading"><b>누적 피해</b><strong>'+num(r.damage)+'</strong></div>'+
+  dialog.classList.remove('raid-in-combat');dialog.innerHTML='<section class="party-result"><div class="party-cover"><div class="party-cover-monster"></div><header><small>'+bossName+' · '+(r.fell?Math.floor(r.time/1000)+'초 버팀':'60초')+'</small><h2>'+(r.fell?'쓰러져 레이드 종료':'레이드 완료')+'</h2></header></div><div class="party-heading"><b>누적 피해</b><strong>'+num(r.damage)+'</strong></div>'+
   (loot?'<div class="party-heading"><b>지급 완료</b>'+rewardLine(loot)+'</div>':'')+button('확인','partyRaid.close()')+'</section>';hydrateArt(dialog);dialog.querySelector('button')?.focus();playSound('reward');
  }
  function tick(now){
@@ -4580,7 +4590,7 @@ const partyRaid=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run?.phase==='battle'){enemyUnity.cancelFrame(raf);tick(performance.now())}});
  return {lobby,start,close,exit,stay,command,launch,search,inBattle:()=>!!run};
 })();
-EXTRA_POPUPS.partyRaidHelp=['월식 레이드 안내',()=>'<p>내 레벨 ±10인 기사 기록 중 최대 4명을 무작위 모집합니다. 오프라인 기사도 참여합니다.</p><p>60초간 장착 스킬 4개가 자동 발동합니다. 도끼·빙창은 회피하고, 월식 개문은 공격 스킬로 끊어 4초간 피해를 높이세요.</p><p>완료 보상은 하루 '+PARTY_RAID_DAILY+'회까지 받을 수 있고, 한국 시간 자정에 다시 채워집니다.</p>'];
+EXTRA_POPUPS.partyRaidHelp=['월식 레이드 안내',()=>'<p>내 레벨 ±10인 기사 기록 중 최대 4명을 무작위 모집합니다. 오프라인 기사도 참여합니다.</p><p>60초간 장착 스킬 4개가 자동 발동합니다. 도끼·빙창은 회피하고, 월식 개문은 공격 스킬로 끊어 4초간 피해를 높이세요. 내가 쓰러지면 레이드는 그 자리에서 끝납니다.</p><p>완료 보상은 하루 '+PARTY_RAID_DAILY+'회까지 받을 수 있고, 한국 시간 자정에 다시 채워집니다.</p>'];
 
 ;
 /* ./community.js */
@@ -4787,9 +4797,7 @@ const arenaBoard=(()=>{
  }
  return {screen,foes,log,preset,help,others};
 })();
-const onlineBeforeArenaBoard=onlinePopup;
-onlinePopup=function(){return tab==='arena'?arenaBoard.screen():onlineBeforeArenaBoard()};
-EXTRA_POPUPS.online=[EXTRA_POPUPS.online[0],onlinePopup];
+onlinePopup=actionLayer('onlinePopup','arena-board',onlinePopup,prev=>function(){return tab==='arena'?arenaBoard.screen():prev()});
 EXTRA_POPUPS.arenaFoes=['상대 선택',arenaBoard.foes];
 EXTRA_POPUPS.arenaLog=['대전 기록',arenaBoard.log];
 EXTRA_POPUPS.arenaPreset=['아레나 프리셋',arenaBoard.preset];
@@ -5258,12 +5266,9 @@ const certifiedCombat=(()=>{
 })();
 // The stage board follows the stored adventure (the server replays the top stage of each save), so ordinary
 // attacks no longer start a separate server-side stage proof.
-const rankedAdvance=advanceCampaign;
-advanceCampaign=function(target){const prior=s.stageKills,out=rankedAdvance(target);if(prior+1>=campaignKillsNeeded(target))certifiedCombat.finish('stage',target);return out};
-const rankedUpgrade=upgrade;
-upgrade=function(i,...args){const old=s.stats[i],out=rankedUpgrade(i,...args);if(s.stats[i]>old)certifiedCombat.grow(i,s.stats[i]-old);return out};
-const nameSyncBeforeRankings=syncAccountNickname;
-syncAccountNickname=async function(){await nameSyncBeforeRankings();rankBoard.schedule();if(view==='ranking')render()};
+advanceCampaign=actionLayer('advanceCampaign','rankings',advanceCampaign,prev=>function(target){const prior=s.stageKills,out=prev(target);if(prior+1>=campaignKillsNeeded(target))certifiedCombat.finish('stage',target);return out});
+upgrade=actionLayer('upgrade','rankings',upgrade,prev=>function(i,...args){const old=s.stats[i],out=prev(i,...args);if(s.stats[i]>old)certifiedCombat.grow(i,s.stats[i]-old);return out});
+syncAccountNickname=actionLayer('syncAccountNickname','rankings',syncAccountNickname,prev=>async function(){await prev();rankBoard.schedule();if(view==='ranking')render()});
 
 ;
 /* ./battle-presentation.js */
@@ -5706,12 +5711,10 @@ const battlePresentation=(()=>{
   document.body?.classList?.toggle('ui-kit-art',UI_KIT_ART);
   document.body?.classList?.toggle('ui-extra-art',UI_EXTRA_ART);
   if(typeof paintBattle==='function'){
-   const before=paintBattle;
-   paintBattle=function(...args){const out=before.apply(this,args);try{paintRoute();paintHud();bossIntro();shortcutFade()}catch(e){}return out};
+   paintBattle=actionLayer('paintBattle','battle-presentation',paintBattle,prev=>function(...args){const out=prev.apply(this,args);try{paintRoute();paintHud();bossIntro();shortcutFade()}catch(e){}return out});
   }
   if(typeof paintAdventureImpact==='function'){
-   const before=paintAdventureImpact;
-   paintAdventureImpact=function(target,effect,k,surface,crit,big,echo,...rest){const out=before.call(this,target,effect,k,surface,crit,big,echo,...rest);if(k<0&&!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out};
+   paintAdventureImpact=actionLayer('paintAdventureImpact','battle-presentation',paintAdventureImpact,prev=>function(target,effect,k,surface,crit,big,echo,...rest){const out=prev.call(this,target,effect,k,surface,crit,big,echo,...rest);if(k<0&&!echo&&target&&target!==document.getElementById('heroActor'))flash(target,crit||big);return out});
   }
   if(typeof adventureFx!=='undefined'&&adventureFx.impact){
    const before=adventureFx.impact;
@@ -5719,30 +5722,26 @@ const battlePresentation=(()=>{
    adventureFx.impact=function(o={}){return before.call(this,o.flashOnly&&!o.echo&&(o.skillId??-1)<0?{...o,flashOnly:false}:o)};
   }
   if(typeof damageText==='function'){
-   const before=damageText;
-   damageText=function(d,crit,...rest){const out=before.call(this,d,crit,...rest);if(crit){critBurst();buzz(12)}return out};
+   damageText=actionLayer('damageText','battle-presentation',damageText,prev=>function(d,crit,...rest){const out=prev.call(this,d,crit,...rest);if(crit){critBurst();buzz(12)}return out});
   }
   if(typeof performClassAttack==='function'){
-   const before=performClassAttack;
-   performClassAttack=function(k,...rest){const ok=before.call(this,k,...rest);if(ok&&Number.isInteger(k)&&k>=0&&!dungeonRun?.choosing)castBanner(k);return ok};
+   performClassAttack=actionLayer('performClassAttack','battle-presentation',performClassAttack,prev=>function(k,...rest){const ok=prev.call(this,k,...rest);if(ok&&Number.isInteger(k)&&k>=0&&!dungeonRun?.choosing)castBanner(k);return ok});
   }
   if(typeof mineScene!=='undefined'&&mineScene.strike){
    const refresh=mineScene.refresh;
    mineScene.refresh=function(...args){const out=refresh.apply(this,args);try{mineLayer();paintMineTime()}catch(e){}return out};
   }
   if(typeof claimMine==='function'){
-   const before=claimMine;
-   claimMine=function(...args){
+   claimMine=actionLayer('claimMine','battle-presentation',claimMine,prev=>function(...args){
     const r=s?.mineRun,was={ore:s?.ore||0,stones:s?.stones||0,starIron:s?.starIron||0},hits=r?.hits||0;
-    const out=before.apply(this,args);
+    const out=prev.apply(this,args);
     if(r&&!s.mineRun){mineResult({hits,ore:s.ore-was.ore,stones:s.stones-was.stones,starIron:s.starIron-was.starIron});document.getElementById('notice')?.classList.remove('show');if(typeof noticeRewardTimer!=='undefined'){clearTimeout(noticeRewardTimer);noticeRewards={}}}
     nodeHits=0;combo=0;return out;
-   };
+   });
   }
   // The mine result card already lists the haul; a second reward toast on top of it is noise.
   if(typeof rewardNotice==='function'){
-   const before=rewardNotice;
-   rewardNotice=function(...args){if(document.querySelector('.bp-mine-result'))return;return before.apply(this,args)};
+   rewardNotice=actionLayer('rewardNotice','battle-presentation',rewardNotice,prev=>function(...args){if(document.querySelector('.bp-mine-result'))return;return prev.apply(this,args)});
   }
   // World boss bar: a lagging trail under the live fill, watched only inside that battle's own window.
   if(typeof worldBoss!=='undefined'&&worldBoss.start&&typeof MutationObserver==='function'){
@@ -5936,18 +5935,17 @@ const shopShelf=(()=>{
  }
  return {diamonds,exchange:exchangeTab,packages,shelf,cell};
 })();
-const shopBeforeShelves=shopScreen;
-shopScreen=function(){
+shopScreen=actionLayer('shopScreen','shop-shelf',shopScreen,prev=>function(){
  if(screenTab==='diamonds')return shopShelf.diamonds();
  if(screenTab==='exchange')return shopShelf.exchange();
  if(screenTab==='packages')return shopShelf.packages();
- return shopBeforeShelves();
-};
+ return prev();
+});
 
 // Nebula Shop: the four coin markets as tabs, the chosen coin and the reset time on the shelf, items as cells. The
 // coin's source doubles as the way to it, so the old wallet of four coins, the source note, the reset banner and the
 // separate "go earn" button fold into the shelf header and one link.
-havenShopPopup=function(){
+function havenShopPopup(){
  const o=OnlineService.snapshot(),kind=Object.hasOwn(HAVEN_COINS,tab)?tab:'guild',c=HAVEN_COINS[kind];
  const tabs='<nav class="nebula-shop-tabs" aria-label="교환 코인">'+[['guild','길드'],['arena','아레나'],['worldBoss','월드보스'],['raid','레이드']].map(([id,n])=>
   '<button class="'+(kind===id?'active':'')+'" onclick="selectHavenShop(\''+id+'\')" aria-pressed="'+(kind===id)+'">'+n+'</button>').join('')+'</nav>';
@@ -5958,7 +5956,7 @@ havenShopPopup=function(){
  });
  return tabs+'<div data-pass-shop-day="'+o.day+'">'+shopShelf.shelf(havenCoin(kind)+' '+num(o[c.key])+sectionHelpButton('popup/havenShop',0),'초기화 <time data-reset-clock="online">'+resetCountdown('online')+'</time>',cells,'three')+'</div>'+
   '<button type="button" class="shelf-source" onclick="acquireHavenCoin(\''+kind+'\')">'+c.source+' <ui-mark data-shape=chevron-right aria-hidden=true></ui-mark></button>';
-};
+}
 EXTRA_POPUPS.havenShop=['성운의 상점',havenShopPopup];
 
 ;

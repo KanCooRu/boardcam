@@ -33,13 +33,11 @@ EXTRA_POPUPS.termHelp=['용어 안내',()=>`<section class="guide-reading"><h3>$
 function helpRows(rows){
  return rows.map(([title,description])=>`<details class="help-item"><summary>${title}</summary><p>${description}</p></details>`).join('');
 }
-infoPopup=function(){return helpRows(SCREEN_GUIDES[tab]||SCREEN_GUIDES.home)};
-const supportBasics=supportPopup;
-supportPopup=function(){
+function infoPopup(){return helpRows(SCREEN_GUIDES[tab]||SCREEN_GUIDES.home)}
+supportPopup=actionLayer('supportPopup','first-adventure',supportPopup,prev=>function(){
  const topics=[['모험', 'home'],['성장과 장비','character'],['모루','forge'],['스킬','skills'],['거점','content'],['던전','dungeon'],['상점','shop']];
- return topics.map(([title,key])=>`<details class="help-item"><summary>${title}</summary>${SCREEN_GUIDES[key].map(([name,line])=>`<p><b>${name}</b><br>${line}</p>`).join('')}</details>`).join('')+'<details class="help-item"><summary>능력치 사전</summary>'+helpRows(Object.entries(ADVENTURE_TERMS).slice(0,9))+'</details>'+supportBasics();
-};
-EXTRA_POPUPS.support=['도움말',supportPopup];
+ return topics.map(([title,key])=>`<details class="help-item"><summary>${title}</summary>${SCREEN_GUIDES[key].map(([name,line])=>`<p><b>${name}</b><br>${line}</p>`).join('')}</details>`).join('')+'<details class="help-item"><summary>능력치 사전</summary>'+helpRows(Object.entries(ADVENTURE_TERMS).slice(0,9))+'</details>'+prev();
+});
 
 // Unlisted routes (including the diamond shop, packages and VIP) are available from the start.
 // maxStage is the highest stage entered: clearing N advances the record to N+1.

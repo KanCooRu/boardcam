@@ -91,9 +91,7 @@ const arenaBoard=(()=>{
  }
  return {screen,foes,log,preset,help,others};
 })();
-const onlineBeforeArenaBoard=onlinePopup;
-onlinePopup=function(){return tab==='arena'?arenaBoard.screen():onlineBeforeArenaBoard()};
-EXTRA_POPUPS.online=[EXTRA_POPUPS.online[0],onlinePopup];
+onlinePopup=actionLayer('onlinePopup','arena-board',onlinePopup,prev=>function(){return tab==='arena'?arenaBoard.screen():prev()});
 EXTRA_POPUPS.arenaFoes=['상대 선택',arenaBoard.foes];
 EXTRA_POPUPS.arenaLog=['대전 기록',arenaBoard.log];
 EXTRA_POPUPS.arenaPreset=['아레나 프리셋',arenaBoard.preset];

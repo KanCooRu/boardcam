@@ -38,13 +38,12 @@ function smithyScreen(){
 }
 function smithEnhance(){smithMode='enhance';renderScreen()}
 function smithHome(){smithMode='home';renderScreen()}
-const forgeScreenBeforeSmithy=forgeScreen;
-forgeScreen=function(){
+forgeScreen=actionLayer('forgeScreen','smithy-screens',forgeScreen,prev=>function(){
  gearPathFirstVisit();
- if(screenTab!=='weapon'){smithMode='home';return gearPathLink()+forgeScreenBeforeSmithy()}
- if(smithMode==='enhance')return `<button class="muted-button content-back" onclick="smithHome()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 대장간으로</button>`+forgeScreenBeforeSmithy();
+ if(screenTab!=='weapon'){smithMode='home';return gearPathLink()+prev()}
+ if(smithMode==='enhance')return `<button class="muted-button content-back" onclick="smithHome()"><ui-mark data-shape=chevron-left aria-hidden=true></ui-mark> 대장간으로</button>`+prev();
  return gearPathLink()+smithyScreen();
-};
+});
 
 // Gear path: armour and weapons come from four places that open between the start and stage 90. One card lists them in
 // the order they open, with where each item is worn, so the forge tabs read as steps rather than rivals. It opens by
@@ -194,7 +193,9 @@ EXTRA_POPUPS.smithAwaken=['각성 의식',smithAwakenPopup];
 EXTRA_POPUPS.smithResult=['대장간',smithResultPopup];
 
 // Material dungeons ----------------------------------------------------------------------------------------
-let materialPick={m:0,lvl:0,color:0,type:0},materialBusy=false,materialLast=null;
+// materialSettling: a finished run whose result the server has not answered yet. The server keeps one open run per
+// player, so a new start before that answer would replace the run being settled and its clear would be lost.
+let materialPick={m:0,lvl:0,color:0,type:0},materialBusy=false,materialLast=null,materialSettling=false;
 // The same row as the daily dungeons above (picture, name, reward, 입장 on the right): one list, one way to read it.
 function materialSection(){
  const book=arsenalOf();
@@ -215,6 +216,8 @@ function openMaterial(m){
 }
 function materialEntryPopup(){
  const book=arsenalOf(),p=materialPick,x=MATERIAL_DUNGEONS[p.m],stars=book.md?.stars?.[x.key]||[],left=materialEntries(book,p.m);
+ // The pictures of the run are fetched while the player reads this window, so the fight starts on a painted field.
+ if(typeof actorMotion!=='undefined')actorMotion.warmEncounter({mode:'material',m:p.m,lvl:p.lvl,phases:x.phases});
  const levels=Array.from({length:MATERIAL_LEVELS},(_,l)=>{const open=materialOpen(s,p.m,l);
   return `<button class="${l===p.lvl?'active':''}" ${open?'':'disabled'} onclick="materialPick.lvl=${l};render()">${open?'':lockMark()}${l+1}<small>${'★'.repeat(stars[l]||0)}</small></button>`}).join('');
  const fixed=MATERIAL_DAY_COLOR[new Date().getUTCDay()];
@@ -230,14 +233,14 @@ function materialEntryPopup(){
  }
  const f=p.lvl/(MATERIAL_LEVELS-1);
  const reward=p.m===0?`운철 주괴 ${Math.round(8+32*f)}~${Math.round(8+32*f)+2}`:p.m===1?`원소 결정 ${Math.round(6+24*f)} · 정제석 ${Math.round(3+12*f)}`:`설계도 조각 ${Math.round(2+6*f)} · 각성의 핵 10%`;
- const block=dungeonRun?'다른 전투가 끝난 뒤 입장할 수 있습니다':left<=0?'오늘 입장 횟수를 모두 썼습니다':'';
+ const block=materialSettling?'결과 정산 중':dungeonRun?'다른 전투가 끝난 뒤 입장할 수 있습니다':left<=0?'오늘 입장 횟수를 모두 썼습니다':'';
  const sweep=(stars[p.lvl]||0)>=3;
  return `<div class="md-hero"><img src="${MATERIAL_ART}${x.key}-card.webp" alt=""><div><b>${x.name}</b><small>${x.note}</small></div><img class="md-boss" src="${MATERIAL_ART}${x.key}-boss.webp" alt=""></div>
  <div class="filter-chips md-levels">${levels}</div>${choice}
  ${recommendedPowerHTML(materialRecommended(p.m,p.lvl))}
  <div class="smith-cost"><span>보상 · ${reward}</span><span>남은 입장 ${left}/${MATERIAL_DAILY}</span></div>
  <p class="small">별 3개 = 전투력이 넉넉할 때. 별 3개로 깬 단계는 소탕으로 바로 보상을 받습니다.</p>
- <div class="action-row"><button class="muted-button" ${sweep&&left>0?'':'disabled'} onclick="sweepMaterial()"><img src="${MATERIAL_ART}sweep.webp" alt="">소탕</button><button class="gold-button" ${block?'disabled':''} onclick="startMaterial()">${block||'입장'}</button></div>`;
+ <div class="action-row"><button class="muted-button" ${sweep&&left>0&&!materialSettling?'':'disabled'} onclick="sweepMaterial()"><img src="${MATERIAL_ART}sweep.webp" alt="">소탕</button><button class="gold-button" ${block?'disabled':''} onclick="startMaterial()">${block||'입장'}</button></div>`;
 }
 function materialLootText(loot){
  if(!loot)return '';
@@ -246,11 +249,12 @@ function materialLootText(loot){
  return '설계도 '+'ABC'[loot.type]+' '+loot.blueprint+(loot.core?' · 각성의 핵 1':'');
 }
 function sweepMaterial(){
+ if(materialBusy||materialSettling)return;
  const {m,lvl,color,type}=materialPick;
  arsenalSend({op:'msweep',m,lvl,color,type}).then(result=>{if(result){notice('소탕 완료 · '+materialLootText(result.loot));render();paint()}});
 }
 function startMaterial(){
- if(materialBusy||dungeonRun)return;
+ if(materialBusy||materialSettling||dungeonRun)return;
  const {m,lvl,color,type}=materialPick;
  materialBusy=true;
  arsenalSend({op:'mstart',m,lvl,color,type}).then(result=>{
@@ -264,41 +268,38 @@ function startMaterial(){
   banner(x.name+' · '+(lvl+1)+'단계');
  }).finally(()=>{materialBusy=false});
 }
-const encounterBeforeSmithy=encounterFor;
-encounterFor=function(stage,run=null){
- if(run?.mode!=='material')return encounterBeforeSmithy(stage,run);
+encounterFor=actionLayer('encounterFor','smithy-screens',encounterFor,prev=>function(stage,run=null){
+ if(run?.mode!=='material')return prev(stage,run);
  const x=MATERIAL_DUNGEONS[run.m],phase=run.phase||0,last=phase===x.phases.length-1;
  return {region:x.region,variant:last?3:phase%3,boss:last,name:x.mobs[Math.min(phase,x.mobs.length-1)],art:'creature_'+x.region+'_'+(last?3:phase%3),background:'region_'+x.region,cycle:1+run.lvl};
-};
-const finishBeforeSmithy=finishDungeon;
-finishDungeon=function(win){
+});
+finishDungeon=actionLayer('finishDungeon','smithy-screens',finishDungeon,prev=>function(win){
  const run=dungeonRun;
- if(run?.mode!=='material')return finishBeforeSmithy(win);
+ if(run?.mode!=='material')return prev(win);
  if(win&&!run.abandoned&&run.phase<run.phases.length-1){
   run.phase++;run.maxHp=run.phases[run.phase];run.hp=run.maxHp;
   banner(MATERIAL_DUNGEONS[run.m].mobs[Math.min(run.phase,MATERIAL_DUNGEONS[run.m].mobs.length-1)]);paintBattle();return true;
  }
  dungeonRun=null;heroCurrentHp=health();paint();
  const won=!!win&&!run.abandoned,wait=Math.max(0,MATERIAL_MIN_MS+400-(Date.now()-run.startedAt));
- if(won&&wait>0)banner('재료 정리 중 · '+Math.ceil(wait/1000)+'초',Math.min(4000,wait));
+ materialSettling=true;
  setTimeout(()=>{
   const owner=s;
   arsenalSend({op:'mfinish',run:run.runId,win:won}).then(result=>{
    if(owner!==s)return;
-   materialLast=result||{win:false,m:run.m,lvl:run.lvl};paint();openMenu('materialResult');
-  });
+   materialLast=result||{win:false,m:run.m,lvl:run.lvl,unsettled:won};paint();openMenu('materialResult');
+  }).finally(()=>{materialSettling=false});
  },won?wait:0);
  return true;
-};
+});
 function materialResultPopup(){
  const r=materialLast;
  if(!r)return '<p>기록이 없습니다.</p>';
  const x=MATERIAL_DUNGEONS[r.m];
  return `<div class="xp-result-head ${r.win?'win':'lose'}"><b>${r.win?'재료 던전 완료':'재료 던전 실패'}</b><small>${x?.name||''} · ${(r.lvl||0)+1}단계${r.win?' · '+'★'.repeat(r.stars||0):''}</small></div>
- ${r.win?`<p class="md-loot">${materialLootText(r.loot)}</p>`:'<p class="small">입장 횟수는 돌려받았습니다. 전투력을 올리거나 낮은 단계로 도전해 보세요.</p>'}
+ ${r.win?`<p class="md-loot">${materialLootText(r.loot)}</p>`:r.unsettled?'<p class="small">서버에 결과를 보내지 못했습니다. 연결을 확인한 뒤 다시 도전해 주세요.</p>':'<p class="small">입장 횟수는 돌려받았습니다. 전투력을 올리거나 낮은 단계로 도전해 보세요.</p>'}
  <div class="action-row"><button class="gold-button" onclick="dismissPopup()">확인</button></div>`;
 }
 EXTRA_POPUPS.materialEntry=['재료 던전',materialEntryPopup];
 EXTRA_POPUPS.materialResult=['재료 던전 결과',materialResultPopup];
-const dungeonScreenBeforeSmithy=dungeonScreen;
-dungeonScreen=function(){const html=dungeonScreenBeforeSmithy();return screenTab==='challenges'?html+materialSection():html};
+dungeonScreen=actionLayer('dungeonScreen','smithy-screens',dungeonScreen,prev=>function(){const html=prev();return screenTab==='challenges'?html+materialSection():html});

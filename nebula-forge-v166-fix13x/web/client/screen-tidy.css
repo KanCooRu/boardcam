@@ -72,3 +72,8 @@
 /* Growth upgrade cost: the gold coin and a short number (312.8M), like the gold count at the top of the screen. */
 #screenContent .growth-cost{display:flex;align-items:center;justify-content:center;gap:3px;font-variant-numeric:tabular-nums}
 #screenContent .growth-cost>.growth-coin{width:17px;height:17px;flex:none}
+
+/* Label and value text on one row line up on the text baseline. Centred rows shifted the two pieces 1-3px apart
+   because they use different line heights (bold faces and explicit line heights differ from the regular face). */
+:is(.growth-final,.preset-uses,.forge-experience>.between,.newbie-progress,.mailbox-summary,.vip-progress-copy,
+ .summon-rate-group>div,.music-volume-label,.spec-section dl>div,.costume-detail-stats dl>div,.recommended-power){align-items:baseline}

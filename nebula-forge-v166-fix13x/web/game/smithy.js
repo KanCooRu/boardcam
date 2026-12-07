@@ -28,7 +28,9 @@ const MATERIAL_DUNGEONS=[
  {key:'armory',name:'거인의 병기고',stage:80,time:75,phases:[3,3,4,4,6],region:6,mobs:['녹슨 병기 1층','병기 수호병 2층','쇠사슬 감시자 3층','거인의 방패 4층','거인의 갑주'],
   note:'5층을 올라 설계도 조각을 얻습니다',reward:'설계도 조각 · 각성의 핵'}
 ];
-const MATERIAL_LEVELS=10,MATERIAL_DAILY=3,MATERIAL_MIN_MS=20000,MATERIAL_STALE_MS=20*60000;
+// The server's power check (materialRatio) decides whether a run can be won; MATERIAL_MIN_MS only stops a finish
+// from being claimed in the same moment as the start. A strong character clears every floor in under two seconds.
+const MATERIAL_LEVELS=10,MATERIAL_DAILY=5,MATERIAL_MIN_MS=3000,MATERIAL_STALE_MS=20*60000;
 const MATERIAL_OFFSET=[0,100,240,420,640,900,1200,1540,1920,2340];
 // The crystal golem's colour by weekday (Monday to Friday); the weekend lets the player choose.
 const MATERIAL_DAY_COLOR=[null,0,1,2,3,4,null];
@@ -172,6 +174,10 @@ function smithCommand(state,book,input,random,now,meta){
    const {m:d,lvl}=input;
    if(!Number.isInteger(d)||!materialOpen(state,d,lvl))throw Error('아직 열리지 않은 재료 던전입니다');
    const md=materialBook(book,now);
+   // A run left open (the page closed mid-fight) can no longer be settled: like a loss it gives its entry back.
+   const open=book.mrun;
+   if(open&&Number.isInteger(open.m)&&md.day===arsenalDay(open.at))md.used[open.m]=Math.max(0,(md.used[open.m]||0)-1);
+   book.mrun=null;
    if(md.used[d]>=MATERIAL_DAILY)throw Error('오늘 입장 횟수를 모두 썼습니다 · 매일 09:00 충전');
    const type=Number.isInteger(input.type)&&input.type>=0&&input.type<=2?input.type:0;
    md.used[d]++;
@@ -211,16 +217,14 @@ function smithCommand(state,book,input,random,now,meta){
   default:return undefined;
  }
 }
-const arsenalCommandBeforeSmithy=arsenalCommand;
-arsenalCommand=function(state,book,input,random,now,meta={}){
+arsenalCommand=actionLayer('arsenalCommand','smithy',arsenalCommand,prev=>function(state,book,input,random,now,meta={}){
  const result=smithCommand(state,book,input,random,now,meta);
- return result===undefined?arsenalCommandBeforeSmithy(state,book,input,random,now,meta):result;
-};
+ return result===undefined?prev(state,book,input,random,now,meta):result;
+});
 
 // Effects: the first awakening multiplies the specialty (arsenal.js); the second adds the type's own effect.
-const arsenalEffectsBeforeSmithy=arsenalEffects;
-arsenalEffects=function(state=s){
- const fx=arsenalEffectsBeforeSmithy(state);
+arsenalEffects=actionLayer('arsenalEffects','smithy',arsenalEffects,prev=>function(state=s){
+ const fx=prev(state);
  if(fx.smith)return fx;
  fx.smith=true;
  const {weapon}=arsenalEquipped(state);
@@ -231,14 +235,13 @@ arsenalEffects=function(state=s){
   if(key==='cdr')fx.cdr+=5;if(key==='element')fx.element+=12;
  }
  return fx;
-};
-const applyDamageBeforeSmithy=applyDamage;
-applyDamage=function(d,crit=false){
- if(arsenalFight.busy||!s?.classId)return applyDamageBeforeSmithy(d,crit);
+});
+applyDamage=actionLayer('applyDamage','smithy',applyDamage,prev=>function(d,crit=false){
+ if(arsenalFight.busy||!s?.classId)return prev(d,crit);
  const fx=arsenalEffects(),f=fx.flags,now=Date.now();
- if(!f.aw2_stun&&!f.aw2_pen&&!f.aw2_boss&&!f.aw2_speed&&!f.aw2_bleed&&!f.aw2_multi&&!f.aw2_leech&&!f.aw2_pierce)return applyDamageBeforeSmithy(d,crit);
+ if(!f.aw2_stun&&!f.aw2_pen&&!f.aw2_boss&&!f.aw2_speed&&!f.aw2_bleed&&!f.aw2_multi&&!f.aw2_leech&&!f.aw2_pierce)return prev(d,crit);
  if(f.aw2_stun&&now<arsenalFight.stunned)d=Math.floor((Number(d)||0)*1.2);
- const result=applyDamageBeforeSmithy(d,crit);
+ const result=prev(d,crit);
  if(result===false||!(d>0))return result;
  const hits=arsenalFight.hits,attack=power(),random=Math.random;
  if(hits>0){
@@ -251,22 +254,19 @@ applyDamage=function(d,crit=false){
  }
  if(f.aw2_leech&&fx.leech&&heroCurrentHp/Math.max(1,health())<=.3)arsenalHeal(d*fx.leech/100/Math.max(1,health()));
  return result;
-};
-const attackSpeedBeforeSmithy=attackSpeed;
-attackSpeed=function(...args){const v=attackSpeedBeforeSmithy.apply(this,args);return Date.now()<(arsenalFight.surge||0)?v*1.3:v};
-const heroDamageBeforeSmithy=applyHeroDamage;
-applyHeroDamage=function(amount,source){
- if(!s?.classId)return heroDamageBeforeSmithy(amount,source);
+});
+attackSpeed=actionLayer('attackSpeed','smithy',attackSpeed,prev=>function(...args){const v=prev.apply(this,args);return Date.now()<(arsenalFight.surge||0)?v*1.3:v});
+applyHeroDamage=actionLayer('applyHeroDamage','smithy',applyHeroDamage,prev=>function(amount,source){
+ if(!s?.classId)return prev(amount,source);
  const fx=arsenalEffects(),now=Date.now();
- if(!fx.flags.aw2_dr)return heroDamageBeforeSmithy(amount,source);
+ if(!fx.flags.aw2_dr)return prev(amount,source);
  const boss=arsenalBossTarget(),taken=now<(arsenalFight.wall||0)?amount*(1-Math.min(40,fx.dr)/100):amount;
- const actual=heroDamageBeforeSmithy(taken,source);
+ const actual=prev(taken,source);
  if(boss&&amount>=health()*.1)arsenalFight.wall=now+3000;
  return actual;
-};
-const castBeforeSmithy=cast;
-cast=function(i,...rest){
- const before=cooldowns[i],ok=castBeforeSmithy(i,...rest);
+});
+cast=actionLayer('cast','smithy',cast,prev=>function(i,...rest){
+ const before=cooldowns[i],ok=prev(i,...rest);
  if(s?.classId&&cooldowns[i]>before&&arsenalEffects().flags.aw2_holy)arsenalHeal(.03);
  return ok;
-};
+});

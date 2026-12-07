@@ -65,17 +65,17 @@ for(let i=0;i<EXTRA_SKILLS.length;i++){
  SKILL_RULES.push({mult:x[2],cd:x[3],hits:x[4],tier:(i<20?[0,1,1,2]:[0,1,2,3])[i%4],effect:x[1]});
  SKILL_VFX.push({...old,id:i+20,effect:x[1],travel:false});
 }
-classSkillIds=function(id=s?.classId){const base=classIndex(id)*4;return base<0?[]:[0,20,40].flatMap(group=>[0,1,2,3].map(i=>group+base+i))};
-skillBelongs=function(k,id=s?.classId){return classIndex(id)>=0&&skillOwnerIndex(k)===classIndex(id)};
-skillUnlocked=function(k){return skillBelongs(k)&&s.skills[k]>0};
-slotOpen=function(i){return Number.isInteger(i)&&i>=0&&i<4&&s.maxStage>=SLOT_GATES[i]};
-unlockClassSkills=function(){
+function classSkillIds(id=s?.classId){const base=classIndex(id)*4;return base<0?[]:[0,20,40].flatMap(group=>[0,1,2,3].map(i=>group+base+i))}
+function skillBelongs(k,id=s?.classId){return classIndex(id)>=0&&skillOwnerIndex(k)===classIndex(id)}
+function skillUnlocked(k){return skillBelongs(k)&&s.skills[k]>0}
+function slotOpen(i){return Number.isInteger(i)&&i>=0&&i<4&&s.maxStage>=SLOT_GATES[i]}
+function unlockClassSkills(){
  if(!s?.classId)return;
  const base=classIndex(s.classId)*4;
  if(s.skills[base])return;
  s.skills[base]=1;
  if(s.slots[0]<0)s.slots[0]=base;
-};
+}
 const PRACTICE_AREA=[2,6,28,32,36];
 for(const k of PRACTICE_AREA)SKILL_RULES[k].tier=0;
 function practiceDraw(){return grantSkillDraw(1,false,skillDrawDay())}
@@ -120,9 +120,7 @@ function normalizeTactics(a,raw=a){
  }
  return a;
 }
-const tacticsStarter=starter,tacticsMigrate=migrate;
-starter=function(){return normalizeTactics(tacticsStarter())};
-migrate=function(raw){return normalizeTactics(tacticsMigrate(raw),raw||{})};
+addSaveStep('tactics',{start:function(prior){return normalizeTactics(prior)},load:function(prior,raw){return normalizeTactics(prior,raw||{})}});
 const trialTacticalClocks=new WeakMap();
 function tacticsState(){
  if(!s.tactics)normalizeTactics(s);
@@ -175,8 +173,7 @@ const combatMs=ms=>ms/Math.max(1,s.speed||1);
 let heroReviveUntil=0,heroReviveSave=null;
 let waveSequence=0,duoTransaction=false,quietDamageNumber=false,visualTarget=-1,motionHitCount=1,bossTacticState=null;
 // Commit reward/HUD updates together, after the wave reward adjustment.
-const fullPaintBeforeTactics=paint;
-paint=function(...args){if(!duoTransaction)return fullPaintBeforeTactics(...args)};
+paint=actionLayer('paint','tactics',paint,prev=>function(...args){if(!duoTransaction)return prev(...args)});
 function isDuoBattle(){return !!s?.classId&&!dungeonRun&&s.stage%10!==0}
 function maxEncounterHp(stage,kind){
  // In the opening hunt, armor alone provides the guard's defense.
@@ -218,9 +215,8 @@ function trackFoeTransition(actor,animation,kind,e,i,until){
 function encounterReady(e=ensureEncounter()){return !trialCombatPaused()&&(!e||Date.now()>=e.readyAt)}
 function combatTargetNode(){const e=isDuoBattle()?ensureEncounter():null;return foeNode(e?(visualTarget>=0?visualTarget:e.target):0)}
 function chooseEnemy(i){const e=ensureEncounter();if(!e?.foes[i]||e.foes[i].hp<=0)return false;e.target=i;s.enemyHp=e.foes[i].hp;warriorMotion.invalidate();paintTactics();return true}
-const oldCombatEncounter=combatEncounter,oldSameEncounter=sameEncounter;
-combatEncounter=function(){const e=ensureEncounter();return {...oldCombatEncounter(),wave:e?.id}};
-sameEncounter=function(e){if(e.wave!==undefined)return s===e.save&&!dungeonRun&&s.stage===e.stage&&s.tactics?.encounter?.id===e.wave;return oldSameEncounter(e)};
+combatEncounter=actionLayer('combatEncounter','tactics',combatEncounter,prev=>function(){const e=ensureEncounter();return {...prev(),wave:e?.id}});
+sameEncounter=actionLayer('sameEncounter','tactics',sameEncounter,prev=>function(e){if(e.wave!==undefined)return s===e.save&&!dungeonRun&&s.stage===e.stage&&s.tactics?.encounter?.id===e.wave;return prev(e)});
 function bossStatus(){
  const encounter=dungeonRun || stageBossAttempt();
  const wave=dungeonRun?.bosses || 0;
@@ -240,8 +236,8 @@ function putStatus(i,k){const m=skillMeta(k),now=Date.now(),status=targetStatus(
 function applySupport(k){const m=skillMeta(k),t=tacticsState(),now=Date.now();if(['boost','guard'].includes(m.status))t.buffs[m.status]={until:now+combatMs(k===9?4000:6000)};if(m.status==='heal'){const ratio=k===31?.25:k===28?.12:k===22?.18:.15;heroCurrentHp=Math.min(health(),heroCurrentHp+health()*ratio)}}
 function autoSkillUsable(k){if(trialCombatPaused()||!skillUnlocked(k)||!s.skills[k]||Date.now()<Math.max(tacticsState().ready[k]||0,tacticsState().classReadyAt||0))return false;const m=skillMeta(k);if(m.status==='heal'&&m.target!=='all'&&heroCurrentHp>health()*.75)return false;if(['guard','boost'].includes(m.status)&&statusOn(tacticsState().buffs,m.status))return false;return true}
 
-const tacticalBaseDamage=applyDamage,tacticalBaseNumber=damageText;
-damageText=function(...args){if(!quietDamageNumber)return tacticalBaseNumber(...args)};
+const tacticalBaseDamage=applyDamage;
+damageText=actionLayer('damageText','tactics',damageText,prev=>function(...args){if(!quietDamageNumber)return prev(...args)});
 function hurtFoe(d,crit,i,k=-1){
  const e=ensureEncounter(),f=e?.foes[i];if(!f||!encounterReady(e)||f.hp<=0||!Number.isFinite(d)||d<=0)return false;
  const hp=f.hp,heroHp=heroCurrentHp,stage=s.stage,amount=Math.max(1,Math.floor(d));
@@ -262,7 +258,7 @@ function hurtFoe(d,crit,i,k=-1){
  if(f.hp===0&&e.foes.every(x=>x.hp<=0)){trackOrderEvent('waves');const travel=actorMotion.advanceWave(e)||0;enemyRespawnUntil=Date.now()+Math.max(combatMs(360),travel-combatMs(280));heroCurrentHp=e.baseKills+e.foes.length>=campaignKillsNeeded(stage)?health():Math.min(health(),heroCurrentHp+health()*COMBAT_BALANCE.waveHeal)}
  if(f.hp===0){paint();save()}return true;
 }
-applyDamage=function(d,crit=false){if(!isDuoBattle())return tacticalBaseDamage(d,crit);const e=ensureEncounter();return hurtFoe(d,crit,e.target)};
+applyDamage=actionLayer('applyDamage','tactics',applyDamage,()=>function(d,crit=false){if(!isDuoBattle())return tacticalBaseDamage(d,crit);const e=ensureEncounter();return hurtFoe(d,crit,e.target)});
 function paintAdventureImpact(node,effect,skillId,surface,critical,heavy,echo,incoming=false,source=null){
  if(!warriorMotion.visible()||!adventureFx.ready())return false;
  const bounds=$('battle').getBoundingClientRect(),target=node.getBoundingClientRect();
@@ -299,7 +295,7 @@ function shakeImpactStage(stage){
  setTimeout(()=>{if(impactShakeAt.get(stage)===now)stage.classList.remove('impact-shake')},240);
  return true;
 }
-function tacticalImpact(d,crit,e,token,effect,big,k=-1,echo=false,factor=1,ordinal=0){
+function combatImpact(d,crit,e,token,effect,big,k=-1,echo=false,factor=1,ordinal=0){
  if(heroCurrentHp<=0||token!==combatSerial||!sameEncounter(e)||!encounterReady()||stageBossActive()&&!stageBossTick())return false;
  const bossSkill=!echo&&k>=0&&stageBossActive()&&!dungeonRun;
  const m=skillMeta(k);if(!echo&&k>=0)applySupport(k);
@@ -336,10 +332,9 @@ function tacticalImpact(d,crit,e,token,effect,big,k=-1,echo=false,factor=1,ordin
  if(!echo&&k>=0&&m.target==='all'&&landed===3)trackOrderEvent('volley');
  visualTarget=-1;playSound('impact',{effect,big,crit,echo,ordinal,motionScale:factor,surface,skillId:k});paintBattle();return true;
 }
-combatImpact=tacticalImpact;
 // A delayed browser callback still owns its hit until it resolves or combat is cancelled.
 let pendingClassHits=0;
-performClassAttack=function(k=-1,automatic=false){
+function performClassAttack(k=-1,automatic=false){
  if(!s.classId||heroCurrentHp<=0||document.hidden||trialCombatPaused()||pendingClassHits>0||Date.now()<combatBusyUntil||Date.now()<enemyRespawnUntil)return false;
  if(stageBossActive()&&!stageBossTick())return false;
  if(k>=0&&(!skillUnlocked(k)||!s.skills[k]||Date.now()<Math.max(tacticsState().ready[k]||0,tacticsState().classReadyAt||0)))return false;
@@ -377,7 +372,7 @@ performClassAttack=function(k=-1,automatic=false){
  }
  motionHitCount=hits;animateClassAttack(effect,token,factor,k);launchClassProjectile(k,factor,token,pair,hits);playSound('swing',{effect,big:skill,skillId:k,hitCount:hits,motionScale:factor});
  return true;
-};
+}
 let projectileNode=null,projectileAnimation=null;
 function launchClassProjectile(k,factor,token=combatSerial,pair=s.tactics?.encounter,hits=SKILL_RULES[k]?.hits||1){
  if(rangedCombat.heroCast(k,factor,token,pair,hits))return;
@@ -415,8 +410,7 @@ function launchClassProjectile(k,factor,token=combatSerial,pair=s.tactics?.encou
  ],{duration:clock.elapsed(270),fill:'both',easing:'ease-in'});
  projectileAnimation.onfinish=()=>{projectileNode.hidden=true};
 }
-const tacticalCancel=cancelCombatAnimation;
-cancelCombatAnimation=function(){pendingClassHits=0;trialContacts=[];rangedCombat.clear();bossTechniques.clear();projectileAnimation?.cancel();if(projectileNode)projectileNode.hidden=true;return tacticalCancel()};
+cancelCombatAnimation=actionLayer('cancelCombatAnimation','tactics',cancelCombatAnimation,prev=>function(){pendingClassHits=0;trialContacts=[];rangedCombat.clear();bossTechniques.clear();projectileAnimation?.cancel();if(projectileNode)projectileNode.hidden=true;return prev()});
 
 function animateEnemy(node,kind){
  if(!node?.animate||!warriorMotion.visible())return;
@@ -529,11 +523,9 @@ function paintTactics(){
  actorMotion.sync(e);
  const buffs=combatEffectsHud;if(buffs){const rows=['boost','guard'].filter(k=>statusOn(tacticsState().buffs,k));buffs.textContent=rows.map(k=>(k==='boost'?'공격↑ ':'피해↓ ')+Math.ceil((tacticsState().buffs[k].until-now)/1000)+'초').join(' · ')}
 }
-const tacticalPaintBattle=paintBattle;
-paintBattle=function(){if(duoTransaction)return;tacticalPaintBattle();paintTactics()};
-paintCooldowns=function(){if(s?.tactics){const t=tacticsState(),now=trialPausedAt()??Date.now();cooldowns=s.slots.map(k=>k<0?0:Math.max(0,(Math.max(t.ready[k]||0,t.classReadyAt||0)-now)/1000*s.speed))}for(let i=0;i<4;i++){const el=$('cool'+i);if(el){el.style.display=cooldowns[i]>0?'grid':'none';el.textContent=Math.ceil(cooldowns[i]/s.speed)}}};
-const tacticalInit=initClassesCombat;
-initClassesCombat=function(){tacticalInit();for(let i=0;i<3;i++){const node=document.createElement('div');node.id='foeHud'+i;node.className='foe-hud foe-hud-'+i;$('battle').appendChild(node);const actor=foeNode(i);actor.addEventListener('click',()=>chooseEnemy(i));actor.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseEnemy(i)}})}combatEffectsHud=document.createElement('div');combatEffectsHud.id='combatBuffs';combatEffectsHud.className='combat-buffs';$('skillbuttons').appendChild(combatEffectsHud);setInterval(tickTactics,250);paintBattle()};
+paintBattle=actionLayer('paintBattle','tactics',paintBattle,prev=>function(){if(duoTransaction)return;prev();paintTactics()});
+function paintCooldowns(){if(s?.tactics){const t=tacticsState(),now=trialPausedAt()??Date.now();cooldowns=s.slots.map(k=>k<0?0:Math.max(0,(Math.max(t.ready[k]||0,t.classReadyAt||0)-now)/1000*s.speed))}for(let i=0;i<4;i++){const el=$('cool'+i);if(el){el.style.display=cooldowns[i]>0?'grid':'none';el.textContent=Math.ceil(cooldowns[i]/s.speed)}}}
+initClassesCombat=actionLayer('initClassesCombat','tactics',initClassesCombat,prev=>function(){prev();for(let i=0;i<3;i++){const node=document.createElement('div');node.id='foeHud'+i;node.className='foe-hud foe-hud-'+i;$('battle').appendChild(node);const actor=foeNode(i);actor.addEventListener('click',()=>chooseEnemy(i));actor.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseEnemy(i)}})}combatEffectsHud=document.createElement('div');combatEffectsHud.id='combatBuffs';combatEffectsHud.className='combat-buffs';$('skillbuttons').appendChild(combatEffectsHud);setInterval(tickTactics,250);paintBattle()});
 
 // Loadout UI: free edits, four slots, per-skill cooldowns survive changes and reloads.
 const ROLE_NAMES={single:'단일',all:'광역',self:'지원'};
@@ -668,29 +660,26 @@ function syncContentSkills(){
   equipLive();save();return true;
  }finally{syncingContentSkills=false}
 }
-const contentSkillPaint=paint;
-paint=function(){syncContentSkills();return contentSkillPaint.apply(this,arguments)};
-setSlot=function(slot,k){if(!slotOpen(slot)||!skillUnlocked(k)||!s.skills[k])return false;const old=s.slots.indexOf(k),replaced=s.slots[slot];if(old>=0)s.slots[old]=replaced;s.slots[slot]=k;keepPresetEdit();refreshCooldowns();rememberClass();save();paint();return true};
-const presetEquipPet=equipPet;
-equipPet=function(i){const result=presetEquipPet(i);if(keepPresetEdit())save();return result};
-autoEquipSkills=function(){
+paint=actionLayer('paint','tactics-2',paint,prev=>function(){syncContentSkills();return prev.apply(this,arguments)});
+function setSlot(slot,k){if(!slotOpen(slot)||!skillUnlocked(k)||!s.skills[k])return false;const old=s.slots.indexOf(k),replaced=s.slots[slot];if(old>=0)s.slots[old]=replaced;s.slots[slot]=k;keepPresetEdit();refreshCooldowns();rememberClass();save();paint();return true}
+equipPet=actionLayer('equipPet','tactics',equipPet,prev=>function(i){const result=prev(i);if(keepPresetEdit())save();return result});
+function autoEquipSkills(){
  const i=contentPresetIndex(liveContent());
  const kind=guidance().status==='active'&&guidance().step===2?'hunt':PRESET_KINDS[i]||(stageBossActive()?'boss':'hunt');
  if(!applySkillPreset(kind))return false;
  renderScreen();if(view)render();
  notice(PRESET_NAMES[kind]+' 추천 스킬 장착 완료');
  return true;
-};
-const oldSkillArt=skillArt;
-skillArt=function renderSkill(k){
- if(k<20)return oldSkillArt(k);
+}
+skillArt=actionLayer('skillArt','tactics',skillArt,prev=>function renderSkill(k){
+ if(k<20)return prev(k);
  if(!CLASS_SKILLS[k])return art('skills');
  const atlas=k<40?'technique-art':'discovery-art';
  return `<span class="skill-sigil ${atlas}" aria-hidden="true" style="background-position:${(k%4)*100/3}% ${skillOwnerIndex(k)*25}%"></span>`;
-};
+});
 function skillRoleLabel(k){const m=skillMeta(k);return ROLE_NAMES[m.target]+(['heal','guard'].includes(m.status)?' · 생존':['stun','break','weaken','poison','burn'].includes(m.status)?' · '+({stun:'제어',break:'약화',weaken:'약화',poison:'지속',burn:'지속'}[m.status]):'')}
 function skillSummary(k){const m=skillMeta(k),d=compact(Math.round(skillDamage(k,s.skills[k]||1,true)*m.factor));return (m.target==='self'?'':(m.target==='all'?'모험 · 각 적 ':'모험 피해 ')+d+' · ')+SKILL_RULES[k].cd+'초'}
-paintSkillButtons=function(){
+function paintSkillButtons(){
  $('skillbuttons').innerHTML=s.slots.map((k,i)=>{
   const open=slotOpen(i),empty=k<0,label=!open?'STAGE '+SLOT_GATES[i]+' 해금':empty?'스킬 장착':SK[k][0];
   const icon=!open?skillLock():empty?'<i class="battle-slot-plus"><ui-mark data-shape=plus aria-hidden=true></ui-mark></i>':skillArt(k);
@@ -698,4 +687,4 @@ paintSkillButtons=function(){
   return `<button${open&&!empty&&skillMeta(k).target==='all'?' data-guide="cast"':''} class="${!open?'locked':empty?'empty-skill':''}" ${open?'onclick="'+action+'"':'disabled'} aria-label="${label}">${icon}<small id="cool${i}" style="display:${cooldowns[i]>0?'grid':'none'}">${Math.ceil(cooldowns[i]/s.speed)}</small><span class="skill-target">${open&&!empty?ROLE_NAMES[skillMeta(k).target]:''}</span><span class="battle-skill-name">${!open?'STAGE '+SLOT_GATES[i]:empty?'장착':SK[k][0]}</span></button>`;
  }).join('');
  if(combatEffectsHud)$('skillbuttons').appendChild(combatEffectsHud);
-};
+}

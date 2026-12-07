@@ -92,9 +92,9 @@ function rowWearStats(row,level=skinRowLevel(row)){
  if(row.event)return statAtStar(EVENT_EFFECTS[row.season].wear,level);
  return statAtStar(REGULAR_WEAR_STATS[row.tier],level);
 }
-const migrateBeforeSkinLevels=migrate;
-migrate=function(raw){
- const a=migrateBeforeSkinLevels(raw),levels=recordMap(raw?.skinUpgrades),copies=recordMap(raw?.skinCopies);
+// A new save has no skin levels yet; loading keeps only levels and copies for skins the save owns.
+addSaveStep('skin-levels',{start:function(prior){return prior},load:function(prior,raw){
+ const a=prior,levels=recordMap(raw?.skinUpgrades),copies=recordMap(raw?.skinCopies);
  const eligible=a.costumes.filter(key=>key%OUTFIT_STRIDE!==0).map(key=>({key,tier:key%OUTFIT_STRIDE}));
  for(const job of CLASSES)for(const season of Object.keys(EVENT_EFFECTS)){
   if(eventSkinOwned(a,job.id,season))eligible.push({event:true,job:job.id,season});
@@ -109,7 +109,7 @@ migrate=function(raw){
   }
  }
  return a;
-};
+}});
 function wornEventId(job=s?.classId){
  const event=s?.eventWear?.[job];
  return event && Object.hasOwn(EVENT_EFFECTS,event) && eventSkinOwned(s,job,event)?event:null;
@@ -152,7 +152,7 @@ function holdingOutfitStats(){
  for(const k of Object.keys(stats))stats[k]=Math.round(stats[k]*100)/100;
  holdingKey=key;holdingOwner=s;holdingLevels=s.skinUpgrades;holdingStats=stats;return stats;
 }
-costumeBonus=function(stat='attack'){return holdingOutfitStats()[stat]||0};
+function costumeBonus(stat='attack'){return holdingOutfitStats()[stat]||0}
 function costumeWearBonus(stat='attack'){return wornOutfitStats()[stat]||0}
 function armorPenetration(){
  return Math.min(1,(s.relics[5]||0)*.002+growthBonus(5)+setBonuses().penetration+costumeBonus('penetration')+costumeWearBonus('penetration')+petSpecial('penetration')+weaponEnhancementBonus('penetration')+skinBonus('penetration'));

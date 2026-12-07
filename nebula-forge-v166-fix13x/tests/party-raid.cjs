@@ -14,7 +14,10 @@ for(const job of ['warrior','shadow','paladin','mage','archer']){
   delta:[o.raidCoins-start[0],s.gold-start[1],s.stones-start[2]],twice:testedRaid.settle(r),tier:migrate(JSON.parse(JSON.stringify(s))).partyRaid.clears})})()`);
  const r=JSON.parse(report);assert.deepEqual([r.win,r.unique,r.landed,r.warned,r.hurt,r.delta,r.twice,r.tier],['done',5,true,true,true,[30,800,15],null,1],job);
 }
-assert.equal(run("(()=>{const r=testedRaid.make();while(r.time<59950)testedRaid.step(r,50);return r.members.length===1&&r.result===null&&testedRaid.settle(r)===null})()"),true);
+// A raid the player stands through is not settled before its minute ends.
+assert.equal(run("(()=>{const r=testedRaid.make();while(r.time<59950){r.members[0].hp=100;testedRaid.step(r,50)}return r.members.length===1&&r.result===null&&testedRaid.settle(r)===null})()"),true);
+// The player who falls does not get back up: the raid ends there, early, and is settled once.
+assert.equal(run("(()=>{s=starter();chooseClass('warrior');const r=testedRaid.make();while(!r.result)testedRaid.step(r,50);return r.fell===true&&r.time<60000&&r.members[0].hp===0&&!!testedRaid.settle(r)&&testedRaid.settle(r)===null})()"),true);
 assert.equal(run("(()=>{const old={count:{kills:720},claimed:['kills-45','kills-150','kills-360','kills-720'],spent:3};const j=normalizeWheelJournal(old),round=normalizeWheelJournal(j);return j.claimed.length===4&&j.carried.length===4&&j.spent===3&&JSON.stringify(j)===JSON.stringify(round)})()"),true);
 assert.equal(run("(()=>{s=starter();chooseClass('mage');const rows=wheelMissionRows();return rows.length===19&&new Set(rows.map(r=>r.label)).size===19&&rows.every(r=>r.goal>2)})()"),true);
 assert.equal(run(`(()=>{s.gear=[{id:'sword',p:0,r:4,set:1},{id:'a',p:1,r:3,set:0},{id:'b',p:1,r:3,set:0},{id:'c',p:1,r:4,set:1},{id:'worn',p:2,r:1,set:3},{id:'locked',p:2,r:4,set:0,locked:true}];s.equipped={2:'worn'};s.showcase[1]=998;view='showcasePicker';
@@ -67,7 +70,8 @@ function mountedRaidContact(crit,powerSaving){
   while(r.time<750)testedRaid.step(r,50);
   const point={time:r.time,damage:r.damage,hold:r.poseClock.held(r.time),start:r.poseClock.now(r.time)};
   testedRaid.step(r,50);point.during=r.poseClock.now(r.time);point.next=r.time;
-  while(!r.result)testedRaid.step(r,50);
+  // The player stands through the minute here, so the settlement does not depend on when a fall would come.
+  while(!r.result){r.members[0].hp=100;testedRaid.step(r,50)}
   return JSON.stringify({point,damage:r.damage,seconds:r.time/1000,loot:testedRaid.settle(r)});
  })()`));
  return {...data,strong:glints[0],count:glints.length};

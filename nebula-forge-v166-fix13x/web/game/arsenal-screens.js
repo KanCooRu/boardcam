@@ -2,8 +2,7 @@
 'use strict';
 
 FEATURE_GATES.expedition={stage:60,name:'원정',go:()=>navigate('dungeon','expedition')};
-const featureForDungeonBeforeArsenal=featureForDungeon;
-featureForDungeon=function(key){return key==='expedition'?'expedition':featureForDungeonBeforeArsenal(key)};
+featureForDungeon=actionLayer('featureForDungeon','arsenal-screens',featureForDungeon,prev=>function(key){return key==='expedition'?'expedition':prev(key)});
 SCREEN_GUIDES.dungeon.push(
  ['원정','던전과 난이도를 고른 뒤 입장합니다. 웨이브 3번·정예·보스를 쓰러뜨리면 골드·재료를 받고, 12% 확률로 내 직업 무기가 나옵니다. 일반 장비는 모루에서 만듭니다. 행동력은 하루 300이며 매일 09:00에 다시 찹니다.'],
  ['반복 입장','누르면 바로 입장하고, 이기면 같은 던전·난이도로 다시 들어갑니다. 게임을 켜 둔 동안만 돌고, 행동력이 모자라거나 포기하면 멈춥니다.'],
@@ -87,6 +86,8 @@ function expeditionEntryPopup(){
  if(!expeditionOpen(s,pick.d,0))return '<p>입장할 원정지를 지도에서 골라 주세요.</p>';
  if(!expeditionOpen(s,pick.d,pick.t))pick.t=Math.min(pick.t,book.cleared[ARSENAL_DUNGEONS[pick.d].key]||0);
  const x=ARSENAL_DUNGEONS[pick.d],tier=EXPEDITION_TIERS[pick.t],pity=book.pity[x.key]||0,running=dungeonRun?.mode==='expedition';
+ // The pictures of the run are fetched while the player reads this window (see materialEntryPopup).
+ if(!running&&typeof actorMotion!=='undefined')actorMotion.warmEncounter({mode:'expedition',d:pick.d,t:pick.t,phases:[0,0,0,0,0]});
  const tiers=EXPEDITION_TIERS.map((row,t)=>{
   const open=expeditionOpen(s,pick.d,t);
   return `<button class="${t===pick.t?'active':''}" ${open?'':'disabled'} onclick="pickExpedition(${pick.d},${t})">${open?'':lockMark()}${row[0]}</button>`;
@@ -112,8 +113,7 @@ function expeditionEntryPopup(){
  </section>`;
 }
 EXTRA_POPUPS.expeditionEntry=['원정',expeditionEntryPopup];
-const dungeonScreenBeforeArsenal=dungeonScreen;
-dungeonScreen=function(){if(screenTab!=='expedition')return dungeonScreenBeforeArsenal();requestAnimationFrame(placeExpeditionMap);return expeditionScreenMarkup()};
+dungeonScreen=actionLayer('dungeonScreen','arsenal-screens',dungeonScreen,prev=>function(){if(screenTab!=='expedition')return prev();requestAnimationFrame(placeExpeditionMap);return expeditionScreenMarkup()});
 
 // Results and records --------------------------------------------------------------------------------------
 function arsenalTile(item,action){
@@ -165,11 +165,10 @@ function arsenalBagMarkup(){
  ${list.length?`<div class="ar-grid">${list.map(item=>arsenalTile(item)).join('')}</div>`:'<div class="empty-state">원정에서 얻은 무기가 여기에 모입니다.</div>'}
  ${spare?`<div class="action-row"><button class="muted-button" onclick="dismantleSpareArsenal()"><img src="./assets/arsenal/ui/dismantle.webp" alt="">일반·희귀 일괄 분해 (${spare})</button></div>`:''}`;
 }
-const inventoryBeforeArsenal=inventoryPopup;
-inventoryPopup=function(){
+inventoryPopup=actionLayer('inventoryPopup','arsenal-screens',inventoryPopup,prev=>function(){
  const kinds=`<div class="bag-kinds" role="tablist"><button role="tab" class="${bagArsenal?'':'active'}" aria-selected="${!bagArsenal}" onclick="arsenalBagKind(false)">장비</button><button role="tab" class="${bagArsenal?'active':''}" aria-selected="${bagArsenal}" onclick="arsenalBagKind(true)">무기·네임드</button></div>`;
- return kinds+(bagArsenal?arsenalBagMarkup():inventoryBeforeArsenal());
-};
+ return kinds+(bagArsenal?arsenalBagMarkup():prev());
+});
 openMenu=actionLayer('openMenu','arsenal-screens',openMenu,prev=>function(kind,arg){
  if(kind==='inventory'&&view!=='inventory'){bagArsenal=bagArsenalNext;bagArsenalNext=false}
  return prev(kind,arg);
@@ -217,4 +216,5 @@ function dismantleSpareArsenal(){
 }
 EXTRA_POPUPS.expeditionResult=['원정 결과',expeditionResultPopup];
 EXTRA_POPUPS.expeditionLog=['원정 기록',expeditionLogPopup];
-EXTRA_POPUPS.arsenalItem=['무기 상세',arsenalItemPopup];
+// market-screens.js adds the market buttons as a layer, so call the current arsenalItemPopup at open time.
+EXTRA_POPUPS.arsenalItem=['무기 상세',()=>arsenalItemPopup()];
