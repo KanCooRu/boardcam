@@ -662,6 +662,12 @@ body.dungeon-combat #battle[data-tower-mini] #mobActor {
 /* Keep the HUD geometry stable when the palette changes. */
 .ui-renewal .game { --hud-top: 104px; }
 .ui-renewal .top { grid-template-rows: minmax(0,1fr) 44px; padding-block: 5px; }
+/* Name, level bar and power are three lines in the first row. At normal line height they needed 53px of a 45px row
+   (40px on short screens), so the name was cut at the top and the power line slid under the wallet, worse with the
+   browser's larger text. Tighter lines keep the three inside the row. */
+.ui-renewal .profile-copy { gap: 1px; }
+.ui-renewal .profile-copy :is(strong,b) { line-height: 1.15; }
+.ui-renewal .profile-copy .xp-track { margin-block: 3px; }
 .ui-renewal .stage .stage-map-button {
   height: 100%; min-width: 0; flex: 1; gap: 0; padding: 2px 0;
 }
@@ -670,7 +676,7 @@ body.dungeon-combat #battle[data-tower-mini] #mobActor {
 .ui-renewal .stage-map-button .difficulty-badge[hidden] { display: none; }
 @media (max-height: 700px) {
   /* Short screens keep the battlefield: the wallet row and the chat bar stay compact. */
-  .ui-renewal .game { --hud-top: 90px; --chat-strip: 32px; }
+  .ui-renewal .game { --hud-top: 94px; --chat-strip: 32px; }
   .ui-renewal .top { padding-block: 3px; grid-template-rows: minmax(0,1fr) 40px; }
   .ui-renewal :is(.wallet,.wallet button) { min-height: 40px; }
 }
@@ -3027,7 +3033,7 @@ body.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locke
 body.ui-kit-art.ui-renewal #overlay .dialog{border:2px solid transparent;border-image:url('./assets/ui-kit/panel-frame.webp') 48 fill/24px stretch}
 body.ui-kit-art.ui-renewal #overlay .dialoghead::after{left:6%;right:6%;height:12px;bottom:-6px;background:url('./assets/ui-kit/divider.webp') center/100% 100% no-repeat;box-shadow:none}
 body.ui-kit-art.ui-renewal #bottomNav button.active::before{left:8%;right:8%;top:-2px;height:22px;background:url('./assets/ui-kit/nav-glow.webp') center/100% 100% no-repeat;box-shadow:none}
-body.ui-extra-art.ui-renewal .wallet>button{border:1px solid transparent;border-image:url('./assets/ui-kit/wallet-frame.webp') 24 fill/16px stretch;background:none;box-shadow:none}
+body.ui-extra-art.ui-renewal .wallet>button{border:1px solid transparent;border-image:url('./assets/ui-kit/wallet-frame.webp?v=clear-edge') 24 fill/16px stretch;background:none;box-shadow:none}
 /* fix13d: the plus badge picture is not used; the plus stays a plain gold mark. */
 body.ui-extra-art.ui-renewal :is(.offer-card.daily-gift,.mail-list-row:not(.mail-received):has(.mail-row-rewards .art))::before{background:url('./assets/ui-kit/ribbon-red.webp') center/100% 100% no-repeat;box-shadow:none;border-radius:0}
 /* fix13f: the second painted gold ribbon came out dark plum, so '한정' could not be read; the drawn gold ribbon stays until it is redrawn. */

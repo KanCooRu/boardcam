@@ -86,7 +86,7 @@ body.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locke
 body.ui-kit-art.ui-renewal #overlay .dialog{border:2px solid transparent;border-image:url('./assets/ui-kit/panel-frame.webp') 48 fill/24px stretch}
 body.ui-kit-art.ui-renewal #overlay .dialoghead::after{left:6%;right:6%;height:12px;bottom:-6px;background:url('./assets/ui-kit/divider.webp') center/100% 100% no-repeat;box-shadow:none}
 body.ui-kit-art.ui-renewal #bottomNav button.active::before{left:8%;right:8%;top:-2px;height:22px;background:url('./assets/ui-kit/nav-glow.webp') center/100% 100% no-repeat;box-shadow:none}
-body.ui-extra-art.ui-renewal .wallet>button{border:1px solid transparent;border-image:url('./assets/ui-kit/wallet-frame.webp') 24 fill/16px stretch;background:none;box-shadow:none}
+body.ui-extra-art.ui-renewal .wallet>button{border:1px solid transparent;border-image:url('./assets/ui-kit/wallet-frame.webp?v=clear-edge') 24 fill/16px stretch;background:none;box-shadow:none}
 /* fix13d: the plus badge picture is not used; the plus stays a plain gold mark. */
 body.ui-extra-art.ui-renewal :is(.offer-card.daily-gift,.mail-list-row:not(.mail-received):has(.mail-row-rewards .art))::before{background:url('./assets/ui-kit/ribbon-red.webp') center/100% 100% no-repeat;box-shadow:none;border-radius:0}
 /* fix13f: the second painted gold ribbon came out dark plum, so '한정' could not be read; the drawn gold ribbon stays until it is redrawn. */

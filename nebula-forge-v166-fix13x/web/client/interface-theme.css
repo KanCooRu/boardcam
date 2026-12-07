@@ -1,6 +1,12 @@
 /* Keep the HUD geometry stable when the palette changes. */
 .ui-renewal .game { --hud-top: 104px; }
 .ui-renewal .top { grid-template-rows: minmax(0,1fr) 44px; padding-block: 5px; }
+/* Name, level bar and power are three lines in the first row. At normal line height they needed 53px of a 45px row
+   (40px on short screens), so the name was cut at the top and the power line slid under the wallet, worse with the
+   browser's larger text. Tighter lines keep the three inside the row. */
+.ui-renewal .profile-copy { gap: 1px; }
+.ui-renewal .profile-copy :is(strong,b) { line-height: 1.15; }
+.ui-renewal .profile-copy .xp-track { margin-block: 3px; }
 .ui-renewal .stage .stage-map-button {
   height: 100%; min-width: 0; flex: 1; gap: 0; padding: 2px 0;
 }
@@ -9,7 +15,7 @@
 .ui-renewal .stage-map-button .difficulty-badge[hidden] { display: none; }
 @media (max-height: 700px) {
   /* Short screens keep the battlefield: the wallet row and the chat bar stay compact. */
-  .ui-renewal .game { --hud-top: 90px; --chat-strip: 32px; }
+  .ui-renewal .game { --hud-top: 94px; --chat-strip: 32px; }
   .ui-renewal .top { padding-block: 3px; grid-template-rows: minmax(0,1fr) 40px; }
   .ui-renewal :is(.wallet,.wallet button) { min-height: 40px; }
 }
