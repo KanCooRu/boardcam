@@ -248,6 +248,20 @@ docker compose exec api node account.mjs delete <owner> --yes    # 계정과 그
 - `delete`는 Firebase 쪽 로그인 계정은 지우지 않습니다. Firebase 콘솔 → Authentication에서 같은 사용자 ID를 따로 지웁니다. 백업 파일에는 보관 기간(30일)이 끝날 때까지 남습니다.
 - Firebase에서 사용자를 정지해도 이미 받은 토큰은 최대 1시간 유효합니다. 바로 막으려면 `ban`을 같이 씁니다.
 
+### 플레이 보고서 (분석)
+
+```
+docker compose exec api node stats.mjs           # 보고서
+docker compose exec api node stats.mjs --json    # 같은 숫자를 JSON으로
+```
+
+- 새로 기록하는 것은 없습니다. 서버가 규칙 때문에 이미 남기는 기록(날짜별 접속 400일, 날짜별 플레이 시간 40일, 저장본)만 읽고, 아무것도 바꾸지 않습니다.
+- 나오는 것: 오늘·어제·7일 평균 접속, 새로 시작한 수, 시작한 날로부터 1·3·7·14·30일 뒤 재방문 비율(날짜별 표 포함), 들어온 날 하루 평균 플레이 시간,
+  3일 넘게 안 들어온 사람과 지금 하는 사람의 최고 스테이지 분포, 멈춘 사람이 붙잡혀 있던 메인 퀘스트, 직업 분포.
+- 합계만 나오고 계정 번호·닉네임·주소는 나오지 않습니다.
+- 접속 기록이 생기기 전부터 있던 계정은 시작한 날을 알 수 없어 '새로 시작'과 재방문 비율에서 빠집니다.
+- 메인 퀘스트 이름 목록은 게임의 `Q`(web/game/game-core.js)와 같아야 합니다. 퀘스트를 바꾸면 `host/stats.mjs`의 `MAIN_QUESTS`도 고치고 `test/stats.test.mjs <게임 폴더>`로 확인합니다.
+
 ### 백업 복원 연습
 
 ```
@@ -291,6 +305,7 @@ Caddy가 플레이어의 주소를 넘겨받지 못하고 있다는 뜻입니다
 node server/test/auth.test.mjs                               # 로그인 검증
 node server/test/host.test.mjs <게임 폴더>                   # 실행기를 띄워 헤더·한도·비공개 파일·신원 위조를 확인
 PG_ADMIN=postgres://... node server/test/account.test.mjs    # 계정 관리 명령(Postgres 필요)
+PG_ADMIN=postgres://... node server/test/stats.test.mjs <게임 폴더>   # 플레이 보고서(Postgres 필요)
 ```
 
 게임 쪽 시험은 게임 폴더의 `tests/security-api.mjs`입니다.

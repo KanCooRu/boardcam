@@ -7,6 +7,9 @@ Checks for the PostgreSQL layer, sign-in and the host's security rules.
   methods, budgets per player and per address, the ban list, and settings that must stop the host at start.
 - `account.test.mjs` — `PG_ADMIN=postgres://... node account.test.mjs`. The operator's account tool
   (`host/account.mjs`) on a real PostgreSQL: find, export, close, put a kept save back, delete.
+- `stats.test.mjs` — `PG_ADMIN=postgres://... node stats.test.mjs [game folder]`. The play report (`host/stats.mjs`)
+  on accounts with known numbers: visits, return rates by start day, play time, where players stop. With a game
+  folder it also checks the report's main quest names against the game's.
 - `record.mjs` + `replay.mjs` — proves that PostgreSQL answers every statement the game's own tests send
   exactly as SQLite does. Run after any change to SQL in the game's `dist/server/*.js`:
 
