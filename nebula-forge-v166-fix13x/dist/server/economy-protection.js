@@ -23,7 +23,7 @@ function protectedState(game){
  return {gems:game.gems??0,guards:game.forgeGuards??0,debris:game.forgeDebris??0,peak:game.trialPeak??0,tries:game.forgeManualTries??0,
   rolls:game.rolls??0,normal:game.normalCostumeRolls??0,royal:game.royalTitlePity??0,
   free:game.lastFreeSkillDay??null,royalTitle:game.titlesOwned?.['roulette-fate']??false,trialTitle:game.titlesOwned?.['trial-conqueror']??false,
-  classId:game.classId??null,legacyCostume:game.costumeLegacyFloor??0,newbieGift:game.eventClaims?.newbieGift6??null,
+  classId:game.classId??null,classChangedAt:game.classChangedAt||0,legacyCostume:game.costumeLegacyFloor??0,newbieGift:game.eventClaims?.newbieGift6??null,
   events,skills:inventoryIds(game.skills),pets:inventoryIds(game.pets),
   costumes:Array.isArray(game.costumes)?[...game.costumes].sort((a,b)=>a-b):[],
   weapons:jobs.map(job=>{

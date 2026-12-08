@@ -18,7 +18,7 @@ async function uploadHashOf(raw){
 }
  const routes={forge:'/api/forge/enhance',draw:'/api/draw',shop:'/api/shop/buy',claim:'/api/reward/claim',
   trialStart:'/api/trial/start',trialFinish:'/api/trial/finish',trialClaim:'/api/trial/claim',guildDonate:'/api/guild/donate',arenaDuel:'/api/arena/duel',
-  craft:'/api/forge/craft',arsenal:'/api/arsenal'};
+  craft:'/api/forge/craft',arsenal:'/api/arsenal',classChange:'/api/class/change'};
  // background: quiet commands (automatic crafting). They hold the autosave like any command but leave the controls free.
  const commands=new Set(),background=new Set();let commandTail=Promise.resolve();
  const blockedMessage='서버와 연결되면 다시 할 수 있습니다';

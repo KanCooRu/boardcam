@@ -33,6 +33,8 @@ function extendClasses(a,raw=a){
  raw={...raw};const modern=Number(raw.classVersion)>=1,version=Number(raw.classVersion)||0;
  const outfitId=old=>{if(!Number.isInteger(old))return -1;const legacy=version>=1?old:LEGACY_COSTUME_MAP[old];if(!Number.isInteger(legacy)||legacy<0||legacy>=(version>=2?30:20))return -1;return version>=2?legacy:Math.floor(legacy/4)*OUTFIT_STRIDE+legacy%4};
  a.classId=classIndex(raw.classId)>=0?raw.classId:null;a.classVersion=2;
+ // The time of the last job change (class-change.js); only the server's rule writes it.
+ a.classChangedAt=a.classId&&Number.isSafeInteger(raw.classChangedAt)&&raw.classChangedAt>0?raw.classChangedAt:0;
  const skills=recordMap(raw.skills),levels=recordMap(raw.costumeLevels);
  a.skills={};for(const [key,value]of Object.entries(skills)){const n=+key,k=modern?n:LEGACY_SKILL_MAP[n];if(Number.isInteger(k)&&k>=0&&k<SK.length&&Number.isFinite(+value)&&+value>0)a.skills[k]=Math.max(a.skills[k]||0,Math.floor(bounded(value,1,100)))}
  a.costumes=[];a.costumeLevels={};
@@ -89,10 +91,10 @@ function classPicker(initial=false){
  const selecting=initial&&!s.classId;
  const hero=`<div class="class-preview-stage" style="--class-color:${c.color}">${skinFrame(classPreviewTier)}<div class="class-aura"></div>${classSprite(c.id,classPreviewTier)}<span class="class-preview-tag">${CLASS_RANKS[classPreviewTier]} 스킨 미리보기</span></div><div class="class-preview-title"><small>${c.role}</small><h3>${c.name}</h3></div><div class="class-ranks" aria-label="등급별 스킨 미리보기">${CLASS_RANKS.map((r,i)=>`<button class="${classPreviewTier===i?'selected':''}" onclick="previewClassRank(${i})">${r}</button>`).join('')}</div><div class="class-description"><p>${CLASS_APPROACH[c.id]}</p><span>직업 특성 · ${c.passive}</span></div>${classSkillIntroduction(c.id)}`;
  if(!selecting)return hero;
- const header='<div class="class-pick-header"><h2>첫 직업 선택</h2><p>선택한 직업은 이 캐릭터의 영구 직업입니다.</p></div>';
+ const header='<div class="class-pick-header"><h2>첫 직업 선택</h2><p>직업은 나중에 캐릭터 › 직업에서 언제든 바꿀 수 있습니다.</p></div>';
  const choices='<div class="class-selector" role="group" aria-label="직업 선택">'+CLASSES.map(d=>`<button class="${d.id===c.id?'selected':''}" onclick="previewClass('${d.id}')" aria-pressed="${d.id===c.id}">${classSprite(d.id)}<b>${d.name}</b></button>`).join('')+'</div>';
  const confirm=pendingClassChoice===c.id;
- const action=confirm?`<div class="class-confirm" role="group" aria-label="직업 확정"><b>${c.name}로 모험을 시작할까요?</b><p>확정 후에는 직업을 변경할 수 없습니다.</p>${nicknameField(profileNameDraft??accountName??'')}<div class="action-row"><button class="muted-button" onclick="cancelClassChoice()">다시 선택</button><button class="gold-button class-final-choice" onclick="confirmFirstClass('${c.id}')">모험 시작</button></div></div>`:`<button class="gold-button class-choose" onclick="confirmFirstClass('${c.id}')">${c.name}로 시작</button>`;
+ const action=confirm?`<div class="class-confirm" role="group" aria-label="직업 확정"><b>${c.name}로 모험을 시작할까요?</b><p>레벨·스테이지·스킨은 직업을 바꿔도 그대로입니다.</p>${nicknameField(profileNameDraft??accountName??'')}<div class="action-row"><button class="muted-button" onclick="cancelClassChoice()">다시 선택</button><button class="gold-button class-final-choice" onclick="confirmFirstClass('${c.id}')">모험 시작</button></div></div>`:`<button class="gold-button class-choose" onclick="confirmFirstClass('${c.id}')">${c.name}로 시작</button>`;
  return header+choices+hero+action;
 }
 function showClassOnboarding(force=false){const layer=$('classOnboarding');if(!layer)return;if(s.classId){if(!layer.hidden){layer.hidden=true;document.querySelectorAll('[data-class-blocked]').forEach(el=>{el.inert=false;el.removeAttribute('data-class-blocked')})}return}if(!force&&!layer.hidden&&layer.innerHTML)return;layer.innerHTML='<div class="class-onboarding-inner">'+classPicker(true)+'</div>';layer.hidden=false;if(layer.parentElement)for(const el of layer.parentElement.children)if(el!==layer&&!el.inert&&el.tagName!=='SCRIPT'){el.inert=true;el.setAttribute('data-class-blocked','true')}hydrateArt(layer);layer.querySelector('.class-selector .selected')?.focus()}

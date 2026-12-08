@@ -16,7 +16,7 @@ import {marketOp,marketFacts,marketStatements,marketConflict} from './market.js'
 const routes=new Map([
  ['/api/forge/enhance','forge'],['/api/draw','draw'],['/api/shop/buy','shop'],['/api/reward/claim','claim'],
  ['/api/trial/start','trialStart'],['/api/trial/finish','trialFinish'],['/api/trial/claim','trialClaim'],['/api/guild/donate','guildDonate'],['/api/arena/duel','arenaDuel'],
- ['/api/forge/craft','craft'],['/api/arsenal','arsenal']
+ ['/api/forge/craft','craft'],['/api/arsenal','arsenal'],['/api/class/change','classChange']
 ]);
 export const economyPath=path=>routes.has(path);
 const reply=(status,value,headers={})=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store',...headers}});
@@ -178,6 +178,10 @@ function parseCommand(kind,input,headers){
    // The companion of the arena preset; the replay wears it only when the sheet owns it.
    body={name:input.name,skills,...(Number.isInteger(input.pet)&&input.pet>=-1&&input.pet<64?{pet:input.pet}:{})};break;
   }
+  case 'classChange':
+   // Only the job asked for; the rule checks it and moves the skins on the server.
+   if(typeof input.job!=='string'||input.job.length>16)return null;
+   body={job:input.job};break;
   case 'claim':
    // These sources have their own routes (and checks, e.g. guild membership for donations).
    if(['trialEnter','trialFinish','trialForfeit','guildDonate'].includes(input.source))return null;
@@ -320,6 +324,8 @@ async function settle(db,owner,kind,command,save,options={}){
    // Automatic crafting sends a request every few seconds. Only its latest receipts can still be asked for again.
    if(kind==='arsenal'&&(resolved.result?.op==='finish'&&resolved.result.loot||resolved.result?.op==='craft'))resolved.statements=arsenalAnnouncements(db,owner,resolved.result,now);
    if(kind==='arsenal'&&marketOp(command.body))resolved.statements=marketStatements(db,owner,resolved.result,facts.market,now);
+   // The ranking board shows the job the knight plays now.
+   if(kind==='classChange')resolved.statements=()=>[db.prepare('UPDATE ranked_progress SET job=? WHERE owner=?').bind(resolved.state.classId,owner)];
    if(kind==='craft')resolved.statements=token=>[db.prepare(`DELETE FROM player_action_receipts WHERE owner=? AND revision<? AND command LIKE '["craft",%'`)
     .bind(owner,token.revision-CRAFT_RECEIPTS)];
   }
