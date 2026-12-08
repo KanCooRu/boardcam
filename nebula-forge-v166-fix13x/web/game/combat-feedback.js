@@ -8,7 +8,60 @@ function rewardNotice(rewards,title='보상 수령 완료'){
  if(!Object.keys(noticeRewards).length)return;
  clearTimeout(noticeRewardTimer);noticeRewardTimer=setTimeout(()=>{const el=$('notice'),rows=Object.entries(noticeRewards);noticeRewards={};el.className='notice reward-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=check aria-hidden=true></ui-mark></span><div class="notice-body"><strong>'+safeText(title)+'</strong><div class="notice-items">'+rows.map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+'<b>+'+compact(n)+'</b><small>'+safeText(RESOURCE_NAMES[k]||k)+'</small></span>').join('')+'</div></div>';hydrateArt(el);clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3800)},40);
 }
-function notice(message){const el=$('notice');el.className='notice info-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=diamond aria-hidden=true></ui-mark></span><div class="notice-body">'+safeText(String(message))+'</div>';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
+// Condition not met (locked, short of something, a step to do first): a wide band across the middle of the screen
+// that cannot be missed, instead of the small notice at the bottom. Errors (no connection, bad save) stay small notices.
+const CONDITION_TEXT=/부족|필요합니다|먼저|클리어 시 열립니다|조건을 달성|이후 열립니다|이상부터/;
+let conditionBandTimer=0;
+function conditionBand(message){
+ const text=String(message);
+ if(!CONDITION_TEXT.test(text)||typeof document==='undefined'||typeof document.createElement!=='function'||!document.body?.appendChild)return false;
+ let band=document.getElementById('conditionBand');
+ if(!band){band=document.createElement('div');band.id='conditionBand';band.setAttribute('role','status');band.setAttribute('aria-live','polite');
+  band.innerHTML='<p><i class="cb-mark" aria-hidden="true"></i><span></span></p>';document.body.appendChild(band)}
+ const span=band.querySelector('span'),mark=band.querySelector('.cb-mark');if(!span)return false;
+ // A lock only for what opens later; a shortage needs no lock.
+ if(mark)mark.innerHTML=/열립니다/.test(text)&&typeof lockMark==='function'?lockMark():'';
+ span.textContent=text;fitBand(band);band.classList.remove('show');void band.offsetWidth;band.classList.add('show');
+ clearTimeout(conditionBandTimer);conditionBandTimer=setTimeout(()=>band.classList.remove('show'),1900);
+ if(s?.haptics&&typeof navigator!=='undefined'&&navigator.vibrate)try{navigator.vibrate([20,40,20])}catch{}
+ return true;
+}
+// Bands fitted to the phone: under the stage line on the adventure screen (a little above the middle elsewhere), always inside the
+// screen and its safe area, and a line too long for the band shrinks to fit (down to 70% and never under 9 px, then it wraps). Refitted on resize/rotation.
+function fitBand(el){
+ if(!el?.getBoundingClientRect)return;
+ const p=el.querySelector('p');
+ const route=typeof activeScreen==='undefined'||activeScreen==='home'?document.getElementById('route')?.getBoundingClientRect?.():null;
+ const h=el.offsetHeight||48,H=innerHeight;
+ el.style.top=route&&route.height&&route.bottom>0?Math.round(Math.max(8,Math.min(route.bottom+4,H-h-8)))+'px':'';
+ if(!p)return;
+ p.style.setProperty('--fit','1');p.style.whiteSpace='';
+ const room=el.offsetWidth*.84,need=p.scrollWidth;
+ // Never below 9 px on any phone: past that floor the line wraps into two inside the band.
+ if(need>room){const base=parseFloat(getComputedStyle(p).fontSize)||12,floor=Math.min(1,Math.max(.7,9/base)),k=Math.max(floor,room/need);
+  p.style.setProperty('--fit',k.toFixed(3));if(room/need<floor)p.style.whiteSpace='normal'}
+}
+if(typeof addEventListener==='function')addEventListener('resize',()=>{for(const id of ['conditionBand','powerRise']){const el=document.getElementById(id);if(el?.classList.contains('show'))fitBand(el)}},{passive:true});
+// The band's art loads with the game, so the first band already has it.
+if(typeof Image==='function')try{new Image().src='./assets/ui-kit/condition-band.webp'}catch{}
+// Where the finger landed: a small burst of starlight at every tap, everywhere in the game (kept off with less motion or power saving).
+const tapSpark=(()=>{
+ let pool=[],next=0,last=0;
+ function quiet(){return document.body.classList.contains('low-motion')||document.body.classList.contains('power-saving')||matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+ function at(e){
+  if(!e.isPrimary&&e.pointerType!=='mouse'||quiet())return;
+  const now=performance.now();if(now-last<40)return;last=now;
+  if(!pool.length)for(let i=0;i<5;i++){const x=document.createElement('div');x.className='tap-spark';x.setAttribute('aria-hidden','true');
+   x.innerHTML='<b></b>'+'<i></i>'.repeat(6);document.body.appendChild(x);pool.push(x)}
+  const x=pool[next++%pool.length];
+  x.style.left=e.clientX+'px';x.style.top=e.clientY+'px';x.style.setProperty('--turn',Math.round(Math.random()*60)+'deg');
+  x.classList.remove('go');void x.offsetWidth;x.classList.add('go');
+ }
+ if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&&typeof matchMedia==='function')
+  document.addEventListener('pointerdown',at,{capture:true,passive:true});
+ return {at};
+})();
+function notice(message){if(conditionBand(message))return;const el=$('notice');el.className='notice info-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=diamond aria-hidden=true></ui-mark></span><div class="notice-body">'+safeText(String(message))+'</div>';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
  // The 진동 setting: a short buzz with each notice.
  if(s?.haptics&&typeof navigator!=='undefined'&&navigator.vibrate)try{navigator.vibrate(20)}catch{}}
 // Capture actual wallet deltas, so every successful claim displays the exact paid amounts.

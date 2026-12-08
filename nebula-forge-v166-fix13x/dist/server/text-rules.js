@@ -29,7 +29,7 @@ export const nameSkeleton=name=>name.toLowerCase().replace(/[ _-]/g,'');
 // The same skeleton computed by the database (drizzle/0017 indexes this expression).
 export const SKELETON_SQL="REPLACE(REPLACE(REPLACE(name_key,' ',''),'_',''),'-','')";
 // Names that read as the operator or the system.
-const RESERVED_PARTS=['운영자','운영팀','관리자','개발자','공식계정','성운의모루','admin','gamemaster','moderator','nebulaforge'];
+const RESERVED_PARTS=['운영자','운영팀','관리자','개발자','공식계정','성운의모루','아르데온','별의계승자','admin','gamemaster','moderator','nebulaforge','ardeon'];
 const RESERVED_WHOLE=['gm','운영','공식','공지','시스템','system','official','staff','null','undefined'];
 export function reservedName(name){
  const key=nameSkeleton(name);

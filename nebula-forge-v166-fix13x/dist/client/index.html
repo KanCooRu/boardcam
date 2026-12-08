@@ -21,7 +21,7 @@
  }
  fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,250)});
 })();
-</script><meta id="browserTheme" name="theme-color" content="#191623"><meta name="description" content="성운의 모루 · 전투와 성장을 즐기는 모바일 판타지 RPG"><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="성운의 모루"><link rel="apple-touch-icon" href="./app-icon-192.png"><link rel="icon" type="image/png" href="./app-icon-192.png"><title>성운의 모루 · 천공의 대장간</title><style>
+</script><meta id="browserTheme" name="theme-color" content="#191623"><meta name="description" content="아르데온: 별의 계승자 · 전투와 성장을 즐기는 모바일 판타지 RPG"><link rel="manifest" href="./manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="아르데온"><link rel="apple-touch-icon" href="./app-icon-192.png"><link rel="icon" type="image/png" href="./app-icon-192.png"><title>아르데온: 별의 계승자</title><style>
 #gameBoot{position:fixed;inset:0;z-index:10010;display:grid;place-items:center;margin:auto;max-width:540px;background:radial-gradient(ellipse at 50% 42%,#342a42 0,#1b1725 48%,#14121c 80%);color:#f8eddc;text-align:center;font-family:system-ui,sans-serif}
 #gameBoot [hidden]{display:none}#gameBoot h1{font:700 clamp(26px,7vw,38px)/1.25 system-ui,sans-serif;letter-spacing:.03em;margin:0 0 12px}#gameBoot p{font-size:14px;line-height:1.5;color:#ded5e4;margin:0}
 #gameBoot .boot-line{width:124px;height:3px;overflow:hidden;margin:20px auto 0;border-radius:3px;background:#655361}#gameBoot .boot-line::after{content:"";display:block;width:55%;height:100%;border-radius:inherit;background:#e9c589;animation:bootTravel 1.4s ease-in-out infinite alternate}
@@ -47,7 +47,7 @@
 .nebula-wallet .haven-coin{width:40px;height:40px}
 .nebula-shop-item>button .haven-coin{width:26px;height:26px;margin-right:4px}
 @media(max-width:350px){.ui-renewal :is(.class-preview-stage,.wardrobe-stage){height:236px}}
-</style><link rel="stylesheet" href="./game-bundle-c84695512487df61.css"></head><body class="ui-renewal"><section id="gameBoot" aria-labelledby="bootTitle"><div><h1 id="bootTitle">성운의 모루</h1><p id="bootStatus" role="status">모험을 불러오는 중…</p><div class="boot-line" aria-hidden="true"></div><button type="button" hidden onclick="location.reload()">다시 불러오기</button></div></section>
+</style><link rel="stylesheet" href="./game-bundle-c84695512487df61.css"></head><body class="ui-renewal"><section id="gameBoot" aria-labelledby="bootTitle"><div><h1 id="bootTitle">아르데온: 별의 계승자</h1><p id="bootStatus" role="status">모험을 불러오는 중…</p><div class="boot-line" aria-hidden="true"></div><button type="button" hidden onclick="location.reload()">다시 불러오기</button></div></section>
 <script>
 (()=>{
  const screen=document.getElementById('gameBoot');
@@ -1565,7 +1565,7 @@ function setMarkup(el,html,force=false){
  if(!force&&sameMarkup(el,html))return false;
  el.innerHTML=html;el._markup=html;el._markupFirst=el.firstChild;el._markupCount=el.childNodes.length;return true;
 }
-function render(){if(!view)return;const titles={more:'성운의 기록',info:'도움말',attendance:'별빛 출석',event:'모험의 선물',quests:'임무',pass:'성장 패스',ranking:'랭킹',settings:'설정',mail:'우편함',vip:'모험 VIP',loot:'제작 결과',skillDetail:'스킬',slot:'장착 슬롯',gearDetail:'장비 상세',inventory:'장비 가방',relicDetail:'유물 강화',forgeRates:'모루 성장',dungeonResult:'던전 결과',collection:'장비 도감'};$('heading').textContent=titles[view]||'성운의 모루';const el=$('content'),scroll=el.scrollTop;const pages={more:morePopup,info:infoPopup,attendance:attendancePopup,event:eventPopup,quests:questsPopup,pass:passPopup,ranking:rankingPopup,settings:settingsUI,mail:mailUI,vip:vipUI,loot:lootUI,skillDetail:skillPopup,slot:slotPopup,gearDetail:gearPopup,inventory:inventoryPopup,relicDetail:relicPopup,forgeRates:forgeRatesPopup,dungeonResult:dungeonResultUI,collection:collectionUI};if(setMarkup(el,pages[view]?pages[view]():`<div class="empty-state">메뉴를 다시 선택해 주세요.</div>`,el.dataset.view!==view)){el.dataset.view=view;hydrateArt(el);if(scroll||el.scrollTop)el.scrollTop=scroll}setPopupInert(true)}
+function render(){if(!view)return;const titles={more:'성운의 기록',info:'도움말',attendance:'별빛 출석',event:'모험의 선물',quests:'임무',pass:'성장 패스',ranking:'랭킹',settings:'설정',mail:'우편함',vip:'모험 VIP',loot:'제작 결과',skillDetail:'스킬',slot:'장착 슬롯',gearDetail:'장비 상세',inventory:'장비 가방',relicDetail:'유물 강화',forgeRates:'모루 성장',dungeonResult:'던전 결과',collection:'장비 도감'};$('heading').textContent=titles[view]||'아르데온';const el=$('content'),scroll=el.scrollTop;const pages={more:morePopup,info:infoPopup,attendance:attendancePopup,event:eventPopup,quests:questsPopup,pass:passPopup,ranking:rankingPopup,settings:settingsUI,mail:mailUI,vip:vipUI,loot:lootUI,skillDetail:skillPopup,slot:slotPopup,gearDetail:gearPopup,inventory:inventoryPopup,relicDetail:relicPopup,forgeRates:forgeRatesPopup,dungeonResult:dungeonResultUI,collection:collectionUI};if(setMarkup(el,pages[view]?pages[view]():`<div class="empty-state">메뉴를 다시 선택해 주세요.</div>`,el.dataset.view!==view)){el.dataset.view=view;hydrateArt(el);if(scroll||el.scrollTop)el.scrollTop=scroll}setPopupInert(true)}
 function characterScreen(){switch(screenTab){case 'growth':return growthScreen();case 'relics':return relicsScreen();case 'costume':return costumeScreen();case 'collection':return collectionScreen();default:return equipmentScreen()}}
 function equipmentScreen(){
  const tiles=PARTS.map((part,i)=>{
@@ -2338,7 +2338,7 @@ const GAME_NOTICES=[
  {id:'warrior-forge-2161',date:'2026.11.05',tag:'업데이트',title:'대검의 울림과 실제 모루 소리',body:'워리어 스킬 4개의 사운드를 모두 새 검 타격과 바람 가르기 녹음으로 교체했습니다. 모루는 실제 대장장이의 망치·모루 녹음만 사용하고 섞여 있던 둔탁한 충격음을 제거했습니다. 제작음의 금속 울림을 더 선명하게 키웠으며 제작 중에도 전투 효과음은 계속 재생됩니다.'},
  {id:'audio-2160',date:'2026.11.05',tag:'업데이트',title:'새 배경음과 스킬별 전투 사운드',body:'모험·메뉴·보스전 배경음을 새 곡으로 교체했습니다. 검 타격과 마법 소리를 바꾸고 재생 음량을 20% 낮췄습니다. 5개 직업의 20개 스킬에 각각 다른 소리를 연결하고 연속 타격음의 중첩을 줄였습니다. 기사 정보 → 설정에서 현재 직업의 스킬 소리도 미리 들어볼 수 있습니다.'},
  {id:'audio-2150',date:'2026.11.05',tag:'업데이트',title:'새로운 선율과 전투의 소리',body:'BGM 세 곡을 녹음 악기 기반의 새로운 곡으로 교체했습니다. 검 베기·금속 타격·화살·원소 마법·모루·보상 효과음을 새로 구성하고 타격 시점에 맞췄습니다. 기사 정보 → 설정에서 배경음과 효과음 볼륨을 따로 조절하고 미리 들어볼 수 있습니다.'},
- {id:'bgm-2140',date:'2026.11.05',tag:'업데이트',title:'성운의 모루에 흐르는 세 가지 선율',body:'모험의 별빛을 따라, 메뉴·모루의 달빛 아래 모루, 보스·던전·무한의 탑의 성운의 시련을 추가했습니다. 기사 정보 → 설정에서 배경음을 켜고 볼륨이나 곡을 선택하세요. 자동 모드는 장면에 맞춰 부드럽게 전환하며 화면을 벗어나면 멈춥니다. 기존 소리 설정은 유지됩니다.'},
+ {id:'bgm-2140',date:'2026.11.05',tag:'업데이트',title:'아르데온에 흐르는 세 가지 선율',body:'모험의 별빛을 따라, 메뉴·모루의 달빛 아래 모루, 보스·던전·무한의 탑의 성운의 시련을 추가했습니다. 기사 정보 → 설정에서 배경음을 켜고 볼륨이나 곡을 선택하세요. 자동 모드는 장면에 맞춰 부드럽게 전환하며 화면을 벗어나면 멈춥니다. 기존 소리 설정은 유지됩니다.'},
  {id:'wardrobe-honors-211',date:'2026.11.04',tag:'업데이트',title:'한눈에 보는 스킨과 빛나는 칭호',body:'기본복부터 이벤트 스킨까지 현재 직업의 스킨 7종을 한 목록에 모았습니다. 운명의 별 칭호 확률을 1%로 높이고, 날개·보석 장식과 별빛 연출을 추가했습니다. VIP 칭호도 같은 장식으로 표시됩니다. 이벤트 기간은 출시 전에는 소모되지 않고 정식 출시일부터 30일간 계산됩니다.'},
  {id:'wheels-2100',date:'2026.11.04',tag:'업데이트',title:'상시 스킨 소환과 한 달 한정 룰렛',body:'상점에서 기본복을 제외한 현재 직업의 희귀·영웅·전설·신화·천상 스킨 5종을 다시 소환할 수 있습니다. 천공 불사조는 별도의 추가 이벤트 스킨이며 메인 화면의 한정 룰렛에서 정식 출시일부터 30일간 참여합니다. 출시 전에는 타이머가 흐르지 않습니다. 원형 판의 보상 그림을 눌러 이름과 확률을 확인하세요. 두 소환의 보장 횟수는 따로 관리됩니다. 이미 보유한 스킨과 레벨은 유지되며, 이벤트 스킨과 칭호도 종료 후 계속 착용할 수 있습니다.'},
  {id:'class-touch-291',date:'2026.11.04',tag:'버그 수정',title:'직업 선택 터치 수정',body:'섀도우·마도서 등 확대된 캐릭터 미리보기의 투명 영역이 직업 선택 버튼을 가리던 문제를 수정했습니다. 처음 직업을 고를 때와 캐릭터의 직업 화면 모두 적용됩니다.'},
@@ -2583,7 +2583,7 @@ function supportPopup(){return `${[
  ['다이아 구매와 교환 코드는 어디에 있나요?','다이아는 상점에서, 코드는 전체 메뉴 → 보상 코드에서 확인하세요.'],
  ['문제를 전달하려면 어떻게 하나요?','오류가 난 화면과 진행 순서를 함께 적어 주세요.']
  ].map(([q,a])=>`<details class="help-item"><summary>${q}</summary><p>${a}</p></details>`).join('')}`}
-function diagnosticText(){return `성운의 모루 ${CLIENT_VERSION}\n환경: ${testSession?'테스트 세션':'계정 모험'}\n저장 ID: ${s.localId}\n레벨: ${s.level} / 스테이지: ${stageText(s.stage)}\n자동 저장: ${storageOK?'정상':'확인 필요'}\n화면: ${activeScreen} / ${screenTab}`}
+function diagnosticText(){return `아르데온: 별의 계승자 ${CLIENT_VERSION}\n환경: ${testSession?'테스트 세션':'계정 모험'}\n저장 ID: ${s.localId}\n레벨: ${s.level} / 스테이지: ${stageText(s.stage)}\n자동 저장: ${storageOK?'정상':'확인 필요'}\n화면: ${activeScreen} / ${screenTab}`}
 async function copyDiagnostics(){if(!TEST_TOOLS_ENABLED)return;try{await navigator.clipboard.writeText(diagnosticText());notice('진단 정보를 복사했습니다')}catch(e){const el=$('diagnosticCopy');el.hidden=false;el.textContent=diagnosticText();notice('아래 진단 정보를 길게 눌러 복사하세요')}}
 function saveManager(){return `<div class="save-status"><span class="server-orb"></span><div><b>${testSession?'테스트 저장본 사용 중':storageOK?'자동 저장 사용 중':'자동 저장 확인 필요'}</b><small>${testSession?'본 플레이 기록은 보존됩니다':saveGuard.status()}</small></div></div><p class="small">서버 기록을 우선 복구합니다. 서버에 저장이 없을 때만 기기 백업이나 파일을 사용할 수 있습니다.</p><div class="save-actions"><button class="gold-button" onclick="saveNow()">지금 저장</button><button class="gold-button purple" onclick="exportSave()" ${testSession?'disabled':''}>저장 파일 내보내기</button><button class="gold-button purple" onclick="saveGuard.restoreBackup()" ${testSession?'disabled':''}>백업에서 복구</button><button class="gold-button purple" onclick="$('importFile').click()" ${testSession?'disabled':''}>저장 파일 가져오기</button></div>${testSession?'<p class="profile-footnote">테스트 중에는 내보내기·가져오기가 제한됩니다.</p>':''}<div class="danger-zone"><b>${testSession?'테스트 기록 초기화':'계정 모험 초기화'}</b><p>장비·재화·진행 기록을 처음 상태로 되돌립니다.</p><button onclick="resetSave()">진행 기록 초기화</button></div>`}
 function saveNow(){
@@ -2870,13 +2870,13 @@ renderScreen=actionLayer('renderScreen','haven-and-wardrobe',renderScreen,prev=>
 
 const MAIL_DEFINITIONS=[
  {id:'welcome',title:'성운기사에게 보내는 초대장',sender:'천공의 대장간',body:'천공의 대장간에 오신 것을 환영합니다. 기사의 첫 모험을 위한 선물을 받아 주세요.',rewards:{gems:300,ore:30,shards:30}},
- {id:'town-214',title:'별빛 거점과 스킨 목록 오픈',sender:'성운의 모루 운영 소식',date:'2026.11.03',body:'하단 거점 메뉴에서 길드·아레나·월드보스·레이드를 찾을 수 있습니다. 광산·탐험과 보스 러시는 던전 메뉴에서 이용하세요. 직업별 스킨을 모아 별을 강화하고 전용 스킬로 모험하세요. 모루는 메인 화면의 10회 제작 옆 모루 그림을 누르면 열립니다.',rewards:{}}
+ {id:'town-214',title:'별빛 거점과 스킨 목록 오픈',sender:'아르데온 운영 소식',date:'2026.11.03',body:'하단 거점 메뉴에서 길드·아레나·월드보스·레이드를 찾을 수 있습니다. 광산·탐험과 보스 러시는 던전 메뉴에서 이용하세요. 직업별 스킨을 모아 별을 강화하고 전용 스킬로 모험하세요. 모루는 메인 화면의 10회 제작 옆 모루 그림을 누르면 열립니다.',rewards:{}}
 ];
 let mailboxFilter='all',lastArchivedMailIds=[],pendingMailBatch=null;
 // Reward-code gifts: one mail per code the player entered (s.couponInbox). Claimed = the coupon was paid.
 function couponMails(a=s){
  const inbox=Array.isArray(a?.couponInbox)?a.couponInbox:[];
- return inbox.map(id=>{const c=[...REWARD_CODES.values()].find(x=>x.id===id);return c&&{id:'coupon:'+id,coupon:id,title:'보상 코드 선물',sender:'성운의 모루 운영팀',body:'입력하신 보상 코드의 선물이 도착했습니다. 아래 보상을 받아 주세요.',rewards:c.rewards}}).filter(Boolean);
+ return inbox.map(id=>{const c=[...REWARD_CODES.values()].find(x=>x.id===id);return c&&{id:'coupon:'+id,coupon:id,title:'보상 코드 선물',sender:'아르데온 운영팀',body:'입력하신 보상 코드의 선물이 도착했습니다. 아래 보상을 받아 주세요.',rewards:c.rewards}}).filter(Boolean);
 }
 function mailDefs(a=s){return MAIL_DEFINITIONS.concat(couponMails(a))}
 
@@ -3307,7 +3307,7 @@ function advanceCampaign(defeated){
  return s.stage!==defeated;
 }
 encounterFor=actionLayer('encounterFor','campaign-difficulties',encounterFor,prev=>function(stage,run=null){if(run)return prev(stage,run);const p=campaignPosition(stage),region=CAMPAIGN_REGIONS[p.area],boss=p.local%10===0,species=boss?3:(p.local-1)%3,b=BIOMES[region];return {region,boss,name:boss?b.boss:b.mobs[species].name,art:'creature_'+CAMPAIGN_CREATURE_REGIONS[p.area]+'_'+species,background:'region_'+region}});
-MAIL_DEFINITIONS.push({id:'rebalance-157',title:'성장·스테이지 개편 보상',sender:'성운의 모루 운영 소식',date:'2026.11.25',body:'노말 100 이후의 몬스터 체력을 다시 맞추고, 하드 난이도부터 쓰는 성좌 각인을 열었습니다. 최고 기록과 해금은 그대로이며, 더 강해진 구간에 있던 기사님은 현재 전투력에 맞는 스테이지로 옮겨 드렸습니다. 개편 보상을 받아 주세요.',rewards:{gems:1000,starIron:300,forgeGuards:1}});
+MAIL_DEFINITIONS.push({id:'rebalance-157',title:'성장·스테이지 개편 보상',sender:'아르데온 운영 소식',date:'2026.11.25',body:'노말 100 이후의 몬스터 체력을 다시 맞추고, 하드 난이도부터 쓰는 성좌 각인을 열었습니다. 최고 기록과 해금은 그대로이며, 더 강해진 구간에 있던 기사님은 현재 전투력에 맞는 스테이지로 옮겨 드렸습니다. 개편 보상을 받아 주세요.',rewards:{gems:1000,starIron:300,forgeGuards:1}});
 GAME_NOTICES.unshift({id:'rebalance-157',date:'2026.11.25',tag:'밸런스',title:'성장·스테이지·보상 개편',body:'노말 100 이후 스테이지의 몬스터 체력을 성장 속도에 맞춰 다시 정했습니다. 노말 300을 클리어하면 성장 화면에 성좌 각인이 열립니다. 별철은 고대 무기고·오늘의 탑·임무에서 주로 얻고, 장비 분해는 레전드 등급부터 별철을 줍니다. 월드보스 다이아와 탐험대 스킨 코인을 줄이고 시즌 패스·탑 누적 층 보상을 늘렸습니다. 방지권 없이 무기가 파괴되면 무기 잔해가 쌓이며 30개를 방지권 1장으로 바꿉니다.'});
 GAME_NOTICES.unshift({id:'difficulties-2700',date:'2026.12.05',tag:'업데이트',title:'새 난이도 다섯 개 · 헬부터 이터널까지',body:'나이트메어 다음에 헬·인페르노·카오스·어비스·이터널 난이도가 열려 전체 2,700스테이지가 되었습니다. 노말~나이트메어의 몬스터는 그대로이며, 나이트메어 300을 이미 클리어했다면 헬 1에서 바로 이어집니다. 악몽 순례도 그대로 이용할 수 있습니다. 성좌 각인은 하루 1개씩 차오르는 별빛(최대 60개)을 함께 쓰고, 유물·동료의 최대 레벨은 클리어한 난이도마다 높아집니다. 이미 올린 레벨은 그대로입니다.'});
 GAME_NOTICES.unshift({id:'difficulty-celestial',date:'2026.12.06',tag:'업데이트',title:'열 번째 난이도 · 셀레스티얼',body:'이터널 다음에 셀레스티얼 난이도가 열려 전체 3,000스테이지가 되었습니다. 앞 난이도의 몬스터는 그대로이며, 이터널 300을 이미 클리어했다면 셀레스티얼 1에서 바로 이어집니다.'});
@@ -3483,7 +3483,60 @@ function rewardNotice(rewards,title='보상 수령 완료'){
  if(!Object.keys(noticeRewards).length)return;
  clearTimeout(noticeRewardTimer);noticeRewardTimer=setTimeout(()=>{const el=$('notice'),rows=Object.entries(noticeRewards);noticeRewards={};el.className='notice reward-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=check aria-hidden=true></ui-mark></span><div class="notice-body"><strong>'+safeText(title)+'</strong><div class="notice-items">'+rows.map(([k,n])=>'<span>'+art(RESOURCE_ART[k]||'quests')+'<b>+'+compact(n)+'</b><small>'+safeText(RESOURCE_NAMES[k]||k)+'</small></span>').join('')+'</div></div>';hydrateArt(el);clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3800)},40);
 }
-function notice(message){const el=$('notice');el.className='notice info-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=diamond aria-hidden=true></ui-mark></span><div class="notice-body">'+safeText(String(message))+'</div>';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
+// Condition not met (locked, short of something, a step to do first): a wide band across the middle of the screen
+// that cannot be missed, instead of the small notice at the bottom. Errors (no connection, bad save) stay small notices.
+const CONDITION_TEXT=/부족|필요합니다|먼저|클리어 시 열립니다|조건을 달성|이후 열립니다|이상부터/;
+let conditionBandTimer=0;
+function conditionBand(message){
+ const text=String(message);
+ if(!CONDITION_TEXT.test(text)||typeof document==='undefined'||typeof document.createElement!=='function'||!document.body?.appendChild)return false;
+ let band=document.getElementById('conditionBand');
+ if(!band){band=document.createElement('div');band.id='conditionBand';band.setAttribute('role','status');band.setAttribute('aria-live','polite');
+  band.innerHTML='<p><i class="cb-mark" aria-hidden="true"></i><span></span></p>';document.body.appendChild(band)}
+ const span=band.querySelector('span'),mark=band.querySelector('.cb-mark');if(!span)return false;
+ // A lock only for what opens later; a shortage needs no lock.
+ if(mark)mark.innerHTML=/열립니다/.test(text)&&typeof lockMark==='function'?lockMark():'';
+ span.textContent=text;fitBand(band);band.classList.remove('show');void band.offsetWidth;band.classList.add('show');
+ clearTimeout(conditionBandTimer);conditionBandTimer=setTimeout(()=>band.classList.remove('show'),1900);
+ if(s?.haptics&&typeof navigator!=='undefined'&&navigator.vibrate)try{navigator.vibrate([20,40,20])}catch{}
+ return true;
+}
+// Bands fitted to the phone: under the stage line on the adventure screen (a little above the middle elsewhere), always inside the
+// screen and its safe area, and a line too long for the band shrinks to fit (down to 70% and never under 9 px, then it wraps). Refitted on resize/rotation.
+function fitBand(el){
+ if(!el?.getBoundingClientRect)return;
+ const p=el.querySelector('p');
+ const route=typeof activeScreen==='undefined'||activeScreen==='home'?document.getElementById('route')?.getBoundingClientRect?.():null;
+ const h=el.offsetHeight||48,H=innerHeight;
+ el.style.top=route&&route.height&&route.bottom>0?Math.round(Math.max(8,Math.min(route.bottom+4,H-h-8)))+'px':'';
+ if(!p)return;
+ p.style.setProperty('--fit','1');p.style.whiteSpace='';
+ const room=el.offsetWidth*.84,need=p.scrollWidth;
+ // Never below 9 px on any phone: past that floor the line wraps into two inside the band.
+ if(need>room){const base=parseFloat(getComputedStyle(p).fontSize)||12,floor=Math.min(1,Math.max(.7,9/base)),k=Math.max(floor,room/need);
+  p.style.setProperty('--fit',k.toFixed(3));if(room/need<floor)p.style.whiteSpace='normal'}
+}
+if(typeof addEventListener==='function')addEventListener('resize',()=>{for(const id of ['conditionBand','powerRise']){const el=document.getElementById(id);if(el?.classList.contains('show'))fitBand(el)}},{passive:true});
+// The band's art loads with the game, so the first band already has it.
+if(typeof Image==='function')try{new Image().src='./assets/ui-kit/condition-band.webp'}catch{}
+// Where the finger landed: a small burst of starlight at every tap, everywhere in the game (kept off with less motion or power saving).
+const tapSpark=(()=>{
+ let pool=[],next=0,last=0;
+ function quiet(){return document.body.classList.contains('low-motion')||document.body.classList.contains('power-saving')||matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+ function at(e){
+  if(!e.isPrimary&&e.pointerType!=='mouse'||quiet())return;
+  const now=performance.now();if(now-last<40)return;last=now;
+  if(!pool.length)for(let i=0;i<5;i++){const x=document.createElement('div');x.className='tap-spark';x.setAttribute('aria-hidden','true');
+   x.innerHTML='<b></b>'+'<i></i>'.repeat(6);document.body.appendChild(x);pool.push(x)}
+  const x=pool[next++%pool.length];
+  x.style.left=e.clientX+'px';x.style.top=e.clientY+'px';x.style.setProperty('--turn',Math.round(Math.random()*60)+'deg');
+  x.classList.remove('go');void x.offsetWidth;x.classList.add('go');
+ }
+ if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&&typeof matchMedia==='function')
+  document.addEventListener('pointerdown',at,{capture:true,passive:true});
+ return {at};
+})();
+function notice(message){if(conditionBand(message))return;const el=$('notice');el.className='notice info-notice show';el.innerHTML='<span class="notice-confirm"><ui-mark data-shape=diamond aria-hidden=true></ui-mark></span><div class="notice-body">'+safeText(String(message))+'</div>';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
  // The 진동 setting: a short buzz with each notice.
  if(s?.haptics&&typeof navigator!=='undefined'&&navigator.vibrate)try{navigator.vibrate(20)}catch{}}
 // Capture actual wallet deltas, so every successful claim displays the exact paid amounts.
@@ -5397,7 +5450,7 @@ function exchangeHavenItem(id){
 function raidComingPopup(){return partyRaid.lobby()}
 
 EXTRA_POPUPS.raidComing=['레이드',raidComingPopup];
-</script><script src="./game-bundle-376a3da67232ce9c.js"></script><link rel="stylesheet" href="./game-bundle-d6da75c2a223dae5.css"><script src="./game-bundle-568606fbb40c47d1.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-179fe634c5d54fca.js"></script><script src="./save-guard.js?v=80c4e00674b4"></script><script>'use strict';
+</script><script src="./game-bundle-376a3da67232ce9c.js"></script><link rel="stylesheet" href="./game-bundle-51481ff37093f834.css"><script src="./game-bundle-efa7c4388f99223e.js"></script><!-- ENEMY_UNITY_BUILD --><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./game-bundle-179fe634c5d54fca.js"></script><script src="./save-guard.js?v=80c4e00674b4"></script><script>'use strict';
 
 const ADVENTURE_TERMS={
  '공격력':'평타와 공격 스킬의 피해를 계산할 때 사용하는 기본 수치입니다.',

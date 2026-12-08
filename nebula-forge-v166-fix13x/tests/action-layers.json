@@ -12,7 +12,7 @@
  "morePopup":["profile-and-settings", "vip-titles"],
  "dungeonScreen":["mail-and-dungeons", "minigames", "arsenal-screens", "smithy-screens"],
  "renderScreen":["haven-and-wardrobe", "growth-pass", "equipment-collection", "reward-wheel", "player-experience", "screen-dock"],
- "paint":["haven-and-wardrobe", "professions", "equipment-collection", "vip-titles", "reward-wheel", "soundtrack", "tactics", "tactics-2", "raid-profiles"],
+ "paint":["haven-and-wardrobe", "professions", "equipment-collection", "vip-titles", "reward-wheel", "soundtrack", "tactics", "tactics-2", "power-rise", "raid-profiles"],
  "power":["professions", "guild-groups", "weapon-forge", "constellation", "arsenal"],
  "health":["professions", "guild-groups", "weapon-forge", "constellation", "arsenal"],
  "criticalChance":["professions", "weapon-forge", "arsenal"],

@@ -109,3 +109,70 @@ img.lock-art{object-fit:contain!important;object-position:center!important;aspec
 .feature-unlock-name[aria-pressed=true]{color:#ffdf9d;text-decoration:underline;text-underline-offset:4px}
 .feature-unlock-go{padding-inline:9px}
 .feature-unlock-close{display:grid;place-items:center;padding:0;color:#efe2d6;background:transparent}
+
+/* Focus guide (guided-ui.js guideFocus): a dimmed screen with one opening over the button to press. */
+#guideFocus[hidden]{display:none}
+#guideFocus{position:fixed;inset:0;z-index:2147482000;pointer-events:none}
+#guideFocus .gf-shade{position:fixed;display:block;background:#07050fcc;pointer-events:auto;touch-action:none}
+#guideFocus .gf-ring{position:fixed;display:block;border:2px solid #ffe29a;border-radius:10px;box-shadow:0 0 0 3px #6b4a1c80,0 0 18px #ffd36799;animation:gf-ring 1.2s ease-in-out infinite}
+#guideFocus .gf-hand{position:fixed;width:40px;height:48px;filter:drop-shadow(0 2px 3px #000a);animation:gf-tap-up .9s ease-in-out infinite}
+#guideFocus .gf-hand svg{display:block;width:100%;height:100%}
+#guideFocus .gf-hand.gf-up{transform:rotate(180deg);animation-name:gf-tap}
+#guideFocus .gf-hand.gf-nudge svg{animation:gf-nudge .35s ease-in-out 2}
+#guideFocus .gf-bubble{position:fixed;margin:0;padding:9px 12px;border-radius:12px;background:#fff6df;color:#2a1d12;border:2px solid #d9a548;box-shadow:0 6px 16px #0008;display:grid;gap:2px;text-align:left}
+#guideFocus .gf-bubble small{font-size:13px;font-weight:600;color:#8a5a14}
+#guideFocus .gf-bubble b{font-size:15px;line-height:1.35;font-weight:700}
+#guideFocus .gf-skip{position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #ffffff40;background:#1b1430e6;color:#e8dcf5;font-size:13px;pointer-events:auto}
+#guideFocus .gf-skip[hidden]{display:none}
+body.guide-focus-on #game .guide-target::after{display:none}
+@keyframes gf-ring{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes gf-tap{0%,100%{translate:0 0}50%{translate:0 7px}}
+@keyframes gf-tap-up{0%,100%{translate:0 0}50%{translate:0 -7px}}
+@keyframes gf-nudge{0%,100%{rotate:0deg}30%{rotate:-14deg}70%{rotate:14deg}}
+@media(prefers-reduced-motion:reduce){#guideFocus :is(.gf-ring,.gf-hand,.gf-hand svg){animation:none}}
+body:is(.low-motion,.power-saving) #guideFocus :is(.gf-ring,.gf-hand,.gf-hand svg){animation:none}
+body.guide-focus-on .quick-guide .gold-button{visibility:hidden}
+
+/* Condition band (combat-feedback.js conditionBand): what is missing, on a plum-and-gold band across the middle of the screen.
+   The art (ui-kit/condition-band.webp, 960 x 154) is drawn wider than a phone so its faded ends fall outside and it runs edge to edge. */
+/* Sized from the screen itself: width from the narrower of 84% of its width and 52% of its height (a landscape phone stays slim),
+   text from the band's width; the script shrinks a long line to fit and keeps the band inside the screen. */
+:root{--band-w:clamp(240px,min(84vw,52vh),460px);--band-fs:clamp(10px,calc(var(--band-w) * .04),16px)}
+#conditionBand{--bw:var(--band-w);position:fixed;left:0;right:0;top:40%;height:calc(var(--bw) * 154 / 960);z-index:2147482100;
+ display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;left:50%;right:auto;width:var(--bw);margin-left:calc(var(--bw) / -2);
+ background:url('./assets/ui-kit/condition-band.webp') center/var(--bw) 100% no-repeat;
+ transform:scaleX(.35);transition:opacity .16s,transform .16s,visibility 0s .16s}
+#conditionBand.show{opacity:1;visibility:visible;transform:none;transition:opacity .14s,transform .24s cubic-bezier(.2,1.4,.4,1)}
+#conditionBand p{margin:0;max-width:calc(var(--bw) * .84);display:flex;align-items:center;justify-content:center;gap:5px;
+ color:#fff4dc;font-size:calc(var(--band-fs) * var(--fit,1));font-weight:700;line-height:1.2;white-space:nowrap;text-align:center;letter-spacing:-.01em;
+ text-shadow:0 0 6px #b77cff80,0 1px 2px #000,0 0 1px #000}
+#conditionBand.show p{animation:cb-text .3s ease-out both}
+#conditionBand .cb-mark{display:contents}#conditionBand .cb-mark :is(img,ui-mark){flex:0 0 auto;width:1.08em;height:1.08em;color:#f1c56c}
+@keyframes cb-text{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#conditionBand,#conditionBand.show{transform:none}#conditionBand.show p{animation:none}}
+/* Tap spark (combat-feedback.js tapSpark): a gold ring and six star glints where the finger landed. */
+.tap-spark{position:fixed;left:0;top:0;width:0;height:0;z-index:2147482200;pointer-events:none;visibility:hidden}
+.tap-spark.go{visibility:visible}
+.tap-spark b{position:absolute;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;border:2.5px solid #ffe8b0;box-shadow:0 0 12px #ffd367cc,inset 0 0 10px #c89bff88;opacity:0}
+.tap-spark.go b{animation:tap-ring .42s ease-out}
+.tap-spark i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;background:#fff6d8;opacity:0;
+ clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 3px #ffcf6a)}
+.tap-spark i:nth-of-type(1){--a:0deg}.tap-spark i:nth-of-type(2){--a:60deg}.tap-spark i:nth-of-type(3){--a:120deg}
+.tap-spark i:nth-of-type(4){--a:180deg}.tap-spark i:nth-of-type(5){--a:240deg}.tap-spark i:nth-of-type(6){--a:300deg}
+.tap-spark.go i{animation:tap-glint .46s ease-out}
+@keyframes tap-ring{0%{opacity:.95;transform:scale(.25)}100%{opacity:0;transform:scale(1.15)}}
+@keyframes tap-glint{0%{opacity:1;transform:rotate(calc(var(--a) + var(--turn,0deg))) translateY(-4px) scale(.6)}
+ 100%{opacity:0;transform:rotate(calc(var(--a) + var(--turn,0deg))) translateY(-30px) scale(1)}}
+
+/* Combat power rise (guided-ui.js powerRise): the same plum-and-gold band, total counting up and the gain in green. */
+#powerRise{--bw:calc(var(--band-w) * .93);position:fixed;left:50%;top:34%;width:var(--bw);margin-left:calc(var(--bw) / -2);height:calc(var(--bw) * 154 / 960);
+ z-index:2147482050;display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;
+ background:url('./assets/ui-kit/condition-band.webp') center/100% 100% no-repeat;transform:translateY(6px);transition:opacity .18s,transform .18s,visibility 0s .18s}
+#powerRise.show{opacity:1;visibility:visible;transform:none;transition:opacity .12s,transform .2s}
+#powerRise p{margin:0;display:flex;align-items:baseline;gap:.4em;font-size:calc(var(--band-fs) * var(--fit,1));color:#fff4dc;font-weight:800;text-shadow:0 1px 2px #000,0 0 1px #000;white-space:nowrap}
+#powerRise small{font-size:.86em;color:#e9cf9a}
+#powerRise .pr-total{font-size:1.04em;font-variant-numeric:tabular-nums}
+#powerRise .pr-gain{font-size:1.04em;color:#7dff8a;text-shadow:0 0 6px #2fd04a99,0 1px 2px #000}
+#powerRise.bump .pr-gain{animation:pr-bump .32s ease-out}
+@keyframes pr-bump{0%{transform:scale(1.35)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){#powerRise,#powerRise.show{transform:none}#powerRise.bump .pr-gain{animation:none}}

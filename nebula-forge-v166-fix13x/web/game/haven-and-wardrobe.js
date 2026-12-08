@@ -21,13 +21,13 @@ renderScreen=actionLayer('renderScreen','haven-and-wardrobe',renderScreen,prev=>
 
 const MAIL_DEFINITIONS=[
  {id:'welcome',title:'성운기사에게 보내는 초대장',sender:'천공의 대장간',body:'천공의 대장간에 오신 것을 환영합니다. 기사의 첫 모험을 위한 선물을 받아 주세요.',rewards:{gems:300,ore:30,shards:30}},
- {id:'town-214',title:'별빛 거점과 스킨 목록 오픈',sender:'성운의 모루 운영 소식',date:'2026.11.03',body:'하단 거점 메뉴에서 길드·아레나·월드보스·레이드를 찾을 수 있습니다. 광산·탐험과 보스 러시는 던전 메뉴에서 이용하세요. 직업별 스킨을 모아 별을 강화하고 전용 스킬로 모험하세요. 모루는 메인 화면의 10회 제작 옆 모루 그림을 누르면 열립니다.',rewards:{}}
+ {id:'town-214',title:'별빛 거점과 스킨 목록 오픈',sender:'아르데온 운영 소식',date:'2026.11.03',body:'하단 거점 메뉴에서 길드·아레나·월드보스·레이드를 찾을 수 있습니다. 광산·탐험과 보스 러시는 던전 메뉴에서 이용하세요. 직업별 스킨을 모아 별을 강화하고 전용 스킬로 모험하세요. 모루는 메인 화면의 10회 제작 옆 모루 그림을 누르면 열립니다.',rewards:{}}
 ];
 let mailboxFilter='all',lastArchivedMailIds=[],pendingMailBatch=null;
 // Reward-code gifts: one mail per code the player entered (s.couponInbox). Claimed = the coupon was paid.
 function couponMails(a=s){
  const inbox=Array.isArray(a?.couponInbox)?a.couponInbox:[];
- return inbox.map(id=>{const c=[...REWARD_CODES.values()].find(x=>x.id===id);return c&&{id:'coupon:'+id,coupon:id,title:'보상 코드 선물',sender:'성운의 모루 운영팀',body:'입력하신 보상 코드의 선물이 도착했습니다. 아래 보상을 받아 주세요.',rewards:c.rewards}}).filter(Boolean);
+ return inbox.map(id=>{const c=[...REWARD_CODES.values()].find(x=>x.id===id);return c&&{id:'coupon:'+id,coupon:id,title:'보상 코드 선물',sender:'아르데온 운영팀',body:'입력하신 보상 코드의 선물이 도착했습니다. 아래 보상을 받아 주세요.',rewards:c.rewards}}).filter(Boolean);
 }
 function mailDefs(a=s){return MAIL_DEFINITIONS.concat(couponMails(a))}
 

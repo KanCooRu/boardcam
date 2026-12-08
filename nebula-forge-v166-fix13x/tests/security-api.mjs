@@ -111,7 +111,7 @@ try{
  // ---- 2. Names
  await check('N1 invisible, look-alike and reserved names cannot be registered',async()=>{
   const refused=[U(0x3164,0x3164,0x3164),U(0x115F,0x1160),'가'+U(0x200B)+U(0x200B),'Аdmin'.replace('А',U(0x410)),'аbс'.replace('а',U(0x430)).replace('с',U(0x441)),
-   '운영자','GM','g m','G_M','Admin','ad-min','공식','성운의 모루','관리자1','시스템','씨발','개 새 끼','__','- -','a_',U(0x202E)+'evil','<b>x</b>','a'.repeat(13)];
+   '운영자','GM','g m','G_M','Admin','ad-min','공식','성운의 모루','아르데온','별의 계승자','Ardeon_1','관리자1','시스템','씨발','개 새 끼','__','- -','a_',U(0x202E)+'evil','<b>x</b>','a'.repeat(13)];
   for(const value of refused)for(const action of ['check','claim'])
    await status(400,name('namer',action,value),JSON.stringify(value)+' '+action);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM nicknames WHERE owner=?').get('namer').n,0);

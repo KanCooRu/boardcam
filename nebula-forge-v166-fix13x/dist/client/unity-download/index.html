@@ -1,0 +1,69 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unity 프로젝트 · 아르데온: 별의 계승자</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;background:#13101b;color:#f3ece0;font:17px/1.6 system-ui,sans-serif}main{max-width:420px;padding:26px;border:1px solid #5a4a5d;border-radius:14px;background:#251f30}h1{font-size:23px;margin:0}p{color:#d3c6d6}a{color:#eacb90}button,a.download{display:inline-block;border:0;border-radius:9px;background:#ead1a1;color:#2f2530;padding:12px 18px;font:700 16px system-ui;text-decoration:none;cursor:pointer}[hidden]{display:none!important}output{display:block;margin:10px 0;color:#d9cadc}</style></head>
+<body><main><h1>아르데온: 별의 계승자 · Unity 프로젝트</h1><p>ZIP을 풀고 <b>Play-Local.cmd</b>를 실행하면 웹 버전을 테스트할 수 있습니다. Unity 전투를 빌드하려면 <a href="https://unity.com/releases/editor/whats-new/6000.6.10f1">Unity 6000.6.10f1 설치</a>에서 <b>Web Build Support</b>를 설치한 뒤 <b>Build-Web.cmd</b>를 실행하세요.</p>
+<button id="prepare">Windows 빌드 프로젝트 받기</button><a class="download" id="download" download="NebulaForge-Windows-6000.6.10f1.zip" hidden>ZIP 저장하기</a><output id="status" aria-live="polite"></output><a id="preview" href="../">게임으로 돌아가기</a>
+<p id="existing-fix" hidden>기존 프로젝트에서 JsonUtility 오류가 나면 <a href="./manifest.json" download="manifest.json">수정된 manifest.json 받기</a>를 눌러 <b>unity/NebulaCombat/Packages</b> 폴더의 파일을 교체하세요.</p>
+</main><script>
+const prepare=document.querySelector('#prepare'),download=document.querySelector('#download'),status=document.querySelector('#status');
+const mode=new URLSearchParams(location.search).get('project'),enemies=mode==='enemies',game=!enemies&&mode!=='skins';
+document.querySelector('#existing-fix').hidden=!game;
+if(!game&&!enemies){
+ document.querySelector('p').textContent='40종 스킨의 전투 애니메이션을 Unity 6000.6.10f1에서 열 수 있습니다.';
+ document.querySelector('#preview').href='../skin-preview.html';document.querySelector('#preview').textContent='스킨 동작 보기';
+ prepare.textContent='스킨 프로젝트 받기';download.download='NebulaCombat-Unity.zip';
+}
+
+if(enemies){
+ document.querySelector('h1').textContent='몬스터 전투 · Unity 2D 프로젝트';
+ document.querySelector('p').textContent='몬스터 69종의 원화와 전투 동작이 들어 있습니다. Unity 6000.6.10f1에서 장면을 열거나 웹 플레이어를 빌드할 수 있습니다.';
+ document.querySelector('#preview').textContent='게임으로 돌아가기';document.querySelector('#preview').href='../';
+ prepare.textContent='Unity 프로젝트 받기';download.download='NebulaEnemyPlayer-Unity.zip';
+}
+async function editorProject(meta){
+ const worker=new Worker('./review-worker.js?v=143');
+ try{return await new Promise((resolve,reject)=>{
+  worker.onmessage=({data})=>{
+   if(data.error)reject(new Error(data.error));
+   else if(data.archive)resolve(data.archive);
+   else status.textContent='Unity 원화 준비 중 '+data.done+' / '+data.total;
+  };
+  worker.onerror=reject;worker.postMessage(meta);
+ })}finally{worker.terminate()}
+}
+function finish(archive){
+ download.href=URL.createObjectURL(archive);download.hidden=false;prepare.hidden=true;status.textContent='준비 완료';download.focus();
+}
+prepare.onclick=async()=>{
+ prepare.disabled=true;
+ try{
+  const meta=await fetch(game?'./game.json':enemies?'./enemies.json':'./skin-review.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()});
+  if(meta.format==='native-paint-v1'){
+   finish(await editorProject(meta));return;
+  }
+  const bank=meta.segments?await fetch('./'+meta.segments,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.blob()}):null;
+  const pieces=new Array(meta.parts.length),queue=[];
+  const table=game?Uint32Array.from({length:256},(_,n)=>{for(let b=0;b<8;b++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0}):null;
+  function crc(bytes){let c=0xffffffff;for(const byte of bytes)c=table[(c^byte)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+  meta.parts.forEach((part,i)=>{
+   if(bank&&part.offset!==undefined)pieces[i]=bank.slice(part.offset,part.offset+part.bytes);
+   else if(part.data)pieces[i]=Uint8Array.from(atob(part.data),c=>c.charCodeAt(0));
+   else queue.push(i);
+  });
+  let next=0,done=0;
+  async function collect(){
+   while(next<queue.length){
+    const i=queue[next++],part=meta.parts[i];let response;
+    for(let attempt=0;attempt<3;attempt++){try{response=await fetch(part.src,{cache:'no-cache'});if(response.ok)break}catch(error){if(attempt===2)throw error}}
+    if(!response?.ok)throw Error();
+    const blob=await response.blob();
+    if(part.bytes&&part.bytes!==blob.size)throw Error();
+    if(part.crc!==undefined&&crc(new Uint8Array(await blob.arrayBuffer()))!==part.crc)throw Error();
+    pieces[i]=blob;status.textContent='프로젝트 받는 중 '+(++done)+' / '+queue.length;
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(8,queue.length)},collect));
+  const archive=new Blob(pieces,{type:'application/zip'});if(archive.size!==meta.size)throw Error();
+  finish(meta.nativePaints?await editorProject({root:'NebulaForge',files:meta.nativePaints,base:archive}):archive);
+ }catch{prepare.disabled=false;status.textContent='파일을 받지 못했습니다. 다시 눌러 주세요.'}
+};
+</script></body></html>

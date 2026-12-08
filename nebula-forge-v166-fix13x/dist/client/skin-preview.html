@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#151320"><title>전투 동작 · 아르데온: 별의 계승자</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:#100f19;color:#f0e9de;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:14px}
+main{width:min(100%,800px);background:#211d2b;border:1px solid #4d4351;border-radius:16px;overflow:hidden;box-shadow:0 22px 72px #07060d66}
+header,.controls{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:clamp(20px,4vw,26px);margin:0}a{color:#e6c995;text-underline-offset:4px}
+figure{position:relative;margin:0;background:#1c3548 url('./assets/564149e91a3fa925066d.webp') center 70%/cover;overflow:hidden}canvas{width:100%;height:auto;display:block}
+figcaption{display:flex;gap:8px;text-align:center;position:absolute;left:0;bottom:0;padding:28px 20px 12px;background:linear-gradient(transparent,#11121cd9);width:100%;font-weight:700;font-size:19px}
+figcaption span{flex:1;min-width:0;font-size:clamp(13px,3.5vw,18px);text-wrap:balance}label{display:grid;gap:4px;color:#d4c8ba;font-size:13px}.controls{flex-wrap:wrap}[hidden]{display:none!important}select,button{font:inherit;color:#f7eddf;border:1px solid #776479;border-radius:8px;background:#302a3b;min-height:44px;padding:7px 12px}select{font-size:16px}
+.playback{display:flex;gap:8px;align-self:end}button{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffce88}
+.seek{padding:0 20px 16px}.seek input{width:100%;accent-color:#dbb477}
+@media(max-width:540px){body{padding:8px}header,.controls{padding:12px}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.controls label,select{min-width:0;width:100%}.playback{width:100%;grid-column:1/-1}.playback button{flex:1}}
+</style><link rel="stylesheet" href="./skin-frames.css"></head>
+<body><main><header><h1>스킨 전투 동작</h1><a href="./">게임으로</a></header>
+<figure class="motion-portrait"><i class="skin-frame" data-skin-grade="0" aria-hidden="true"></i><canvas id="stage" width="900" height="600" aria-label="선택한 스킨의 전투 자세"></canvas><figcaption id="caption" aria-live="polite"></figcaption></figure>
+<div class="controls"><label>직업<select id="job"></select></label><label>스킨<select id="skin"></select></label>
+<label>비교 스킨<select id="compare"></select></label><label>동작<select id="move"></select></label>
+<div class="playback"><button id="toggle" type="button">일시 정지</button><button id="rate" type="button">1×</button></div></div>
+<label class="seek" id="seekLabel" hidden>동작 위치<input id="seek" type="range" min="0" max="650" step="1" value="0"></label>
+</main><script src="./skin-rigs.js?v=135"></script><script src="./season-rigs.js?v=135"></script><script src="./secondary-art.js?v=142"></script><script src="./hair-volume.js?v=142"></script><script src="./secondary-motion.js?v=138"></script><script src="./archer-flight.js?v=136"></script><script src="./skill-motion.js?v=138"></script><script src="./assets/twilight-rain/poses.js?v=140"></script><script src="./twilight-rain.js?v=140"></script><script src="./paladin-motion-art.js?v=137"></script><script src="./paladin-motion.js?v=137"></script><script src="./skin-motion.js?v=140"></script><script src="./enemy-unity.js?v=143"></script><script src="./unity-heroes.js?v=140"></script><meta name="nebula-unity-build" content="./unity-battle/enable.js"><script src="./assets/season-weapons/geometry.js?v=61"></script><script src="./assets/weapon-views/views.js?v=102"></script><script src="./weapon-depth.js?v=137"></script><script src="./weapon-appearance.js?v=137"></script><script>
+'use strict';
+const catalog=[{"id":"warrior","name":"워리어","skins":["수련용 전투복","붉은 망토 검객","서리의 수호자","용왕의 중갑","폭풍 군주의 갑주","성천 군주의 갑주","천공 불사조 · 워리어"]},{"id":"shadow","name":"섀도우","skins":["그림자 수련복","밤길의 추적자","달그림자 자객","월식의 까마귀","혈월 군주의 암의","백야 황제의 암의","천공 불사조 · 섀도우"]},{"id":"paladin","name":"성기사","skins":["순례자의 사슬옷","은빛 성전사","황금 사자 기사","여명의 성역","심판관의 성갑","태양 성역의 수호자","천공 불사조 · 성기사"]},{"id":"mage","name":"마도서","skins":["견습 마법사의 옷","푸른 탑의 학자","비취 예언자의 예복","천체의 대현자","불사조의 대마도사","성천 황제의 법의","천공 불사조 · 마도서"]},{"id":"archer","name":"아처","skins":["초보 사냥꾼의 옷","숲의 순찰자","붉은 망토 사냥꾼","월광 별자리의 사수","비취 숲의 파수꾼","왕실의 명궁","천공 불사조 · 아처"]}];
+const eclipseNames=['월식의 검왕','흑월의 밀사','월륜의 수호자','일식의 점성술사','그믐의 별사수'];
+catalog.forEach((group,index)=>group.skins.push(eclipseNames[index]+' · 월식의 궁정'));
+const view=document.getElementById('stage'),ctx=view.getContext('2d'),jobs=document.getElementById('job'),skins=document.getElementById('skin');
+const caption=document.getElementById('caption'),toggle=document.getElementById('toggle'),rate=document.getElementById('rate');
+const moves=document.getElementById('move'),compare=document.getElementById('compare');
+const seek=document.getElementById('seek'),seekLabel=document.getElementById('seekLabel');
+const query=new URLSearchParams(location.search),initial=query.get('skin')||'warrior-0';
+const [initialJob,initialRank]=(Object.hasOwn(SKIN_RIGS,initial)?initial:'warrior-0').split('-');
+const skillCatalog=[["대검 강타",1,false,"cleave",false],["분쇄 연격",3,false,"cross",false],["대지 가르기",1,false,"quake",false],["검의 폭풍",5,false,"storm",false],["그림자 돌진",1,false,"dash",false],["쌍월 베기",3,false,"cross",false],["어둠의 낙인",1,true,"mark",false],["월식 난무",5,false,"storm",false],["성광 강타",1,false,"holy",false],["수호의 방패",1,false,"shield",false],["치유의 서약",1,false,"heal",false],["천상의 심판",4,true,"judgment",false],["화염구",1,true,"fire",false],["빙결 서문",1,true,"ice",false],["번개 장절",3,true,"lightning",false],["유성의 종장",4,true,"meteor",false],["바람 화살",1,true,"arrow",false],["삼연 사격",3,true,"volley",false],["관통 사격",1,true,"pierce",false],["별빛 화살비",5,true,"rain",false],["갑옷 부수기",1,false,"cleave",false],["전장의 함성",1,false,"storm",true],["흡혈 베기",1,false,"cross",false],["지진파",1,false,"quake",false],["독칼 던지기",1,true,"mark",false],["그림자 연무",1,false,"storm",false],["암살",1,false,"dash",false],["그림자 장막",1,false,"mark",true],["성역",1,true,"holy",false],["천벌의 사슬",1,true,"judgment",false],["신앙의 결의",1,false,"shield",true],["정화의 빛",1,true,"heal",false],["화염 지대",1,true,"fire",false],["서리 감옥",1,true,"ice",false],["비전 집중",1,false,"lightning",true],["마력 장벽",1,true,"ice",false],["폭발 화살",1,true,"rain",false],["표식 사격",1,true,"pierce",false],["독성 덫",1,true,"volley",false],["집중 사격",1,true,"arrow",false],["갈고리 참격",1,false,"cleave",false],["쇄도하는 암석",1,true,"quake",false],["철벽 반격",2,false,"cross",false],["낙성참",2,false,"cleave",false],["비취 비수",1,true,"mark",false],["안개 장막",1,false,"storm",false],["붉은 매복",2,false,"dash",false],["밤까마귀",2,true,"mark",false],["태양창",1,true,"judgment",false],["은빛 성소",1,true,"holy",false],["심판의 망치",2,false,"shield",false],["세라핌의 창",2,true,"judgment",false],["얼음 파편",1,true,"ice",false],["잿불 고리",1,true,"fire",false],["갈래 번개",2,true,"lightning",false],["푸른 혜성",2,true,"fire",false],["바람깃",1,true,"arrow",false],["황혼 화우",2,true,"rain",false],["서리 올가미",1,true,"volley",false],["불사조 화살",2,true,"pierce",false]];
+let framing={scale:1,center:0,bottom:0},actors=[],stride=[],phase=0,previous=null,handle=0,serial=0;
+let play=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=query.has('skill') ? .25 : 1;
+for(const group of catalog)jobs.add(new Option(group.name,group.id));
+function labels(){
+ seekLabel.hidden=play;toggle.textContent=play?'일시 정지':'재생';rate.textContent=speed+'×';
+}
+function moveInfo(){
+ const job=jobs.value,id=Number(moves.value),data=skillCatalog[id];
+ const caster=job==='archer'||job==='mage',ranged=data?data[2]:caster;
+ return {job,id,hits:data?.[1]||1,ranged,melee:!caster&&!ranged&&!data?.[4],effect:data?.[3]||''};
+}
+function stance(context,step,tilt,lift){
+ context.translate(step,lift);context.rotate(tilt*Math.PI/180);context.translate(-256,-481);
+}
+// Fit the complete swing once so the camera holds still throughout playback.
+function frameActors(list){
+ const {job,id,hits,ranged}=moveInfo(),bounds=[Infinity,Infinity,-Infinity,-Infinity];
+ let matrix=new DOMMatrix();const stack=[];
+ function mark(x,y){
+  const px=matrix.a*x+matrix.c*y+matrix.e,py=matrix.b*x+matrix.d*y+matrix.f;
+  bounds[0]=Math.min(bounds[0],px);bounds[1]=Math.min(bounds[1],py);
+  bounds[2]=Math.max(bounds[2],px);bounds[3]=Math.max(bounds[3],py);
+ }
+ const brush={
+  save(){stack.push(matrix);matrix=new DOMMatrix([matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f])},
+  restore(){matrix=stack.pop()},translate(x,y){matrix.translateSelf(x,y)},rotate(r){matrix.rotateSelf(r*180/Math.PI)},
+  beginPath(){},stroke(){},moveTo:mark,lineTo:mark,
+  drawImage(image,...args){
+   const [x,y,w=image.naturalWidth,h=image.naturalHeight]=args.length===8?args.slice(4):args;
+   mark(x,y);mark(x+w,y);mark(x,y+h);mark(x+w,y+h);
+  }
+ };
+ const poseClass=ranged&&!['mage','archer'].includes(job)?'mage':job;
+ for(const {img,key,weapon} of list){
+  for(let t=0;t<=650;t+=10){
+   const pose=skinMotion.poseIndex(skinMotion.heroFrame(poseClass,t,hits));
+   brush.save();stance(brush,...skinMotion.strideAt(stride,t));
+   skinMotion.paintActor(brush,img,SKIN_RIGS[key],key,pose,t,hits,ranged,weapon,-1,id);
+   brush.restore();
+  }
+ }
+ const width=view.width/list.length-20,height=view.height-55;
+ const scale=Math.min(1.03,width/(bounds[2]-bounds[0]),height/(bounds[3]-bounds[1]));
+ if(list.length===2)view.height=Math.ceil((bounds[3]-bounds[1])*scale)+68;
+ return {scale,center:(bounds[0]+bounds[2])/2,bottom:bounds[3]};
+}
+function show(now){
+ handle=0;if(!actors.length||document.hidden)return;
+ if(play&&previous!==null)phase=(phase+Math.min(100,now-previous)*speed)%1650;
+ previous=now;
+ const time=phase>=250&&phase<=900?phase-250:null;
+ seek.value=Math.max(0,Math.min(650,Math.round(phase-250)));
+ const {job,id,hits,ranged}=moveInfo(),[step,tilt,lift]=skinMotion.strideAt(stride,time||0);
+ const poseClass=ranged&&!['archer','mage'].includes(job)?'mage':job;
+ const pose=time===null?0:skinMotion.poseIndex(skinMotion.heroFrame(poseClass,time,hits));
+ const paired=actors.length===2,{scale,center,bottom}=framing;
+ ctx.clearRect(0,0,view.width,view.height);
+ actors.forEach((actor,index)=>{
+  const {key,img,weapon}=actor;
+  const x=paired?(index+.5)*view.width/2:view.width/2;
+  const base=view.height-36-bottom*scale;
+  ctx.save();ctx.beginPath();ctx.rect(paired?index*view.width/2:0,0,paired?view.width/2:view.width,view.height);ctx.clip();
+  ctx.translate(x-center*scale,base);ctx.scale(scale,scale);
+  stance(ctx,step,tilt,lift);
+  skinMotion.paintActor(ctx,img,SKIN_RIGS[key],key,pose,time,hits,ranged,weapon,index,id,null,
+   {owner:actor,now,animate:play,x:step,y:lift,lean:tilt});
+  if(id===57&&time!==null){
+   const tip=twilightRain.releaseTip(key);
+   for(let hit=0;tip&&hit<hits;hit++){
+    const age=time-hit*70,release=archerFlight.spec(57).release;
+    if(age>=release&&age<=270)archerFlight.draw(ctx,{x:tip[0],y:tip[1]},{x:595,y:488},(age-release)/(270-release),'rain',740,1,id,hit);
+   }
+  }
+  ctx.restore();
+ });
+ if(play)handle=enemyUnity.requestFrame(show);
+}
+function refresh(){if(handle)enemyUnity.cancelFrame(handle);previous=null;handle=enemyUnity.requestFrame(show)}
+async function loadSkin(){
+ const ticket=++serial,{job,id,hits,melee,effect}=moveInfo(),ranks=[skins.value];
+ if(compare.value&&compare.value!==skins.value)ranks.push(compare.value);
+ document.querySelector('.skin-frame').dataset.skinGrade=skins.value==='season2'?'event':skins.value;
+ view.height=job==='warrior'?656:535;
+ stride=skinMotion.attackStride(job,512,melee?55:14,melee,hits,effect,id);
+ actors=[];phase=play?0:250+Number(seek.value);labels();
+ ctx.clearRect(0,0,view.width,view.height);caption.textContent='불러오는 중…';
+ const weapon=weaponAppearance(job,job===initialJob?Number(query.get('weapon')):0);
+ try{
+  const loaded=await Promise.all(ranks.map(async rank=>{
+   const key=job+'-'+rank,img=new Image();img.src=heroRigURL(key);
+   await Promise.all([img.decode(),weapon?.loaded,weaponDepth.readyFor(key,weapon),secondaryMotion.ready(key),paladinMotion.ready(key),id===57&&twilightRain.ready(key)]);
+   return {key,img,weapon};
+  }));
+  if(ticket!==serial)return;
+  framing=frameActors(loaded);actors=loaded;
+  caption.replaceChildren(...ranks.map(rank=>{
+   const name=document.createElement('span');name.textContent=Array.from(skins.options).find(opt=>opt.value===rank).text;return name;
+  }));
+  refresh();
+ }catch{if(ticket===serial)caption.textContent='스킨을 불러오지 못했습니다.'}
+}
+function selectJob(rank='0',other='',move='-1'){
+ const group=catalog.find(g=>g.id===jobs.value),offset=catalog.indexOf(group)*4;
+ skins.replaceChildren();compare.replaceChildren(new Option('선택 안 함',''));
+ group.skins.forEach((name,i)=>{
+  const value=i===7?'season2':i===6?'event':String(i);
+  skins.add(new Option(name,value));compare.add(new Option(name,value));
+ });
+ skins.value=rank;compare.value=other;
+ moves.replaceChildren(new Option('일반 공격','-1'));
+ for(let tier=0;tier<3;tier++)for(let i=0;i<4;i++){
+  const id=tier*20+offset+i;moves.add(new Option(skillCatalog[id][0],String(id)));
+ }
+ moves.value=move;if(moves.selectedIndex<0)moves.value='-1';
+ loadSkin();
+}
+jobs.value=initialJob;selectJob(initialRank,query.get('compare')||'',query.get('skill')||'-1');
+jobs.onchange=()=>selectJob();skins.onchange=compare.onchange=moves.onchange=loadSkin;
+toggle.onclick=()=>{play=!play;labels();refresh()};rate.onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;labels();refresh()};
+seek.oninput=()=>{phase=250+Number(seek.value);refresh()};
+document.addEventListener('visibilitychange',refresh);
+</script></body></html>
