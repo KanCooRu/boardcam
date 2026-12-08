@@ -71,8 +71,10 @@ function lateDifficultyAnchors(from){
 // Balance version 9: one table for all 1,200 stages. Stages 1-100 are unchanged. From
 // there the table follows the growth a player gains from weapon enhancement, gear grades
 // and constellation engraving, so each difficulty takes longer than the one before it.
+// Balance version 13: stages 11-49 are gentler (20: 60,000→30,000, 30: 375,000→200,000, 40: 1,350,000→1,000,000)
+// so a new knight passes the first wall on the first day; stage 50 onward is unchanged (tests/launch-gift.mjs).
 const CAMPAIGN_HP_ANCHORS=[
- [1,420],[10,6000],[20,60000],[30,375000],[40,1350000],[50,4100000],[60,10000000],
+ [1,420],[10,6000],[20,30000],[30,200000],[40,1000000],[50,4100000],[60,10000000],
  [75,28900000],[90,61200000],[100,85000000],[150,1.7e8],[200,3.4e8],[250,5.9e8],[300,1.0e9],
  [301,1.1e9],[400,4.5e9],[500,1.2e10],[600,3.6e10],
  [601,3.9e10],[750,7.5e10],[900,1.5e11],

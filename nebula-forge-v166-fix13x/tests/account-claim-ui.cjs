@@ -27,7 +27,10 @@ async function main(){
  const first=run('claimAllMail()'),duplicate=run('claimAllMail()');
  assert.equal(first,duplicate);
  const pending=new Map(requests.splice(0).map(req=>[req.id,req]));
- assert.equal(pending.size,4);
+ // The launch mail (launch-gift.js) is in the box only inside its window.
+ const launch=run("mailDefs().some(m=>m.id==='launch-gift')");
+ assert.equal(pending.size,launch?5:4);
+ if(launch)pending.get('launch-gift').resolve(null);
  pending.get('rebalance-157').resolve(null);
  pending.get('welcome').resolve({rewards:{gems:300,ore:30}});
  pending.get('bonus-a').resolve(null);

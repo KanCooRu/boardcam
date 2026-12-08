@@ -702,12 +702,13 @@ function economyClaimRule(state,input,random,now,meta={}){
   }
   case 'mail':{
    const msg=requireRow(MAIL_DEFINITIONS.find(m=>m.id===id&&Object.keys(m.rewards).length));
+   requireGiftWindow(state,msg,now);
    const entry=mailState(id);once(entry.claimed||entry.archived);
    entry.read=entry.claimed=true;if(id==='welcome')state.mailClaimed=true;add(msg.rewards);break;
   }
   case 'coupon':{
    const listed=[...REWARD_CODES.values()].find(c=>c.id===id);
-   const coupon=requireRow(listed);state.redeemedRewardCodes||=[];
+   const coupon=requireRow(listed);requireGiftWindow(state,coupon,now);state.redeemedRewardCodes||=[];
    take(ledger.paid,source+'/'+coupon.id,state.redeemedRewardCodes.includes(coupon.id));
    state.redeemedRewardCodes.push(coupon.id);add(coupon.rewards);extra={coupon:coupon.id};break;
   }

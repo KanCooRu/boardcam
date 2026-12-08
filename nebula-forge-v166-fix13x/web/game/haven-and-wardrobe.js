@@ -27,9 +27,16 @@ let mailboxFilter='all',lastArchivedMailIds=[],pendingMailBatch=null;
 // Reward-code gifts: one mail per code the player entered (s.couponInbox). Claimed = the coupon was paid.
 function couponMails(a=s){
  const inbox=Array.isArray(a?.couponInbox)?a.couponInbox:[];
- return inbox.map(id=>{const c=[...REWARD_CODES.values()].find(x=>x.id===id);return c&&{id:'coupon:'+id,coupon:id,title:'보상 코드 선물',sender:'아르데온 운영팀',body:'입력하신 보상 코드의 선물이 도착했습니다. 아래 보상을 받아 주세요.',rewards:c.rewards}}).filter(Boolean);
+ return inbox.map(id=>{const c=[...REWARD_CODES.values()].find(x=>x.id===id);return c&&giftOpen(c)&&{id:'coupon:'+id,coupon:id,title:'보상 코드 선물',sender:'아르데온 운영팀',body:'입력하신 보상 코드의 선물이 도착했습니다. 아래 보상을 받아 주세요.',rewards:c.rewards}}).filter(Boolean);
 }
-function mailDefs(a=s){return MAIL_DEFINITIONS.concat(couponMails(a))}
+function mailDefs(a=s){return MAIL_DEFINITIONS.filter(m=>giftOpen(m)).concat(couponMails(a))}
+// A mail or code with a window (launch-gift.js) shows and pays only inside it, and only to a knight who chose a job.
+function giftOpen(item,now=Date.now()){const w=item?.window;return !w||now>=w.from&&now<w.until}
+function requireGiftWindow(state,item,now){
+ if(!item?.window)return;
+ if(!giftOpen(item,now))throw Error('받을 수 있는 기간이 아닙니다.');
+ if(!state?.classId)throw Error('직업을 고른 뒤 받을 수 있습니다.');
+}
 
 function extendMailbox(a){const old=a.mailbox&&typeof a.mailbox==='object'&&!Array.isArray(a.mailbox)?a.mailbox:{};a.mailbox={};for(const m of mailDefs(a)){const st=old[m.id]&&typeof old[m.id]==='object'?old[m.id]:{};const claimed=m.coupon?(Array.isArray(a.redeemedRewardCodes)&&a.redeemedRewardCodes.includes(m.coupon)):m.id==='welcome'?(a.mailClaimed===true||st.claimed===true):st.claimed===true;a.mailbox[m.id]={read:claimed||st.read===true,claimed,archived:st.archived===true&&(claimed||!Object.keys(m.rewards).length),receivedAt:Number.isFinite(st.receivedAt)&&st.receivedAt>0&&st.receivedAt<=Date.now()?st.receivedAt:Date.now()};}a.mailClaimed=a.mailbox.welcome.claimed;return a}
 addSaveStep('mailbox',{start:function(prior){return extendMailbox(prior)},load:function(prior,data){return extendMailbox(prior)}});

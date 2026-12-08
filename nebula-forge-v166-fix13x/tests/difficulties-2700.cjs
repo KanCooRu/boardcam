@@ -14,9 +14,13 @@ check('ten difficulties of 300 stages end at 3,000',`
  if(new Set(CAMPAIGN_DIFFICULTIES.map(d=>d.color)).size!==10)return false;
  const p=campaignPosition(1201),q=campaignPosition(2700),c=campaignPosition(3000);
  return p.name==='헬'&&p.local===1&&p.area===0&&q.name==='이터널'&&q.local===300&&q.area===9&&c.name==='셀레스티얼'&&c.local===300&&campaignPosition(9999).absolute===3000&&stageText(1500)==='헬 300'&&stageText(2701)==='셀레스티얼 1';`);
-check('stages 1-1,200 keep the monsters of balance version 9',`
- // Sums and samples taken from the version 9 build.
- let h=0,a=0;for(let n=1;n<=1200;n++){h+=campaignEnemyHp(n)/1e6;a+=campaignEnemyAttack(n)}
+check('stages 1-1,200 keep the monsters of balance version 9, except the gentler 11-49 of version 13',`
+ // Sums and samples taken from the version 9 build. Stages 11-49 count with their version 9 values
+ // (the same table, NORMAL_HP_ANCHORS); every other stage must still be exactly what it was.
+ const oldAttack=n=>n<=9?OPENING_ENEMY_ATTACK[n-1]*MONSTER_DIFFICULTY:Math.ceil(6*Math.pow(baselineMonsterHp(n,NORMAL_HP_ANCHORS)/65,.44))*MONSTER_DIFFICULTY;
+ let h=0,a=0;for(let n=1;n<=1200;n++){const gentle=n>10&&n<50;
+  if(gentle&&!(campaignEnemyHp(n)<campaignEnemyHp(n,NORMAL_HP_ANCHORS)))return false;
+  h+=(gentle?campaignEnemyHp(n,NORMAL_HP_ANCHORS):campaignEnemyHp(n))/1e6;a+=gentle?oldAttack(n):campaignEnemyAttack(n)}
  const samples=[1,100,300,600,900,1199,1200].map(n=>campaignEnemyHp(n));
  return Math.abs(h-25088930.690964013)<1e-3&&Math.abs(a-31972177.8)<1e-3&&JSON.stringify(samples)==='[91,27540000,324000000,11664000000,48600000000,90453172721,136080000000]';`);
 check('later difficulties rise smoothly: every stage tougher than the one before, no jump above 10%',`

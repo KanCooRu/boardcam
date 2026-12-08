@@ -8,7 +8,9 @@ function check(label, body) {
 }
 check('normal bosses preserve the tutorial and late endpoints while gaining a sustained slope', `
  const old=stage=>campaignEnemyHp(stage,V7_HP_ANCHORS);
- for(const stage of [1,10,20])if(campaignEnemyHp(stage)!==old(stage))return false;
+ for(const stage of [1,10])if(campaignEnemyHp(stage)!==old(stage))return false;
+ // Balance 13: the stage-20 boss is gentler for the first day (launch-gift.mjs checks 11-49).
+ if(!(campaignEnemyHp(20)<old(20)))return false;
  for(let stage=30;stage<=1200;stage+=10)if(campaignEnemyHp(stage)<=campaignEnemyHp(stage-10))return false;
  // Balance 9: each difficulty ends well above the last, and no stage is easier than it was.
  for(const stage of [150,300,600,900,1200])if(campaignEnemyHp(stage)<campaignEnemyHp(stage,NORMAL_HP_ANCHORS))return false;

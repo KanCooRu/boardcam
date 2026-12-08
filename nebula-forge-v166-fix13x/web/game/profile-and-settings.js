@@ -210,6 +210,7 @@ function redeemRewardCode(raw){
  if(!/^[0-9A-Z]{8}$/.test(code))return '영문·숫자 8자리 코드를 입력하세요.';
  const coupon=REWARD_CODES.get(code);
  if(!coupon)return '등록되지 않은 코드입니다. 코드를 확인해 주세요.';
+ if(!giftOpen(coupon))return Date.now()<coupon.window.from?'아직 사용할 수 없는 코드입니다.':'사용 기간이 끝난 코드입니다.';
  const used=Array.isArray(s.redeemedRewardCodes)?s.redeemedRewardCodes:[];
  const inbox=Array.isArray(s.couponInbox)?s.couponInbox:[];
  if(used.includes(coupon.id)||inbox.includes(coupon.id))return '이미 사용한 코드입니다. 우편함을 확인해 주세요.';
