@@ -33,7 +33,24 @@ function suggestNickname(){
  const name=choices[Math.floor(Math.random()*choices.length)];
  remainingNicknames.splice(remainingNicknames.indexOf(name),1);
  field.value=name;editNicknameDraft(field);
+ freeSuggestion(field,name);
 }
+// The pool is small, so other knights may already hold a suggestion: ask the server, and when the name
+// is taken, offer it with a number after it. A draft typed in the meantime is left alone.
+async function freeSuggestion(field,name){
+ if(testSession||s.testOnly)return;
+ const owner=s;
+ for(let tries=0;tries<3;tries++){
+  const candidate=tries?numberedNickname(name):name;
+  if(tries){field.value=candidate;editNicknameDraft(field)}
+  const revision=nameRevision,current=()=>owner===s&&revision===nameRevision&&$('nicknameInput')===field;
+  nameFeedback('확인 중…');
+  try{await nameRequest('check',candidate);if(current())nameFeedback('사용할 수 있는 이름입니다.');return}
+  catch(error){if(!current())return;if(error.status!==409){nameFeedback('');return}}
+ }
+ nameFeedback('이미 사용 중인 이름입니다. 추천 이름을 다시 눌러 주세요.');
+}
+function numberedNickname(name){const n=String(100+Math.floor(Math.random()*900));return Array.from(name).slice(0,NICKNAME_LIMIT-n.length).join('').trim()+n}
 function nameFeedback(message){const el=$('nameFeedback');if(el)el.textContent=message}
 async function nameRequest(action,name){
  const options={cache:'no-store'};

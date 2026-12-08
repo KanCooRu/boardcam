@@ -32,7 +32,8 @@ function fitBand(el){
  if(!el?.getBoundingClientRect)return;
  const p=el.querySelector('p');
  const route=typeof activeScreen==='undefined'||activeScreen==='home'?document.getElementById('route')?.getBoundingClientRect?.():null;
- const h=el.offsetHeight||48,H=innerHeight;
+ const h=el.offsetHeight||48,H=typeof innerHeight==='number'?innerHeight:0;
+ if(!H||!el.style)return;
  el.style.top=route&&route.height&&route.bottom>0?Math.round(Math.max(8,Math.min(route.bottom+4,H-h-8)))+'px':'';
  if(!p)return;
  p.style.setProperty('--fit','1');p.style.whiteSpace='';

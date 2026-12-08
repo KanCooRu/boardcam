@@ -17,7 +17,7 @@ const presentation=new Set(['secondary-art','hair-volume','secondary-motion','tw
  'companion-motion','ranged-combat','skin-rigs','season-rigs','boss-techniques','adventure-fx','registration',
  'enemy-unity','unity-heroes','enemy-motion','actor-motion','geometry','views','weapon-depth','weapon-appearance',
  'hatch-ritual','summon-ritual','costume-ritual','menu-materials','world-boss-motion','chat','enemy-sound','battle-presentation','guild-hall',
- 'films','hero-motion','foe-status-marks']);
+ 'films','hero-motion','foe-status-marks','growth-nudges']);
 const funcs=new Set(),chunks=[];
 for(const [index,match] of blocks.entries()){
  const src=match[1].match(/src="([^"]+)"/)?.[1].split('?')[0];
