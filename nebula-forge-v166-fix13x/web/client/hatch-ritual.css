@@ -1,0 +1,120 @@
+/* The six registered exposures use the same lens, light direction and footprint. */
+.summon-cinema.hatch:before{background:#111d1e}
+.hatch-lens{
+ position:absolute;inset:0;overflow:hidden;isolation:isolate;
+ background:#111e20 url('./assets/summon-ritual/hatch-cavern.webp') 50% 65%/cover no-repeat;
+}
+.hatch-lens::after{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ box-shadow:inset 0 -7px 14px -12px #100f13a3;
+}
+.hatch-grounding,.hatch-reflection{
+ position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;pointer-events:none;
+}
+.hatch-grounding{
+ bottom:9%;width:30%;height:8%;
+ background:radial-gradient(ellipse closest-side,#0e0e12dd,#17141060 60%,transparent);
+}
+.hatch-reflection{
+ bottom:7%;width:48%;height:19%;opacity:.13;mix-blend-mode:screen;
+ background:radial-gradient(ellipse closest-side,#e9aa58a3,#a4552960 45%,transparent);
+}
+.hatch-subject{
+ position:absolute;isolation:isolate;height:90%;aspect-ratio:1;left:50%;bottom:6%;
+ transform:translateX(-50%);
+}
+.hatch-body,.hatch-sprite{position:absolute;inset:0;pointer-events:none}
+.hatch-body{transform-origin:50% 92%}
+.hatch-sprite{
+ display:block;background-image:url('./assets/summon-ritual/hatch-shells.webp');
+ background-size:300% 200%;background-repeat:no-repeat;
+}
+.hatch-sealed{background-position:0 0}
+.hatch-veined{background-position:50% 0;opacity:0}
+.hatch-riven,.hatch-last-shell{background-position:100% 0;opacity:0}
+.hatch-bowl{background-position:0 100%;transform-origin:50% 93%}
+.hatch-left{background-position:50% 100%;transform-origin:17% 87%}
+.hatch-right{background-position:100% 100%;transform-origin:83% 87%}
+.hatch .hatch-creature{
+ top:39%;left:50%;height:92%;aspect-ratio:1;
+ transform:translate(-50%,-50%);filter:drop-shadow(1px 3px 2px #0e100cc4);
+}
+.hatch .arrival-label{background:linear-gradient(#132020,#131b1f)}
+.hatch-lens,.hatch-subject,.hatch-sprite,.hatch-creature{pointer-events:none}
+.hatch.moving.preparing .hatch-body{animation:hatch-stir 1.55s linear both}
+.hatch.moving.preparing .hatch-veined{animation:hatch-veining 1.55s linear both}
+.hatch.moving.preparing .hatch-riven{animation:hatch-pressure 1.55s ease-in-out both}
+.hatch.moving.preparing .hatch-reflection{animation:hatch-warm-ground 1.55s ease-in-out both}
+@keyframes hatch-stir{
+ 0%,24%{transform:rotate(0)}
+ 37%{transform:rotate(-1.2deg)}46%{transform:rotate(.8deg)}55%{transform:rotate(0)}
+ 70%{transform:translateY(-.4%) rotate(-2deg)}80%{transform:rotate(1.1deg)}
+ 91%{transform:rotate(-.55deg)}100%{transform:rotate(0)}
+}
+/* The illuminated vein starts at the pressure point then travels along the photographed fissures. */
+.hatch-veined{
+ mask-image:radial-gradient(ellipse at 31% 76%,#000 43%,transparent 66%);
+ mask-position:30% 80%;mask-repeat:no-repeat;
+}
+@keyframes hatch-veining{
+ 0%,18%{opacity:0;mask-size:12% 16%}
+ 41%{opacity:1;mask-size:80% 88%}75%,100%{opacity:1;mask-size:365% 360%}
+}
+@keyframes hatch-pressure{0%,55%{opacity:0}84%,100%{opacity:1}}
+@keyframes hatch-warm-ground{0%,25%{opacity:0}76%{opacity:.35}100%{opacity:.55}}
+.hatch.arrived.moving .hatch-last-shell{animation:hatch-break-through .34s cubic-bezier(.25,.55,.2,1) both}
+.hatch.arrived.moving .hatch-bowl{animation:hatch-settle .58s ease-out both}
+.hatch.arrived.moving .hatch-left{animation:hatch-fall-left .79s linear both}
+.hatch.arrived.moving .hatch-right{animation:hatch-fall-right .66s linear both}
+.hatch .hatch-creature{--draw-entrance:.83s}
+.hatch.arrived.moving .hatch-creature{animation:hatch-birth var(--draw-entrance) cubic-bezier(.19,.63,.24,1) both}
+.hatch.arrived.moving .hatch-reflection{animation:hatch-afterglow .8s ease-out both}
+@keyframes hatch-break-through{
+ 0%,8%{opacity:1;transform:scale(1)}62%{opacity:.45}100%{opacity:0;transform:scale(1.055)}
+}
+@keyframes hatch-settle{
+ 0%{opacity:.05;transform:translateY(-3%) rotate(-1deg)}
+ 27%{opacity:1;transform:translateY(1%) rotate(.6deg)}
+ 61%{transform:translateY(-.6%) rotate(-.28deg)}100%{opacity:1;transform:none}
+}
+@keyframes hatch-fall-left{
+ 0%{opacity:0;transform:translate(27%,-39%) rotate(85deg)}
+ 14%{opacity:1;transform:translate(20%,-43%) rotate(61deg)}
+ 35%{transform:translate(8%,-35%) rotate(32deg)}
+ 58%{transform:translate(-2%,-4%) rotate(-4deg)}
+ 65%{transform:translate(-3%,1%) rotate(-10deg)}
+ 80%{transform:translate(-1.5%,-2%) rotate(-5deg)}100%{opacity:1;transform:none}
+}
+@keyframes hatch-fall-right{
+ 0%{opacity:0;transform:translate(-24%,-34%) rotate(-71deg)}
+ 16%{opacity:1;transform:translate(-16%,-40%) rotate(-48deg)}
+ 42%{transform:translate(-5%,-27%) rotate(-16deg)}
+ 67%{transform:translate(1%,1%) rotate(5deg)}
+ 83%{transform:translate(1%,-2%) rotate(2deg)}100%{opacity:1;transform:none}
+}
+@keyframes hatch-birth{
+ 0%,8%{opacity:0;transform:translate(-50%,-15%) scale(.44)}
+ 42%{opacity:1}
+ 76%{transform:translate(-50%,-52%) scale(1.016)}100%{opacity:1;transform:translate(-50%,-50%)}
+}
+@keyframes hatch-afterglow{0%{opacity:.56}100%{opacity:.13}}
+/* Flecks come from the fractured shell's own material. Gravity and drag give each a different arc. */
+.hatch-spall{position:absolute;inset:0;pointer-events:none}
+.hatch-spall>i{
+ display:block;position:absolute;top:39%;left:49%;opacity:0;width:5%;aspect-ratio:1.32;
+ background:url('./assets/summon-ritual/hatch-chip.webp') center/contain no-repeat;
+ --distance:-32px;--rise:-17px;--delay:0s;--spin:90deg;
+}
+.hatch-spall>i:nth-child(2){left:54%;width:3.5%;--distance:43px;--rise:-25px;--delay:.05s;--spin:193deg}
+.hatch-spall>i:nth-child(3){left:47%;width:2.5%;--distance:-47px;--rise:-12px;--delay:.015s;--spin:-116deg}
+.hatch-spall>i:nth-child(4){left:52%;width:4%;--distance:31px;--rise:-10px;--delay:.03s;--spin:-153deg}
+.hatch-spall>i:nth-child(5){left:48%;width:2%;--distance:-23px;--rise:-31px;--delay:.09s;--spin:133deg}
+.hatch.arrived.moving .hatch-spall>i{animation:hatch-spall-fall .72s linear var(--delay) both}
+@keyframes hatch-spall-fall{
+ 0%{opacity:0;transform:translate(0,0) rotate(-12deg)}
+ 12%{opacity:.8;transform:translate(calc(var(--distance)*.19),calc(var(--rise)*.74)) rotate(17deg)}
+ 31%{opacity:.95;transform:translate(calc(var(--distance)*.41),var(--rise)) rotate(calc(var(--spin)*.3))}
+ 58%{opacity:.95;transform:translate(calc(var(--distance)*.68),4px) rotate(calc(var(--spin)*.55))}
+ 78%{opacity:.65;transform:translate(calc(var(--distance)*.87),27px) rotate(calc(var(--spin)*.79))}
+ 100%{opacity:0;transform:translate(var(--distance),61px) rotate(var(--spin))}
+}

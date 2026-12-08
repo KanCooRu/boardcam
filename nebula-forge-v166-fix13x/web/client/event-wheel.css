@@ -1,0 +1,93 @@
+/* The bronze needle is fixed. The wheel and its prize icons share one rotating surface. */
+.event-dial-stage {
+ position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;
+ display:grid;place-items:center;gap:10px;width:100%;padding:14px 8px 16px;box-sizing:border-box;
+ margin:0 0 10px;border:1px solid #967b54;border-radius:13px;color:#ffedcd;
+ background:radial-gradient(ellipse at 50% 35%,#16292c55,#100d18c4 76%),url('./assets/summon-ritual/atelier-phoenix-dormant.webp') center 65%/cover;
+}
+.royal-engine {position:relative;display:grid;place-items:center;pointer-events:none;width:min(78cqw,294px);aspect-ratio:1;margin:5px 0;}
+.royal-chassis {
+ position:relative;width:100%;height:100%;aspect-ratio:1;box-sizing:border-box;border-radius:50%;
+ border:clamp(3px,1.2cqw,6px) solid #84745a;outline:1px solid #c7b185;outline-offset:1px;
+ background:repeating-conic-gradient(#f1d99b 0deg 1deg,#463626 1.5deg 6deg);
+ box-shadow:inset 0 0 0 1px #362519,0 8px 16px #05040be0,0 0 20px #e7be6f29;
+}
+.royal-flywheel {
+ position:absolute;inset:5px;border:1px solid #e7bd7a;border-radius:50%;transform:rotate(var(--stop));
+ background:radial-gradient(circle,transparent 50%,#fff4ba1c 59%,#18141f8a 75%),var(--slices);
+ box-shadow:inset 0 0 6px #e7bb7338;
+}
+.royal-flywheel:before {content:'';position:absolute;inset:20%;border:1px solid #a38d61aa;border-radius:50%;}
+.royal-dial-icon {position:absolute;width:15%;aspect-ratio:1;display:grid;place-items:center;transform:translate(-50%,-50%);}
+.royal-dial-icon>:is(.art,.weapon-icon,.class-sprite,.title-emblem),
+.event-winning-tile>:is(.art,.weapon-icon,.class-sprite,.title-emblem) {
+ position:relative;inset:auto;display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0;object-fit:contain;transform:none;
+}
+.royal-axis {position:absolute;inset:36%;border-radius:50%;border:2px solid #b99762;background:radial-gradient(at 35% 28%,#d7b885,#785c44 22%,#392a2a 52%,#b29162 59%,#483927 64%);box-shadow:0 3px 4px #0d0911ae,inset 0 0 0 3px #292128;}
+.royal-axis:after {content:'';display:grid;place-items:center;position:absolute;inset:0;color:#f6d59b;font-size:clamp(18px,7cqw,34px);text-shadow:0 1px 2px #120c12;display:inline-block;width:1em;height:1em;background-color:currentColor;-webkit-mask:var(--ui-spark) center/contain no-repeat;mask:var(--ui-spark) center/contain no-repeat;margin:auto}
+.royal-needle {
+ position:absolute;z-index:2;top:-6%;left:calc(50% - 5.5%);width:11%;height:18%;
+ background:linear-gradient(90deg,#d5a768,#fae9c4 44%,#9b4a3b 48%,#401f2c 88%,#d4a76b);
+ clip-path:polygon(0 9%,50% 0,100% 9%,52% 100%);transform-origin:50% 10%;
+}
+ .event-dial-heading {position:relative;text-align:center;width:100%;overflow-wrap:anywhere;}
+.event-dial-heading span {display:block;color:#e7c88e;font-size:13px;font-weight:650;line-height:1.35;}
+.event-dial-stage .event-dial-heading h2 {font-size:clamp(18px,5.3cqw,24px);line-height:1.25;color:#ffeed1;text-shadow:0 2px 4px #140e16;margin:3px 0 0;}
+.event-arrived>* {grid-area:1/1;}
+.event-center-prize {z-index:3;width:min(47cqw,174px);min-width:0;display:grid;justify-items:center;text-align:center;position:relative;isolation:isolate;pointer-events:none;}
+.event-center-prize:before {content:'';position:absolute;z-index:-1;inset:-14% -9%;background:radial-gradient(ellipse,#211828 22%,#211828e8 46%,transparent 72%);}
+.event-center-prize b {font-size:clamp(14px,4.2cqw,18px);line-height:1.25;color:#ffe6b4;border:1px solid #957957;padding:3px 9px;border-radius:8px;background:#241b2af5;overflow-wrap:anywhere;}
+.event-winning-tile {position:relative;width:min(20cqw,80px);aspect-ratio:1;isolation:isolate;margin-bottom:3px;}
+.event-arrived.moving .event-center-prize {animation:royal-item-reveal .43s 1.65s cubic-bezier(.17,.8,.29,1) both;}
+.event-arrived.moving .royal-axis {animation:royal-catch .32s 1.58s ease-out both;}
+.royal-engine.spin.moving .royal-flywheel {animation:royal-wind 1.5s cubic-bezier(.52,.12,.76,.65) both;}
+.royal-engine.release.moving .royal-flywheel {animation:royal-brake 1.63s cubic-bezier(.11,.52,.29,1) both;}
+.royal-motes {position:absolute;inset:0;pointer-events:none;}
+.royal-motes>i {position:absolute;top:4%;left:50%;width:3px;height:3px;border-radius:50%;background:#ffdda1;opacity:0;box-shadow:0 0 5px #ffe7ab;
+ animation:royal-shed .39s calc(1.60s + var(--delay)) ease-out both;}
+@keyframes royal-wind {from{transform:rotate(0)}to{transform:rotate(720deg)}}
+@keyframes royal-brake {from{transform:rotate(0)}to{transform:rotate(calc(360deg + var(--stop)))}}
+@keyframes royal-catch {50%{box-shadow:0 0 18px 10px #ffc5729c}100%{box-shadow:0 0 7px #d6a663}}
+@keyframes royal-shed {0%{transform:rotate(var(--ray)) translateY(-2px);opacity:1}100%{transform:rotate(var(--ray)) translateY(-20px) scale(.45);opacity:0}}
+@keyframes royal-item-reveal {from{opacity:0;transform:scale(.76)}to{opacity:1;transform:scale(1)}}
+.event-guarantees {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:9px 0 13px;}
+.event-guarantees>div {min-width:0;padding:8px 5px;border:1px solid var(--sheet-edge,#6b586e);border-radius:7px;text-align:center;display:grid;gap:3px;}
+.event-guarantees span,.event-guarantees small {font-size:12px;line-height:1.3;color:var(--sheet-muted,#d6c4d6);}
+.event-guarantees b {font-size:clamp(13px,3.6cqw,17px);line-height:1.25;color:var(--sheet-ink,#ffebca);}
+.event-guarantees i {width:100%;height:3px;display:block;border-radius:2px;background:linear-gradient(to right,#d8b776 var(--progress),#75646d66 var(--progress));}
+.wheel-event .wheel-slot {width:18%;padding:2px;}
+.power-saving .royal-engine *,.low-motion .royal-engine *,.result-settled .event-arrived * {animation:none!important;}
+@media(prefers-reduced-motion:reduce) {.royal-engine *,.event-arrived.moving .event-center-prize{animation:none!important;}}
+
+.wheel-mission-summary,.wheel-mission-row,.wheel-funds {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;}
+.wheel-mission-summary span,.wheel-mission-note,.wheel-mission-row small {color:var(--sheet-muted);font-size:13px;}
+.wheel-mission-row {padding:8px 0;border-bottom:1px solid var(--sheet-edge);font-size:15px;}
+.wheel-mission-row small {display:block;margin-top:3px;}
+.wheel-mission-row button,.wheel-funds button {min-height:40px;width:auto;padding:6px 12px;}
+.wheel-funds>span {display:flex;align-items:center;gap:5px;}
+.wheel-funds .art {width:25px;height:25px;}
+.event-spin-buttons {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.event-spin-buttons span {display:block;font-size:12px;margin-top:2px;}
+.power-saving .event-center-prize,.low-motion .event-center-prize {animation:none!important;}
+@media(max-height:660px){.royal-engine{width:min(74cqw,232px)}}
+.event-arrived.moving + :is(.royal-results,.atelier-receipt) {animation:wheel-receipt-in .26s 1.88s both;}
+.event-arrived.moving + .royal-results .loot-card {animation-delay:calc(1.88s + var(--result-delay));}
+@keyframes wheel-receipt-in {from{opacity:0}to{opacity:1}}
+.result-settled .royal-results,.result-settled .royal-results .loot-card,.result-settled .atelier-receipt {animation:none!important;}
+.nickname-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 5px;}
+.nickname-heading .field-label {margin:0;}
+.nickname-heading .muted-button {width:auto;min-height:40px;padding:6px 12px;}
+.nickname-field .profile-input {margin:0;}
+.nickname-field {display:flex;align-items:center;gap:6px;}
+.nickname-field input {flex:1;min-width:0;width:100%;font-size:16px;}
+.nickname-field button {width:auto;white-space:nowrap;min-height:42px;}
+#nameFeedback {display:block;min-height:1.4em;font-size:13px;color:#efd3a2;}
+
+.royal-engine.release.moving .royal-chassis:after {content:'';position:absolute;inset:0;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse at 50% 3%,#ffd48e98,transparent 23%);animation:wheel-latch 1.63s both;}
+@keyframes wheel-latch {0%,42%{opacity:0}72%{opacity:.28}96%{opacity:.72}100%{opacity:.34}}
+@media(prefers-reduced-motion:reduce){.event-arrived.moving + :is(.royal-results,.atelier-receipt),.event-arrived.moving + .royal-results .loot-card{animation:none!important}}
+.event-token-art {object-fit:contain;vertical-align:middle;flex:none;}
+.event-spin-buttons button {min-height:47px;}
+.event-spin-buttons button span {display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;}
+.event-spin-buttons span :is(.art,.event-token-art),.wheel-mission-note .event-token-art {display:inline-block;width:20px;height:20px;}
+.wheel-funds>span {font-variant-numeric:tabular-nums;font-weight:700;}

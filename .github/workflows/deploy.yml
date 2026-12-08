@@ -1,0 +1,47 @@
+# Deploys the game server when the main branch changes under server/ or the game overlay.
+# Needs two repository secrets:
+#   DEPLOY_SSH_KEY   a private key whose public half is in /home/app/.ssh/authorized_keys on every server
+#   DEPLOY_SERVERS   server addresses separated by spaces, the one to update first coming first
+# Recommended third secret:
+#   DEPLOY_KNOWN_HOSTS   the servers' SSH host keys, one line each: the output of
+#                        "ssh-keyscan -t ed25519 <address>" for every server, checked once against the server.
+#                        With it, the deploy refuses a machine that only poses as a server. Without it the
+#                        first machine that answers is trusted (and a warning is printed).
+name: Deploy game server
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", "nebula-forge-*/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch: {}
+concurrency: { group: deploy, cancel-in-progress: false }
+# The job only reads the repository; its token can change nothing in it.
+permissions: { contents: read }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the host installs and parses
+        run: |
+          cd server/host && npm ci --no-audit --no-fund && cd ..
+          node --check host/main.mjs
+          node test/auth.test.mjs
+      - name: Set up SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+            echo "SSH_STRICT=yes" >> "$GITHUB_ENV"
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set: the servers' identity is not checked on first contact."
+          fi
+        env:
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      - name: Rolling deploy
+        env:
+          SERVERS: ${{ secrets.DEPLOY_SERVERS }}
+          BRANCH: main
+        run: bash server/scripts/deploy.sh

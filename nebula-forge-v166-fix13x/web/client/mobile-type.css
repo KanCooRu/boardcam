@@ -1,0 +1,25 @@
+/* Home and its shared HUD use the original responsive adventure type scale. */
+#featureScreen,#overlay,#classOnboarding,
+.game:has(>#featureScreen:not([hidden]))>:is(.top,.bottom-nav,.test-ribbon,.notice),
+.game:has(>#overlay.show)>.notice{--menu-label-size:var(--min-label)}
+.ui-renewal .wardrobe-heading>span{font-size:var(--ui-type-body);line-height:1.35;letter-spacing:0;font-weight:700}
+.ui-renewal .wardrobe-heading>button{font-size:var(--ui-type-control);line-height:1.35;min-height:38px;flex-shrink:0}
+.ui-renewal .class-preview-title small,.ui-renewal .class-description p{font-size:var(--ui-type-body);line-height:1.5}
+.ui-renewal .class-description>span,.ui-renewal .wardrobe-title>small{font-size:var(--ui-type-control);line-height:1.45}
+.ui-renewal .class-ranks>button{font-size:var(--ui-type-control);min-height:40px;padding-inline:2px}
+.ui-renewal .class-skill-preview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ui-renewal .class-skill-preview>span{width:auto;min-width:0}
+.ui-renewal .class-skill-preview small,.ui-renewal .tile-name{font-size:var(--ui-type-control);line-height:1.4;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.ui-renewal :is(.wardrobe-card,.pass-row,.offer-card,.objective,.weapon-panel,.ability-sheet,.costume-stat-link) small{font-size:var(--ui-type-control);line-height:1.4}
+.ui-renewal .wardrobe-card>strong,.ui-renewal .wardrobe-card>small{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.ui-renewal #screenTabs>button{min-width:0}
+.ui-renewal .mission-gauge{min-height:18px}
+.ui-renewal .mission-gauge b{display:grid;place-items:center;line-height:1.15}
+.ui-renewal .wardrobe-collection,.ui-renewal .section-label,.ui-renewal .codex-heading{flex-wrap:wrap;row-gap:6px}
+.ui-renewal .game:has(>#featureScreen:not([hidden])) .wallet b,.ui-renewal .companion-sanctuary span{font-variant-numeric:tabular-nums}
+@media(max-width:360px){
+ .ui-renewal.guided-ui #screenTabs>button{padding-inline:2px}
+ .ui-renewal .class-skill-preview{gap:4px}
+ .ui-renewal .class-ranks{gap:3px}
+ .ui-renewal .skill-build-actions{flex-wrap:wrap}
+}

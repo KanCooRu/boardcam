@@ -1,0 +1,65 @@
+/* The original sprite stays visible until this actor's first decoded cel is on screen. */
+#battle .actor-cel{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;transform-origin:50% 86%}
+#battle .actor-cel[hidden]{display:none}
+#battle .actor.has-actor-motion,#battle .class-hero.has-actor-motion,#battle.duo-battle .actor.has-actor-motion,#battle .battle-pet.has-actor-motion{background-image:none!important;animation:none!important}
+#battle .has-actor-motion>.warrior-motion-pose,#battle .battle-pet.has-actor-motion>.pet-image{visibility:hidden}
+
+#battle .ranged-combat-layer{position:absolute;inset:0;width:100%;height:100%;z-index:15;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#battle .ranged-combat-layer{display:none}}
+.power-saving #battle .ranged-combat-layer,.low-motion #battle .ranged-combat-layer{display:none}
+
+#battle .actor-cel.rigid-weapon{inset:-37.5% auto auto -37.5%;width:175%;height:175%;transform-origin:50% 70.57%}
+
+#battle .actor-cel.greatsword-cel{inset:-56.25% auto auto -56.25%;width:212.5%;height:212.5%;transform-origin:50% 66.94%}
+
+#battle .actor-cel.enemy-sequence{inset:-12.5% auto auto -12.5%;width:125%;height:125%;transform-origin:50% 87.04%}
+#battle .boss-technique-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:14}
+.power-saving #battle .boss-technique-layer,.low-motion #battle .boss-technique-layer{display:none}
+@media(prefers-reduced-motion:reduce){#battle .boss-technique-layer{display:none}}
+
+#battle[data-tower-mini] #mobActor{width:var(--tower-mini-size,46%);right:2%;bottom:26%}
+#battle[data-tower-mini] .enemy-status{top:auto;left:auto;right:max(17%,68px);width:32%;bottom:calc(26% + var(--tower-mini-size,180px) - 4px)}
+#battle .tower-mini-cel{transform-origin:50% 96.3%}
+
+/* Let intact paintings travel beyond the targeting box. The arena clips at the screen. */
+#battle .mob.has-actor-motion,#battle .mob.enemy-rest{overflow:visible;clip-path:none;mask:none!important;contain:none}
+#battle .mob.enemy-rest{background-image:none!important}
+#battle .mob.enemy-rest:not(.has-actor-motion)::before{content:"";position:absolute;inset:-12.5%;background:var(--rest-art) center/contain no-repeat;pointer-events:none}
+#battle .mob[data-rest-art="creature_0_0"]:not(.has-actor-motion)::before{inset:0}
+#battle .mob>.actor-cel{height:auto;aspect-ratio:1;max-width:none}
+#battle:not(.duo-battle) .world-creature.region-boss{right:6%}
+#battle[data-tower-mini]:not(.duo-battle) #mobActor{right:6%}
+#battle.duo-battle #mobThree{left:69%!important}
+#battle.duo-battle .foe-hud-2{left:72.5%}
+
+
+/* Dungeon opponents start on opposite sides of the field, with room to recoil. */
+.dungeon-combat #battle {
+  --dungeon-hero-left: 3.5%;
+  --dungeon-hero-width: 34.3%;
+}
+.dungeon-combat #battle #heroActor {
+  left: var(--dungeon-hero-left);
+  width: var(--dungeon-hero-width);
+}
+.dungeon-combat #battle #heroHealth {
+  left: calc(var(--dungeon-hero-left) + var(--dungeon-hero-width) / 2);
+}
+.dungeon-combat #battle #battlePet {
+  left: 1%;
+  bottom: 21%;
+}
+body.dungeon-combat #battle:not(.duo-battle) #mobActor {
+  right: 8.6%;
+  width: 50%;
+}
+body.dungeon-combat #battle[data-tower-mini] #mobActor {
+  width: min(var(--tower-mini-size, 50%), 50%);
+}
+
+/* Campaign guardians have their own staging marks and health bars. */
+#battle.campaign-boss #heroActor{left:2.4%}
+#battle.campaign-boss #heroHealth{left:19.55%}
+#battle.campaign-boss #battlePet{left:.5%;bottom:21%}
+#battle.campaign-boss #mobActor{width:47%;right:4.5%;bottom:26%}
+#battle.campaign-boss .enemy-status{top:auto;left:57%;width:30%;bottom:calc(26% + 35cqw)}

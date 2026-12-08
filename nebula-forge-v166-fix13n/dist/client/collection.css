@@ -1,0 +1,43 @@
+.codex-block{padding:14px 12px 12px;margin:0 0 12px;background:linear-gradient(145deg,#241e30,#19151f);border:1px solid #413548;border-radius:13px;color:#f1e8db}
+.codex-heading,.ability-metrics,.pet-partner,.no-partner{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.codex-heading{margin-bottom:12px}.codex-heading h3,.ability-sheet h3{margin:0;font-size:19px;letter-spacing:-.04em}.codex-heading>span,.ability-sheet small{color:#d6bc91;font-weight:700}.codex-heading .muted-button{font-size:13px;min-height:34px}
+.skill-build-actions{display:flex;gap:6px;align-items:center}
+.skill-build-actions>button{min-height:40px;padding:7px 10px;font-size:13px;white-space:nowrap}
+.collection-grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 7px}.collection-tile{appearance:none;color:#ece4dc;border:0;background:none;padding:0;min-width:0;display:grid;gap:4px;text-align:center;cursor:pointer}
+.tile-art{aspect-ratio:1;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:11px;background:radial-gradient(ellipse at center,#3b2c42,#110d18);border:2px solid var(--rim,#655466);isolation:isolate}
+.collection-tile:focus-visible,.pet-partner:focus-visible{outline:2px solid #ffd990;outline-offset:3px}.tile-art>.skill-sigil,.tile-art>.art,.tile-art>.pet-art{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none;max-height:none;margin:0!important;border:0;border-radius:8px}
+.tile-art>.skill-sigil>i{top:2px;left:2px;right:auto;bottom:auto}.tile-name{font-size:clamp(var(--min-label,13px),3.2vw,14px);line-height:1.3;font-weight:650;word-break:keep-all}
+.tile-level{position:absolute;left:0;bottom:0;right:0;background:linear-gradient(transparent,#08070cd9 52%);color:#fff3de;text-shadow:0 1px 2px #000;padding:12px 3px 3px;font-size:clamp(14px,4.4vw,20px);line-height:1;font-weight:900;text-align:left;font-variant-numeric:tabular-nums}
+.tile-mark{position:absolute;right:2px;top:2px;min-width:20px;height:20px;display:grid;place-items:center;border-radius:6px;background:#231c2e;color:#f5d49f;font:900 16px/1 sans-serif;box-shadow:0 1px 3px #09060c}
+.worn .tile-mark{background:#e6cf99;color:#27241a}.undiscovered .tile-art> :first-child{filter:grayscale(1) brightness(.32)}.undiscovered .tile-art{border-color:color-mix(in srgb,var(--rim) 45%,#1f1924)}.undiscovered .tile-name{color:#b1a3b4}
+.tile-mark .skill-lock,.slot-off .skill-lock,.no-partner .skill-lock{width:18px!important;height:18px!important;border:0;padding:0;background:none;color:#f7edf2}.tile-mark .skill-lock svg,.slot-off .skill-lock svg,.no-partner svg{width:100%;height:100%}
+.slot-plus{font-size:26px;color:#ab98b0}.slot-off{opacity:.58}.codex-block .build-presets{margin:4px 0 12px}.codex-block .build-presets button{min-height:36px}
+.ability-sheet{display:flex;align-items:center;gap:14px}.ability-sheet>.skill-sigil{width:72px!important;height:72px!important;flex:none;border:2px solid var(--rim);border-radius:12px}.ability-sheet b{font-size:19px}.ability-sheet h3{margin:4px 0}.ability-copy{font-size:16px;line-height:1.6;margin:16px 0}.ability-metrics{font-size:14px;padding:10px 0;flex-wrap:wrap}.ability-metrics .art{width:23px;height:23px;vertical-align:middle}
+.grade-odds{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:10px 0}.grade-odds span{text-align:center;color:var(--rim);font-weight:bold;font-size:13px}
+.skill-sigil.technique-art{background-image:url('./assets/skill-icons/techniques.webp')!important}
+.skill-sigil.discovery-art{background-image:url('./assets/skill-icons/discovery.webp')!important}
+.skill-sigil.technique-art,.skill-sigil.discovery-art{display:inline-block;background-size:400% 500%!important;background-repeat:no-repeat}
+.pet-partner,.no-partner{width:100%;min-height:62px;background:#1a1620;border:1px solid #514459;color:#eee4de;border-radius:9px;padding:6px 12px;text-align:left}.pet-partner>.art,.pet-partner>.pet-art{width:56px;height:56px}.pet-partner>span{flex:1}.pet-partner strong{display:block;font-size:16px}.pet-partner b{font-size:19px}.no-partner{justify-content:center;color:#c8babc}.action-row .gold-button{min-height:43px}
+.test-ad{text-align:center;background:radial-gradient(ellipse,#392844,#171320);border-radius:14px;padding:20px}.test-ad .art{width:64px;height:64px}.test-ad p{font-size:14px}.test-ad i{display:block;height:3px;background:#ecc888;transform-origin:left;animation:gift-test 3s linear}@keyframes gift-test{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#fx .hit.critical,#fx .hit.combat-number.critical{font-size:clamp(30px,9cqw,49px);color:#ffe16d;font-weight:1000;font-style:italic;letter-spacing:-.055em;-webkit-text-stroke:1.2px #4b190e;text-shadow:1px 2px 0 #af4113,2px 3px 0 #541c14,0 0 7px #f68a35}
+#fx .hit.critical::before{content:"";position:absolute;left:-.46em;top:.06em;width:.48em;height:.48em;background:#fff1a3;clip-path:polygon(49% 0,61% 36%,100% 48%,63% 61%,49% 100%,38% 61%,0 48%,38% 36%);filter:drop-shadow(0 0 2px #f99927)}
+@media(max-width:360px){.collection-grid4{gap:8px 4px}.codex-block{padding:10px 8px}.tile-level{font-size:14px}}
+
+
+.critical-flash{position:absolute;pointer-events:none;aspect-ratio:1;background:radial-gradient(circle,#fff 8%,#fff3bf 20%,#ffbb39 38%,#f57718 62%,transparent 75%);clip-path:polygon(51% 0,57% 38%,91% 17%,65% 43%,100% 50%,63% 56%,88% 83%,57% 64%,46% 100%,43% 61%,5% 80%,36% 54%,0 45%,40% 41%,17% 10%,45% 35%);will-change:transform,opacity}
+
+.pet-sheet{margin:10px 0 16px}
+.pet-sheet>.pet-image{width:78px!important;height:78px!important;object-fit:contain;flex:none}
+.pet-effect-heading{margin:8px 0 6px;color:#ded1bd;font-size:14px;font-weight:700}
+.pet-effects b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pet-effects i{color:#c1a97e;font-style:normal}
+.pet-effects h4{display:flex;align-items:baseline;gap:8px;margin:7px 0 0;color:#ecd9b3;font-size:14px}
+.pet-effects h4 small{color:#c5b9ca;font-weight:400;font-size:12px}
+.pet-effects h4+div{padding-top:6px}
+.pet-effects+.action-row{margin-top:12px}
+
+/* Equipment frames belong to the surrounding card. Preserve the painted alpha of each skill. */
+.ui-renewal .skill-sigil:is(.skill-painted,.technique-art,.discovery-art){background-color:transparent;border-color:transparent;box-shadow:none}
+/* fix13n: the lock in the empty companion slot stays next to its text (it drifted to the screen corner). */
+.no-partner{position:relative}
+.no-partner .skill-lock{position:relative!important;inset:auto!important;display:inline-grid!important;vertical-align:-3px;margin-right:6px;background:none!important}

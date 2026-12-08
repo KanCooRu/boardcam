@@ -1,0 +1,11 @@
+
+.skin-upgrade-box{margin:10px 0;padding:10px;border:1px solid var(--sheet-border,#66546d);border-radius:10px;display:grid;grid-template-columns:46px minmax(55px,1fr) minmax(70px,100px);align-items:center;gap:10px}
+.skin-stars{display:inline-flex;align-items:center;justify-content:center;gap:1px;line-height:1;vertical-align:middle}.skin-stars>img{display:block;width:17px;height:17px;object-fit:contain}.skin-stars>img.empty{filter:grayscale(1) brightness(.56);opacity:.76}.wardrobe-card .skin-stars{position:relative;display:flex;margin:2px auto 0}.wardrobe-card .skin-stars>img{width:12px;height:12px}.costume-detail-hero .skin-stars{display:flex;justify-content:flex-start;margin:0 0 6px}.skin-copy-tile{position:relative;overflow:hidden;height:46px;border-radius:7px;border:1px solid #b99764;background:radial-gradient(ellipse at 50% 70%,#6e5868,#211c2c)}.skin-copy-tile .class-sprite{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;transform:none!important}.skin-copy-count{display:grid;gap:2px}.skin-copy-count span{font-size:13px;color:#ded1ca}.skin-copy-count b{color:#ffe2ac;font-size:17px;font-variant-numeric:tabular-nums}
+.skin-upgrade-box .gold-button{width:100%}
+.costume-detail-stats dd .skin-next{display:block;color:var(--sheet-accent,#d4aa72);font-size:12px}
+.art.growth-emblem{background:none;object-fit:contain}
+/* fix13r: a skin with enough copies for its next star says so on its card and on the stats button. */
+.skin-ready{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:8px;background:#d9473e;color:#fff;font-size:10.5px;font-weight:900;line-height:16px;box-shadow:0 0 6px #ff6b5f88}
+.wardrobe-card{position:relative}
+.wardrobe-card .skin-ready{position:absolute;top:6px;right:6px;margin:0}
+.costume-stat-link .skin-ready{margin:0 6px 0 0;align-self:center}

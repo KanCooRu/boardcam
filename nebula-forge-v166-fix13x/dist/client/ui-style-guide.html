@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#171321">
+  <title>아르데온: 별의 계승자 · 모바일 UI 규칙표</title>
+  <style>
+    * { box-sizing:border-box }
+    html { color-scheme:dark; background:#171321; color:#f7efe3; font:100%/1.6 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
+    body { margin:0 }
+    main { max-width:52rem; margin:auto; padding:clamp(1rem,5vw,3rem) }
+    header { margin-block:1rem 2rem; border-bottom:1px solid #847187; padding-bottom:1rem }
+    h1,h2,p,ul { margin:0 }
+    h1 { font-size:1.375rem; line-height:1.35 }
+    h2 { color:#f0ce91; font-size:1.125rem; margin-bottom:.65rem }
+    section { margin-block:1.75rem }
+    .palette { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(8.75rem,1fr)); gap:.5rem }
+    .palette li { display:flex; align-items:center; gap:.6rem; border:1px solid #847187; border-radius:10px; padding:.65rem; background:#282132 }
+    .palette i { width:1.75rem; height:1.75rem; flex:none; border:1px solid #847187; border-radius:6px; background:var(--swatch) }
+    .palette b,.palette small { display:block }
+    .palette b,th,td { font-size:.875rem }
+    small { font-size:.8125rem; color:#d2c3d1; font-variant-numeric:tabular-nums }
+    table { width:100%; border-collapse:collapse }
+    th,td { padding:.45rem .3rem; text-align:left; border-bottom:1px solid #847187 }
+    th { color:#d7bbf0; font-weight:600 }
+    td:nth-child(2) { white-space:nowrap }
+    ul.rules { padding-inline-start:1.25rem }
+    .rules li + li { margin-block:.3rem }
+    .radii { display:flex; flex-wrap:wrap; gap:.6rem; padding:0; list-style:none }
+    .radii li { padding:.55rem .85rem; color:#f7efe3; border:1px solid #847187; background:#362d42; font-size:.875rem }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>아르데온: 별의 계승자 · 모바일 UI 규칙표</h1></header>
+    <section>
+      <h2>화면 색상</h2>
+      <ul class="palette">
+        <li><i style="--swatch:#171321" aria-hidden="true"></i><div><b>바탕</b><small>#171321</small></div></li>
+        <li><i style="--swatch:#282132" aria-hidden="true"></i><div><b>패널</b><small>#282132</small></div></li>
+        <li><i style="--swatch:#362D42" aria-hidden="true"></i><div><b>카드·입력칸</b><small>#362D42</small></div></li>
+        <li><i style="--swatch:#847187" aria-hidden="true"></i><div><b>테두리·구분선</b><small>#847187</small></div></li>
+        <li><i style="--swatch:#F7EFE3" aria-hidden="true"></i><div><b>본문</b><small>#F7EFE3</small></div></li>
+        <li><i style="--swatch:#D2C3D1" aria-hidden="true"></i><div><b>보조 글자</b><small>#D2C3D1</small></div></li>
+        <li><i style="--swatch:#F0CE91" aria-hidden="true"></i><div><b>선택·주요 수치</b><small>#F0CE91</small></div></li>
+        <li><i style="--swatch:#D7BBF0" aria-hidden="true"></i><div><b>특성·초점</b><small>#D7BBF0</small></div></li>
+        <li><i style="--swatch:#A7DFBC" aria-hidden="true"></i><div><b>상승·획득</b><small>#A7DFBC</small></div></li>
+        <li><i style="--swatch:#FFB2AA" aria-hidden="true"></i><div><b>하락·부족</b><small>#FFB2AA</small></div></li>
+        <li><i style="--swatch:#251D30" aria-hidden="true"></i><div><b>강조색 위 글자</b><small>#251D30</small></div></li>
+      </ul>
+    </section>
+    <section>
+      <h2>글자 크기</h2>
+      <table><thead><tr><th scope="col">역할</th><th scope="col">기본 크기</th><th scope="col">사용 위치</th></tr></thead>
+        <tbody>
+          <tr><td>보조 글자</td><td>13px</td><td>장비 수량, 수치 단위, 짧은 설명</td></tr>
+          <tr><td>조작</td><td>14px</td><td>버튼, 탭, 선택 목록</td></tr>
+          <tr><td>본문</td><td>16px</td><td>도움말, 직업 소개</td></tr>
+          <tr><td>소제목</td><td>18px</td><td>구역 이름, 확인 창 제목</td></tr>
+          <tr><td>화면 제목</td><td>22px</td><td>메뉴 이름, 직업 선택 제목</td></tr>
+        </tbody>
+      </table>
+      <small>기본 글꼴 16px 기준. 본문은 1.5배 줄 간격으로 표시하고 기기의 글꼴 크기 설정을 따른다.</small>
+    </section>
+    <section>
+      <h2>모서리</h2>
+      <ul class="radii"><li style="border-radius:6px">버튼 · 6px</li><li style="border-radius:10px">카드 · 10px</li><li style="border-radius:14px">패널 · 14px</li></ul>
+      <small>도움말 표식과 원형 초상화는 원을 유지한다. 스위치의 손잡이와 트랙은 둥글게 마감한다.</small>
+    </section>
+    <section>
+      <h2>원화와 아이콘</h2>
+      <ul class="rules">
+        <li>재화·재료·장비·능력치는 윤이 나는 금속과 보라색 보석 장식을 공유한다. 등급·원소 표시는 게임에 정해진 고유색을 쓴다.</li>
+        <li>아이콘의 배경은 투명하게 만든다. 정사각 칸에서 긴 변을 기준으로 85~90%를 채우고, 원본의 가로세로 비율을 유지한다.</li>
+        <li>16~30px 탭·재화 아이콘은 굵은 윤곽과 밝은 가장자리를 쓴다. 기기마다 달라지는 문자 그림은 고정된 아이콘으로 표시한다.</li>
+        <li>프로필은 기존 영웅과 같은 얼굴·의상·광원을 사용한다. 전투 영웅과 몬스터는 원래 디자인과 비율을 유지한다.</li>
+        <li>전투 배경은 1536×1024px 이상으로 준비한다. 던전 카드의 제목과 입장 조건은 보스 그림과 겹치지 않게 배치한다.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>조작과 설명</h2>
+      <ul class="rules">
+        <li>화면에 필요한 정보는 한국어 제목과 짧은 문장으로 적는다. 규칙이나 용어의 상세 설명은 해당 항목 옆 동그란 느낌표에 담는다.</li>
+        <li>장비 목록의 선택 화살표와 상세 정보의 접기 화살표는 같은 선 굵기를 쓴다. 열린 상세 정보는 위를 가리킨다.</li>
+        <li>선택·잠금·능력 변화를 색과 함께 손잡이 위치, 켜짐 표시, 증가·감소 수치 등으로 구분한다.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

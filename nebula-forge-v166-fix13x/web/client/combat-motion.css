@@ -1,0 +1,19 @@
+/* Warrior presentation uses the existing, unchanged four key-pose atlas. */
+.ui-renewal .actor.hero.class-hero.smooth-warrior{animation:none!important;background-image:none!important;transform-origin:50% 94%;will-change:transform}
+.warrior-motion-pose{position:absolute;inset:0;background-image:var(--class-atlas);background-size:var(--atlas-size,400% 100%);background-position:var(--pose-x) var(--rank-y,0%);background-repeat:no-repeat;opacity:0;pointer-events:none;will-change:opacity}
+.warrior-motion-pose:first-child{opacity:1}
+.combat-painted{position:absolute;pointer-events:none;aspect-ratio:1;transform:translate(-50%,-50%);contain:layout style;will-change:transform,opacity}
+.combat-painted>i{position:absolute;inset:0;display:block;background-image:var(--effect-atlas,var(--vfx-warrior));background-size:400% 400%;background-position:var(--effect-x) var(--effect-y);background-repeat:no-repeat;will-change:opacity}
+#fx .hit.combat-number{animation:none;font-size:clamp(17px,4.8cqw,27px);line-height:1;font-variant-numeric:tabular-nums;will-change:transform,opacity;-webkit-text-stroke:1px #211021;text-shadow:0 2px 3px #160b20}
+#fx .hit.combat-number.critical{font-size:clamp(20px,5.5cqw,31px);color:#ffe6a5}
+.combat-sparks{position:absolute;inset:0;pointer-events:none;overflow:visible;contain:layout style;z-index:1}
+.combat-spark{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffe8b3;box-shadow:0 0 4px #ffb763;pointer-events:none;will-change:transform,opacity}
+@media(prefers-reduced-motion:reduce){.warrior-motion-pose,.combat-painted,.combat-sparks{display:none!important}}
+
+.motion-contact{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:6}
+.motion-contact>canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.motion-contact[hidden],.motion-contact>canvas[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.class-fx:has(.skill-contact:not([hidden])){display:block}.motion-contact:not(.skill-contact){display:none}}
+
+#battle.duo-battle #fx .hit.combat-number.lane-number{font-size:clamp(15px,4cqw,21px)}
+#battle.duo-battle #fx .hit.combat-number.lane-number.critical{font-size:clamp(16px,4.3cqw,23px)}

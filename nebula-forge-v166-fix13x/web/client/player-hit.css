@@ -1,0 +1,7 @@
+#playerDamageLayer{position:absolute;inset:0;z-index:23;pointer-events:none;overflow:hidden}
+.player-damage-number{position:absolute;color:#ff8794;font-size:clamp(17px,4.8cqw,24px);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap;transform:translate(-50%,0);text-shadow:0 2px 2px #240b18,0 0 5px #240b18;-webkit-text-stroke:1px #431023;paint-order:stroke fill;pointer-events:none}
+.player-damage-number:before{content:'피격';display:block;font-size:9px;font-weight:600;line-height:1.3;color:#ffc0c8;text-align:center;-webkit-text-stroke:0}
+.player-damage-number[hidden]{display:none}
+.ui-renewal .hero-health.low-health>i{background:linear-gradient(90deg,#cb4660,#ff9c9c)}
+.ui-renewal .hero-health.low-health small{color:#ffb3bf;border-color:#d9677866}
+@media(prefers-reduced-motion:reduce){.ui-renewal .hero-health>i{transition:none}}

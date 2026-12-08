@@ -1,0 +1,21 @@
+.boss-retry{top:104px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0;width:126px;padding:0 6px 8px;border:0;background:radial-gradient(ellipse at 50% 35%,#960f3955,transparent 69%);box-shadow:none;color:#fff1e2;line-height:1.15;text-shadow:0 2px 4px #180b1d,1px 0 #280c14,-1px 0 #280c14;touch-action:manipulation}
+.boss-retry[hidden],.stage-boss-clock[hidden]{display:none!important}
+.boss-retry img{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 0 10px #d8244966);pointer-events:none}
+.boss-retry span{font-size:10px;letter-spacing:2px;color:#ffd0a6;margin:1px 0 3px}
+.boss-retry strong{font-size:17px;font-weight:900;letter-spacing:-.7px}
+.boss-retry small{font-size:9px;color:#edd4c6;margin-top:5px}
+.boss-retry:active{transform:translateX(-50%) scale(.96)}
+.boss-retry:focus-visible{outline:2px solid #ffe3b0;outline-offset:3px;border-radius:18px}
+.stage-boss-clock{position:absolute;top:104px;left:50%;transform:translateX(-50%);z-index:14;width:min(180px,42%);height:18px;padding:0;border:1px solid #d7a27699;border-radius:9px;background:#170e23e8;overflow:hidden;pointer-events:none}
+.stage-boss-clock>i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#a86f36,#e6b977);transition:width .2s linear}
+.stage-boss-clock>em{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;font-style:normal;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 3px #000}
+.stage-boss-clock.urgent{border-color:#ff6470}.stage-boss-clock.urgent>i{background:#c94759}
+img.art.companion-art.pet-image{object-fit:contain;object-position:center;background:none!important;border-radius:0;overflow:visible;max-width:100%;aspect-ratio:1}
+.pet-hero>img.pet-image{width:190px;height:190px;display:block;margin:0 auto 7px}
+.pet-card>img.pet-image{display:block;margin:0 auto;width:100%;height:auto}
+.battle-pet>img.pet-image{display:block;width:100%;height:100%;filter:drop-shadow(0 4px 4px #17102266)}
+@media(max-width:360px){.boss-retry{top:102px;width:132px}.boss-retry img{width:58px;height:58px}.boss-retry strong{font-size:20px}}
+
+/* Compact challenge prompt leaves the monster health line clear. */
+.boss-retry{top:100px}.boss-retry img{width:60px;height:60px}.boss-retry span{display:none}.boss-retry strong{margin-top:2px}.boss-retry small{font-size:8px;margin-top:4px}
+@media(max-width:360px){.boss-retry{top:100px}.boss-retry img{width:52px;height:52px}}

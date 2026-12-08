@@ -1,0 +1,105 @@
+/* UI polish (v166 fix10). Code-drawn by default; with UI_KIT_ART (cards A17-A19) and UI_EXTRA_ART (A20-A22) in battle-presentation.js
+   the same controls take the painted frames from assets/ui-kit/. Disabled controls keep their own look. */
+
+/* ---------- Buttons (fix13d): calm and flat like the dungeon "입장" button ----------
+   One soft diagonal gradient, a hairline edge, a faint top light. No bevels, rims, brackets or pictures. */
+body.ui-renewal .gold-button:not(:disabled):not(.purple){
+ background:linear-gradient(110deg,#ead7ae,#c8a46b);border:1px solid #f2dcab66;border-radius:10px;color:#2e2219;text-shadow:none;
+ box-shadow:inset 0 1px 0 #fff6df44;transition:transform .08s ease,filter .08s ease}
+body.ui-renewal .gold-button.purple:not(:disabled){
+ background:linear-gradient(110deg,#7f66b3,#5a4590);border:1px solid #bda6e84d;border-radius:10px;color:#fbf6ff;text-shadow:none;
+ box-shadow:inset 0 1px 0 #ffffff24;transition:transform .08s ease,filter .08s ease}
+body.ui-renewal .muted-button:not(:disabled){
+ background:#ffffff0d;border:1px solid #ffffff26;border-radius:10px;color:#ece3f2;text-shadow:none;box-shadow:none;transition:transform .08s ease,filter .08s ease}
+body.ui-renewal :is(.gold-button,.muted-button,.realm-enter):not(:disabled):active{transform:scale(.97);filter:brightness(.94)}
+body.ui-renewal :is(.gold-button,.muted-button):focus-visible{outline:2px solid #ffe3a3;outline-offset:2px}
+
+/* ---------- Switches: OFF reads as off (slate), ON as lit (jade with glow) ---------- */
+body.ui-renewal .switch-face.is-off,body.ui-renewal .pref-sheet .switch-face.is-off,
+body.ui-renewal :is(#screenContent,#content) .setting-row .switch-face.is-off{background:linear-gradient(180deg,#2b2433,#3a3145);border-color:#5a4d66}
+body.ui-renewal .switch-face.is-off .switch-word{color:#a99bb3!important}
+body.ui-renewal .switch-face.is-on,body.ui-renewal .pref-sheet .switch-face.is-on,
+body.ui-renewal :is(#screenContent,#content) .setting-row .switch-face.is-on{background:linear-gradient(180deg,#2f7a52,#4b9a69);border-color:#7fd3a0;box-shadow:inset 0 2px 4px #0005,0 0 8px #5fd39a55}
+
+/* ---------- Popups: a lit frame and a gold divider under the title ---------- */
+body.ui-renewal #overlay .dialog{box-shadow:inset 0 0 0 1px #59485866,inset 0 1px 0 #ffffff14,0 0 0 1px #0008,0 14px 40px #0b0613cc,0 0 22px #e9c37b1f}
+body.ui-renewal #overlay .dialoghead{position:relative}
+body.ui-renewal #overlay .dialoghead::after{content:'';position:absolute;left:12%;right:12%;bottom:-1px;height:1px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#e9c37b99 30%,#fff0c8 50%,#e9c37b99 70%,transparent)}
+
+/* ---------- Shortcut row (fix13d): the fade sits on the screen edges of the scrolling row and goes away at either end ---------- */
+body.ui-renewal #battleShortcuts.fade-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+body.ui-renewal #battleShortcuts.fade-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 30px);mask-image:linear-gradient(90deg,transparent,#000 30px)}
+body.ui-renewal #battleShortcuts.fade-l.fade-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent)}
+
+/* ---------- Bottom menu: the open tab is lit from above ---------- */
+body.ui-renewal #bottomNav button.active{position:relative}
+body.ui-renewal #bottomNav button.active::before{content:'';position:absolute;left:22%;right:22%;top:0;height:2px;border-radius:2px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#ffe3a3,transparent);box-shadow:0 0 10px #ffd27a}
+body.ui-renewal #bottomNav button.active .catalog-icon{filter:drop-shadow(0 0 6px #ffd27a88);transform:translateY(-1px)}
+
+/* ---------- Top currency chips: the icon sits large over the left edge (A20) ---------- */
+body.ui-renewal .wallet{gap:10px}
+body.ui-renewal .wallet>button{position:relative;overflow:visible;height:32px;min-height:32px;padding-top:0;padding-bottom:0;padding-left:30px;border:1px solid #e9c37b40;border-radius:16px;
+ background:linear-gradient(180deg,#2a2036f2,#160f20f2);box-shadow:inset 0 1px 0 #ffffff14,0 2px 6px #0007}
+body.ui-renewal .wallet>button>.art{position:absolute;left:-8px;top:50%;width:36px;height:36px;margin:0;transform:translateY(-50%);
+ filter:drop-shadow(0 2px 3px #000c) drop-shadow(0 0 6px #ffd27a40)}
+body.ui-renewal .wallet>button>b{font-weight:800;letter-spacing:-.01em;text-shadow:0 1px 2px #000}
+/* The plus is just a gold plus - no disc. */
+body.ui-renewal .wallet>button>small{display:grid;place-items:center;width:20px;height:20px;margin-left:auto;margin-right:2px;border-radius:0;
+ color:#f3c96a;background:none;box-shadow:none;filter:drop-shadow(0 1px 1px #000d)}
+body.ui-renewal .wallet>button>small ui-mark{width:15px;height:15px}
+body.ui-renewal .wallet>button:active{transform:scale(.97)}
+
+/* ---------- Shop and mail ribbons (A21) ---------- */
+body.ui-renewal :is(.offer-card.daily-gift,.package-section:nth-of-type(1) .package-card,.diamond-product.grand,.mail-list-row.unread,.mail-list-row:not(.mail-received):has(.mail-row-rewards .art)){position:relative}
+body.ui-renewal :is(.offer-card.daily-gift,.package-section:nth-of-type(1) .package-card,.diamond-product.grand)::before,
+body.ui-renewal .mail-list-row:not(.mail-received):has(.mail-row-rewards .art)::before{
+ position:absolute;z-index:2;left:-5px;top:8px;padding:2px 10px 2px 9px;border-radius:2px 8px 8px 2px;pointer-events:none;
+ font-size:11px;font-weight:900;letter-spacing:.04em;line-height:16px;color:#fff;text-shadow:0 1px 1px #0008;
+ background:linear-gradient(180deg,#e2556a,#a9263d);box-shadow:inset 0 1px 0 #ffffff55,0 2px 4px #0009,0 0 0 1px #ffb0a066}
+body.ui-renewal .offer-card.daily-gift::before{content:'무료'}
+body.ui-renewal .offer-card.daily-gift:has(button:disabled)::before{content:'수령 완료';background:linear-gradient(180deg,#5a5166,#3a3346);box-shadow:inset 0 1px 0 #ffffff22,0 2px 4px #0009}
+body.ui-renewal .package-section:nth-of-type(1) .package-card::before{content:'한정';color:#2b1b0d;text-shadow:0 1px 0 #fff6;background:linear-gradient(180deg,#ffe7ab,#d9a24f);box-shadow:inset 0 1px 0 #fff9,0 2px 4px #0009,0 0 0 1px #8a5a2a66}
+body.ui-renewal .diamond-product.grand.grand.grand::before{content:'최고 가치';color:#2b1b0d;text-shadow:0 1px 0 #fff6;background:linear-gradient(180deg,#ffe7ab,#d9a24f);box-shadow:inset 0 1px 0 #fff9,0 2px 4px #0009,0 0 0 1px #8a5a2a66}
+body.ui-renewal .mail-list-row:not(.mail-received):has(.mail-row-rewards .art)::before{content:'보상';top:-6px;left:10px;font-size:10px;line-height:14px;padding:1px 8px}
+body.ui-renewal .mail-list-row.unread::after{content:'';position:absolute;left:38px;top:10px;width:8px;height:8px;border-radius:50%;background:#ff5a6a;box-shadow:0 0 6px #ff5a6a}
+/* The fold under each ribbon. */
+body.ui-renewal :is(.offer-card.daily-gift,.package-section:nth-of-type(1) .package-card,.diamond-product.grand)::after{
+ content:'';position:absolute;z-index:1;left:-5px;top:28px;border-top:5px solid #5a1020;border-left:5px solid transparent;pointer-events:none}
+body.ui-renewal :is(.package-section:nth-of-type(1) .package-card,.diamond-product.grand)::after{border-top-color:#7a4a1a}
+
+/* ---------- Locked menu items: a small lock on the icon instead of a "STAGE 40" line (A22) ---------- */
+body.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked]{position:relative;filter:none!important}
+/* Only the icon and the name dim; the lock badge keeps its gold. */
+body.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked]>:not(.feature-lock-badge):not(.reward-indicator):not(.dot){filter:grayscale(1) brightness(.62)!important;opacity:.85}
+body.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked]>:is(strong,small){color:#8d8199!important}
+body.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked] .feature-lock-badge{
+ position:absolute;top:-1px;left:calc(50% + 5px);display:grid;place-items:center;width:19px;height:19px;padding:0;font-size:0;line-height:0;border-radius:50%;
+ background:radial-gradient(circle at 50% 30%,#5a3f6e,#24172e 75%);box-shadow:inset 0 0 0 1.5px #e9c37b,inset 0 1px 1px #fff3,0 1px 3px #000d,0 0 6px #e9c37b55}
+body.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked] .feature-lock-badge :is(.lock-art,ui-mark){position:static!important;inset:auto!important;width:11px;height:11px;margin:0;transform:none;filter:brightness(1.25) drop-shadow(0 0 1px #000)}
+
+/* ---------- Painted UI kit (A17-A19) ----------
+   The frame is drawn wider than the 1-2px border (border-image-width), so turning the art on never
+   changes any button's or popup's size. */
+/* fix13d: buttons are no longer painted (btn-gold/btn-purple pictures are not used). */
+body.ui-kit-art.ui-renewal #overlay .dialog{border:2px solid transparent;border-image:url('./assets/ui-kit/panel-frame.webp') 48 fill/24px stretch}
+body.ui-kit-art.ui-renewal #overlay .dialoghead::after{left:6%;right:6%;height:12px;bottom:-6px;background:url('./assets/ui-kit/divider.webp') center/100% 100% no-repeat;box-shadow:none}
+body.ui-kit-art.ui-renewal #bottomNav button.active::before{left:8%;right:8%;top:-2px;height:22px;background:url('./assets/ui-kit/nav-glow.webp') center/100% 100% no-repeat;box-shadow:none}
+body.ui-extra-art.ui-renewal .wallet>button{border:1px solid transparent;border-image:url('./assets/ui-kit/wallet-frame.webp?v=clear-edge') 24 fill/16px stretch;background:none;box-shadow:none}
+/* fix13d: the plus badge picture is not used; the plus stays a plain gold mark. */
+body.ui-extra-art.ui-renewal :is(.offer-card.daily-gift,.mail-list-row:not(.mail-received):has(.mail-row-rewards .art))::before{background:url('./assets/ui-kit/ribbon-red.webp') center/100% 100% no-repeat;box-shadow:none;border-radius:0}
+/* fix13f: the second painted gold ribbon came out dark plum, so '한정' could not be read; the drawn gold ribbon stays until it is redrawn. */
+body.ui-extra-art.ui-renewal :is(.offer-card.daily-gift,.package-section:nth-of-type(1) .package-card,.diamond-product.grand)::after{display:none}
+body.ui-extra-art.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked] .feature-lock-badge{background:url('./assets/ui-kit/lock-badge.webp') center/contain no-repeat;box-shadow:none}
+body.ui-extra-art.ui-renewal #game :is(#bottomNav,#battleShortcuts) button[data-feature-locked] .feature-lock-badge :is(.lock-art,ui-mark){display:none}
+
+
+/* fix12: an OFF switch kept a bright gold thumb and read as ON at a glance. */
+body.ui-renewal .switch-face.is-off .switch-thumb{filter:grayscale(.9) brightness(.72);opacity:.9}
+
+/* fix13e: a reward button answers the tap at once while the server confirms (no grey "dead" wait). */
+body.ui-renewal button.is-claiming:disabled{opacity:1!important;filter:none!important;position:relative;overflow:hidden;cursor:progress}
+body.ui-renewal button.is-claiming:disabled::after{content:'';position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(100deg,transparent 30%,#ffffff55 50%,transparent 70%);background-size:220% 100%;animation:claim-sheen .7s linear infinite}
+@keyframes claim-sheen{from{background-position:120% 0}to{background-position:-120% 0}}
