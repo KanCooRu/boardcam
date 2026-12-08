@@ -117,7 +117,7 @@ const pct=value=>value===null||value===undefined?'  -  ':(value.toFixed(1)+'%').
 export function text(r){
  const lines=[],add=line=>lines.push(line);
  const v=r.visits;
- add(`성운의 모루 플레이 보고서 · ${r.today} (한국 날짜)`);
+ add(`아르데온: 별의 계승자 플레이 보고서 · ${r.today} (한국 날짜)`);
  add('');
  add('[접속]');
  add(`  오늘 ${v.today}명 · 어제 ${v.yesterday}명 · 지난 7일 하루 평균 ${v.average7}명 · 지금까지 ${v.total}명`);

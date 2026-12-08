@@ -38,7 +38,7 @@
    box=document.createElement('div');box.id='hostSignIn';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','로그인');
    box.style.cssText='position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:#0c0a18f2;color:#f8eddb;font:16px/1.5 system-ui,sans-serif';
    box.innerHTML='<div style="width:min(100%,360px);display:grid;gap:14px;text-align:center">'+
-    '<h1 style="margin:0;font-size:24px;color:#ffe9bd">성운의 모루</h1>'+
+    '<h1 style="margin:0;font-size:24px;color:#ffe9bd">아르데온: 별의 계승자</h1>'+
     '<p id="hostSignInText" style="margin:0;min-height:48px;color:#cdbfe0"></p>'+
     '<button id="hostGoogle" style="min-height:52px;border:0;border-radius:12px;background:#f1c986;color:#2a1c00;font-size:17px;font-weight:700">Google 계정으로 시작</button>'+
     '<button id="hostGuest" style="min-height:48px;border:1px solid #6d5a86;border-radius:12px;background:#231b3a;color:#f8eddb;font-size:15px">로그인 없이 시작</button>'+
